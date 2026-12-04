@@ -1,0 +1,211 @@
+{
+  "version": 1,
+  "name": "Split-board concept",
+  "boards": [
+    {
+      "id": "board-main",
+      "name": "Main electronics",
+      "x": 0,
+      "y": 0,
+      "width": 457.2,
+      "height": 457.2,
+      "shape": "rectangle",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          457.2,
+          0
+        ],
+        [
+          457.2,
+          457.2
+        ],
+        [
+          0,
+          457.2
+        ]
+      ],
+      "holes": []
+    },
+    {
+      "id": "board-control",
+      "name": "Control & network",
+      "x": 508,
+      "y": 0,
+      "width": 254,
+      "height": 457.2,
+      "shape": "rectangle",
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          254,
+          0
+        ],
+        [
+          254,
+          457.2
+        ],
+        [
+          0,
+          457.2
+        ]
+      ],
+      "holes": []
+    }
+  ],
+  "parts": [
+    {
+      "id": "pdh-1",
+      "type": "pdh",
+      "name": "Power distribution",
+      "board": "board-main",
+      "x": 105,
+      "y": 75,
+      "angle": 0
+    },
+    {
+      "id": "breaker-1",
+      "type": "breaker",
+      "name": "Main breaker",
+      "board": "board-main",
+      "x": 35,
+      "y": 280,
+      "angle": 0
+    },
+    {
+      "id": "spark-1",
+      "type": "sparkmax",
+      "name": "Intake motor",
+      "board": "board-main",
+      "x": 210,
+      "y": 270,
+      "angle": 0
+    },
+    {
+      "id": "spark-2",
+      "type": "sparkmax",
+      "name": "Elevator motor",
+      "board": "board-main",
+      "x": 310,
+      "y": 270,
+      "angle": 0
+    },
+    {
+      "id": "core-1",
+      "type": "systemcore",
+      "name": "SystemCore",
+      "board": "board-control",
+      "x": 55,
+      "y": 80,
+      "angle": 0
+    },
+    {
+      "id": "radio-1",
+      "type": "radio",
+      "name": "Field radio",
+      "board": "board-control",
+      "x": 70,
+      "y": 250,
+      "angle": 0
+    }
+  ],
+  "wires": [
+    {
+      "id": "wire-1",
+      "name": "SystemCore power",
+      "kind": "power",
+      "awg": "18",
+      "slack": 50,
+      "from": {
+        "part": "pdh-1",
+        "port": "ch19"
+      },
+      "to": {
+        "part": "core-1",
+        "port": "power"
+      },
+      "points": [
+        [
+          305,
+          220
+        ],
+        [
+          630,
+          220
+        ]
+      ]
+    },
+    {
+      "id": "wire-2",
+      "name": "Motor CAN",
+      "kind": "can",
+      "awg": "22",
+      "slack": 30,
+      "from": {
+        "part": "core-1",
+        "port": "can0"
+      },
+      "to": {
+        "part": "spark-1",
+        "port": "can"
+      },
+      "points": [
+        [
+          583,
+          45
+        ],
+        [
+          390,
+          45
+        ],
+        [
+          390,
+          240
+        ],
+        [
+          227.5,
+          240
+        ]
+      ]
+    },
+    {
+      "id": "wire-3",
+      "name": "Radio network",
+      "kind": "ethernet",
+      "awg": "24",
+      "slack": 50,
+      "from": {
+        "part": "core-1",
+        "port": "eth"
+      },
+      "to": {
+        "part": "radio-1",
+        "port": "eth"
+      },
+      "points": [
+        [
+          730,
+          115
+        ],
+        [
+          730,
+          225
+        ],
+        [
+          558,
+          225
+        ],
+        [
+          558,
+          285
+        ]
+      ]
+    }
+  ]
+}

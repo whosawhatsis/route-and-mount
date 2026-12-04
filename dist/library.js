@@ -1,0 +1,42 @@
+const port=(id,label,x,y,kind)=>({id,label,x,y,kind});
+const power=(w,h)=>[port('power','12V input',w/2,h,'power')];
+export const kinds={power:{label:'Power',color:'#ef835f',awg:'12'},can:{label:'CAN',color:'#e6c859',awg:'22'},ethernet:{label:'Ethernet',color:'#73b9f5',awg:'24'},signal:{label:'Signal',color:'#b89cf5',awg:'22'}};
+// shortcut: library shapes and connector locations are schematic; verify vendor CAD before fabrication.
+export const library={
+ systemcore:{name:'SystemCore',maker:'Limelight',category:'Control',w:135.5,h:71.5,color:'#a8c1b2',accuracy:'Provisional envelope · schematic ports',source:'https://docs.wpilib.org/en/latest/docs/software/systemcore-info/systemcore-introduction.html',ports:[...power(135.5,71.5),...Array.from({length:5},(_,i)=>port(`can${i}`,`CAN ${i}`,20+i*23,0,'can')),port('eth','Ethernet',135.5,35,'ethernet'),port('io','Smart I/O',0,35,'signal')]},
+ pdh:{name:'Power Distribution Hub',short:'REV PDH',maker:'REV',category:'Power',w:225.425,h:111.125,color:'#b19bdd',accuracy:'Vendor body dimensions · schematic ports',source:'https://docs.revrobotics.com/ion-control/pdh/specs',ports:[port('battery','Battery input',0,55,'power'),...Array.from({length:20},(_,i)=>port(`ch${i}`,`Channel ${i}`,20+(i%10)*20,i<10?0:111.125,'power')),port('can','CAN',225.425,55,'can')]},
+ sparkmax:{name:'SPARK MAX',maker:'REV',category:'Motor control',w:35,h:70,color:'#b19bdd',accuracy:'Vendor nominal envelope · schematic ports',source:'https://www.revrobotics.com/rev-11-2158/',ports:[...power(35,70),port('can','CAN',17.5,0,'can'),port('motor','Motor output',35,35,'power'),port('encoder','Encoder',0,35,'signal')]},
+ sparkflex:{name:'SPARK Flex',maker:'REV',category:'Motor control',w:38,h:89,color:'#b19bdd',accuracy:'Approximate envelope · schematic ports',source:'https://www.revrobotics.com/',ports:[...power(38,89),port('can','CAN',19,0,'can'),port('motor','Motor output',38,45,'power')]},
+ ph:{name:'Pneumatic Hub',maker:'REV',category:'Pneumatics',w:89,h:89,color:'#b19bdd',accuracy:'Approximate envelope · schematic ports',source:'https://www.revrobotics.com/',ports:[...power(89,89),port('can','CAN',44,0,'can'),port('compressor','Compressor',89,44,'power'),port('solenoid','Solenoids',0,44,'signal')]},
+ rpm:{name:'Radio Power Module',short:'REV RPM',maker:'REV',category:'Power',w:57,h:44,color:'#b19bdd',accuracy:'Approximate envelope · schematic ports',source:'https://www.revrobotics.com/',ports:[...power(57,44),port('poe','PoE output',57,22,'ethernet'),port('eth','Ethernet',0,22,'ethernet')]},
+ radio:{name:'VH-109 Radio',maker:'Vivid Hosting',category:'Networking',w:100,h:70,color:'#73b9f5',accuracy:'Approximate envelope · schematic ports',source:'https://docs.wpilib.org/en/latest/docs/controls-overviews/control-system-hardware.html',ports:[...power(100,70),port('eth','Ethernet',0,35,'ethernet'),port('poe','PoE',100,35,'ethernet')]},
+ canivore:{name:'CANivore',maker:'CTRE',category:'Control',w:60,h:40,color:'#ef835f',accuracy:'Approximate envelope · schematic ports',source:'https://docs.wpilib.org/en/latest/docs/controls-overviews/control-system-hardware.html',ports:[...power(60,40),port('can','CAN FD',30,0,'can'),port('usb','USB / signal',0,20,'signal')]},
+ pigeon:{name:'Pigeon 2',maker:'CTRE',category:'Sensors',w:38,h:38,color:'#ef835f',accuracy:'Approximate envelope · schematic ports',source:'https://docs.wpilib.org/en/latest/docs/controls-overviews/control-system-hardware.html',ports:[...power(38,38),port('can','CAN',19,0,'can')]},
+ breaker:{name:'120A Main Breaker',maker:'Generic',category:'Power',w:90,h:40,color:'#ef835f',accuracy:'Approximate envelope · schematic ports',ports:[port('in','Battery side',0,20,'power'),port('out','Distribution side',90,20,'power')]},
+ battery:{name:'12V Robot Battery',maker:'Generic',category:'Power',w:181,h:76,color:'#ef835f',accuracy:'Approximate envelope · schematic ports',ports:[port('out','Battery connector',181,38,'power')]},
+ exit:{name:'Harness Exit',maker:'Layout anchor',category:'Routing',w:26,h:26,color:'#8fa3b8',accuracy:'Virtual off-board connection point',ports:[port('power','Power',0,13,'power'),port('can','CAN',13,0,'can'),port('signal','Signal',26,13,'signal')]}
+};
+export function demo(){return{version:1,name:'Split-board concept',boards:[{id:'board-main',name:'Main electronics',x:0,y:0,width:457.2,height:457.2,shape:'rectangle',outline:[[0,0],[457.2,0],[457.2,457.2],[0,457.2]],holes:[]},{id:'board-control',name:'Control & network',x:508,y:0,width:254,height:457.2,shape:'rectangle',outline:[[0,0],[254,0],[254,457.2],[0,457.2]],holes:[]}],parts:[{id:'pdh-1',type:'pdh',name:'Power distribution',board:'board-main',x:105,y:75,angle:0},{id:'breaker-1',type:'breaker',name:'Main breaker',board:'board-main',x:35,y:280,angle:0},{id:'spark-1',type:'sparkmax',name:'Intake motor',board:'board-main',x:210,y:270,angle:0},{id:'spark-2',type:'sparkmax',name:'Elevator motor',board:'board-main',x:310,y:270,angle:0},{id:'core-1',type:'systemcore',name:'SystemCore',board:'board-control',x:55,y:80,angle:0},{id:'radio-1',type:'radio',name:'Field radio',board:'board-control',x:70,y:250,angle:0}],wires:[{id:'wire-1',name:'SystemCore power',kind:'power',awg:'18',slack:50,from:{part:'pdh-1',port:'ch19'},to:{part:'core-1',port:'power'},points:[[305,220],[630,220]]},{id:'wire-2',name:'Motor CAN',kind:'can',awg:'22',slack:30,from:{part:'core-1',port:'can0'},to:{part:'spark-1',port:'can'},points:[[583,45],[390,45],[390,240],[227.5,240]]},{id:'wire-3',name:'Radio network',kind:'ethernet',awg:'24',slack:50,from:{part:'core-1',port:'eth'},to:{part:'radio-1',port:'eth'},points:[[730,115],[730,225],[558,225],[558,285]]}]};}
+
+// Catalog identities follow the manual/announcements; placeholder geometry is explicitly separate.
+import {officialInventory} from './official-inventory.js';
+const aliases={'SPARK MAX':'sparkmax','SPARK Flex':'sparkflex','Power Distribution Hub':'pdh','Pneumatic Hub':'ph','Radio Power Module':'rpm','CANivore':'canivore','VH-109 Radio V1.0':'radio','120A Main Breaker CB185-120':'breaker','Systemcore 4 GB':'systemcore','EnerSys NP18-12':'battery'};
+const templates={
+ 'Motor control':{w:60,h:40,ports:[...power(60,40),port('can','CAN / control',30,0,'can'),port('motor','Motor output',60,20,'power')]},
+ 'Power distribution':{w:180,h:110,ports:[port('battery','Battery input',0,55,'power'),...Array.from({length:8},(_,i)=>port(`ch${i}`,`Output ${i}`,20+i*20,110,'power')),port('can','CAN',180,55,'can')]},
+ 'Circuit protection':{w:30,h:20,ports:[port('in','Input',0,10,'power'),port('out','Output',30,10,'power')]},
+ 'Motors':{w:60,h:60,ports:[port('motor','Motor power',30,60,'power'),port('control','Control / encoder',30,0,'signal')]},
+ 'Batteries':{w:181,h:76,ports:[port('out','Battery connector',181,38,'power')]},
+ 'Connectors':{w:30,h:20,ports:[port('in','Connection A',0,10,'power'),port('out','Connection B',30,10,'power')]},
+ 'Networking':{w:100,h:70,ports:[...power(100,70),port('eth','Ethernet A',0,35,'ethernet'),port('eth2','Ethernet B',100,35,'ethernet')]},
+ 'Servo':{w:40,h:20,ports:[port('servo','PWM / servo',20,0,'signal')]},
+ 'Control':{w:80,h:50,ports:[...power(80,50),port('signal','Signal',0,25,'signal'),port('can','CAN',40,0,'can')]}
+};
+for(const item of officialInventory){
+ const key=aliases[item.name]||'catalog-'+item.name.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+ const known=library[key];let model=known;
+ if(!model&&/^Systemcore [24] GB$/.test(item.name))model=library.systemcore;
+ if(!model){const template=templates[item.category]||{w:60,h:40,ports:[...power(60,40),port('signal','Signal / control',30,0,'signal')]};model={...template,ports:structuredClone(template.ports),color:'#8fa3b8',accuracy:'Placeholder envelope · schematic ports'};}
+ library[key]={...model,...item,geometrySource:model.source,short:known?.short,name:item.name,catalog:true,verifiedEnvelope:['pdh','sparkmax'].includes(key),accuracy:['pdh','sparkmax'].includes(key)?model.accuracy:/^Systemcore [24] GB$/.test(item.name)?'Provisional envelope · schematic ports':'Placeholder envelope · schematic ports'};
+}
+export function definition(p){const d=library[p.type],w=p.w??d.w,h=p.h??d.h;return{...d,w,h,ports:d.ports.map(t=>({...t,x:t.x*w/d.w,y:t.y*h/d.h}))};}

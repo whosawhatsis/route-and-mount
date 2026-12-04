@@ -1,0 +1,56 @@
+export const rectangle=(w,h)=>[[0,0],[w,0],[w,h],[0,h]];
+export const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+export const length=points=>points.slice(1).reduce((n,p,i)=>n+distance(points[i],p),0);
+export const bounds=points=>({minX:Math.min(...points.map(p=>p[0])),minY:Math.min(...points.map(p=>p[1])),maxX:Math.max(...points.map(p=>p[0])),maxY:Math.max(...points.map(p=>p[1]))});
+export function contains(p,poly){let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+ const a=poly[i],b=poly[j];if(pointSegment(p,a,b)<1e-6)return true;
+ if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+}return inside;}
+export function pointSegment(p,a,b){const d=(b[0]-a[0])**2+(b[1]-a[1])**2,t=d?Math.max(0,Math.min(1,((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/d)):0;return distance(p,[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]);}
+const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+export function intersects(a,b,c,d){return cross(a,b,c)*cross(a,b,d)<-1e-8&&cross(c,d,a)*cross(c,d,b)<-1e-8;}
+export function overlap(a,b){return a.some(p=>contains(p,b))||b.some(p=>contains(p,a))||a.some((p,i)=>b.some((q,j)=>intersects(p,a[(i+1)%a.length],q,b[(j+1)%b.length])));}
+export const transform=(p,x,y,angle)=>{const a=angle*Math.PI/180;return[x+p[0]*Math.cos(a)-p[1]*Math.sin(a),y+p[0]*Math.sin(a)+p[1]*Math.cos(a)];};
+export function fits(poly,outline,holes=[]){return poly.every(p=>contains(p,outline))&&!poly.some((p,i)=>outline.some((q,j)=>intersects(p,poly[(i+1)%poly.length],q,outline[(j+1)%outline.length])))&&!holes.some(h=>overlap(poly,h));}
+export function groupContours(contours){
+ if(!contours.length||contours.length>200)throw Error('Import 1–200 closed contours. Export outlines without hatch fills or construction geometry.');
+ const clean=contours.map(poly=>{
+  const p=poly.filter((v,i)=>!i||distance(v,poly[i-1])>1e-6);if(p.length>1&&distance(p[0],p.at(-1))<1e-5)p.pop();
+  if(p.length<3||p.length>10000||p.some(v=>v.length!==2||v.some(n=>!Number.isFinite(n)||Math.abs(n)>1e7)))throw Error('Invalid or excessively large outline.');
+  const area=Math.abs(p.reduce((s,v,i)=>s+v[0]*p[(i+1)%p.length][1]-p[(i+1)%p.length][0]*v[1],0));if(area<1e-4)throw Error('An outline has zero area.');return p;
+ });
+ const parents=clean.map((p,i)=>clean.map((q,j)=>j!==i&&p.every(v=>contains(v,q))?j:-1).filter(j=>j>=0));
+ const depths=parents.map(p=>p.length);return clean.flatMap((p,i)=>depths[i]%2?[]:[{outline:p,holes:clean.filter((q,j)=>depths[j]===depths[i]+1&&parents[j].includes(i))}]);
+}
+// shortcut: ASCII DXF model-space contours only; add a CAD kernel when STEP solids are needed.
+export function parseDXF(text,unitScale=1){
+ const lines=text.replace(/\r/g,'').split('\n');const pairs=[];for(let i=0;i+1<lines.length;i+=2){const c=Number(lines[i].trim());if(!Number.isInteger(c))throw Error('Not an ASCII DXF file.');pairs.push([c,lines[i+1].trim()]);}
+ const start=pairs.findIndex((p,i)=>p[0]===2&&p[1]==='ENTITIES'&&pairs[i-1]?.[1]==='SECTION');if(start<0)throw Error('DXF has no ENTITIES section. Export a 2D sketch as ASCII DXF.');
+ const entities=[];let current;for(let i=start+1;i<pairs.length;i++){const [c,v]=pairs[i];if(c===0){if(v==='ENDSEC')break;current={type:v,data:[]};entities.push(current);}else if(current)current.data.push([c,v]);}
+ const paths=[],segments=[];const val=(e,c,def=0)=>Number(e.data.find(p=>p[0]===c)?.[1]??def);
+ const arc=(center,r,a,sweep)=>{const n=Math.max(8,Math.min(720,Math.ceil(Math.abs(sweep)*r/2)));return Array.from({length:n+1},(_,i)=>[center[0]+r*Math.cos(a+sweep*i/n),center[1]+r*Math.sin(a+sweep*i/n)]);};
+ for(const e of entities){
+  if(e.data.some(([c,v])=>c===67&&Number(v)===1))continue;
+  if(e.type==='LWPOLYLINE'){
+   const vertices=[];for(const[c,v]of e.data){if(c===10)vertices.push({p:[Number(v),0],bulge:0});else if(c===20&&vertices.length)vertices.at(-1).p[1]=Number(v);else if(c===42&&vertices.length)vertices.at(-1).bulge=Number(v);}
+   if(vertices.length<2)throw Error('Empty DXF polyline.');const closed=!!(val(e,70)&1),p=[];
+   for(let i=0;i<vertices.length;i++){const {p:a,bulge:b}=vertices[i],next=vertices[(i+1)%vertices.length].p;p.push(a);if(b&&(closed||i<vertices.length-1)){const chord=distance(a,next),theta=4*Math.atan(b),cx=(a[0]+next[0])/2-(next[1]-a[1])*(1-b*b)/(4*b),cy=(a[1]+next[1])/2+(next[0]-a[0])*(1-b*b)/(4*b);p.push(...arc([cx,cy],chord*(1+b*b)/(4*Math.abs(b)),Math.atan2(a[1]-cy,a[0]-cx),theta).slice(1,-1));}}
+   (closed?paths:segments).push(p);
+  }else if(e.type==='LINE')segments.push([[val(e,10),val(e,20)],[val(e,11),val(e,21)]]);
+  else if(e.type==='CIRCLE'||e.type==='ARC'){
+   const r=val(e,40);if(r<=0)throw Error('Invalid DXF radius.');let a=val(e,50)*Math.PI/180,sweep=e.type==='CIRCLE'?Math.PI*2:((val(e,51)-val(e,50)+360)%360)*Math.PI/180;
+   (e.type==='CIRCLE'?paths:segments).push(arc([val(e,10),val(e,20)],r,a,sweep));
+  }else if(!['POINT'].includes(e.type))throw Error(`DXF entity ${e.type} is not supported. Export/explode to LINE, ARC, CIRCLE or LWPOLYLINE outlines.`);
+ }
+ while(segments.length){let path=segments.shift();while(distance(path[0],path.at(-1))>0.01){let index=segments.findIndex(p=>distance(p[0],path.at(-1))<0.01||distance(p.at(-1),path.at(-1))<0.01);if(index<0)throw Error('DXF contains open contours. Join and close sketch outlines before export.');let next=segments.splice(index,1)[0];if(distance(next.at(-1),path.at(-1))<0.01)next.reverse();path.push(...next.slice(1));}paths.push(path);}
+ return groupContours(paths.map(p=>p.map(([x,y])=>[x*unitScale,-y*unitScale])));
+}
+export function validateProject(data,library){
+ const fail=()=>{throw Error('Invalid project file. Current layout has been preserved.');};
+ if(!data||data.version!==1||!Array.isArray(data.boards)||!Array.isArray(data.parts)||!Array.isArray(data.wires)||!data.boards.length||data.boards.length>100||data.parts.length>1000||data.wires.length>3000)fail();
+ const ids=new Set(),id=o=>{if(typeof o.id!=='string'||ids.has(o.id))fail();ids.add(o.id);};const num=n=>{if(!Number.isFinite(n)||Math.abs(n)>1e6)fail();};const point=p=>{if(!Array.isArray(p)||p.length!==2)fail();p.forEach(num);};
+ const name=n=>{if(typeof n!=='string'||n.length>120)fail();};
+ data.boards.forEach(b=>{id(b);name(b.name);num(b.x);num(b.y);if(!['rectangle','cad'].includes(b.shape))fail();if(!Array.isArray(b.holes))fail();groupContours([b.outline,...b.holes]);if(b.shape==='rectangle'&&(!Number.isFinite(b.width)||!Number.isFinite(b.height)||b.width<=0||b.height<=0))fail();});
+ data.parts.forEach(p=>{id(p);name(p.name);if(!library[p.type]||!data.boards.some(b=>b.id===p.board))fail();num(p.x);num(p.y);num(p.angle);for(const k of['w','h'])if(p[k]!==undefined){num(p[k]);if(p[k]<=0)fail();}});
+ data.wires.forEach(w=>{id(w);name(w.name);if(!['power','can','ethernet','signal'].includes(w.kind)||!['6','10','12','14','16','18','20','22','24'].includes(String(w.awg))||!Array.isArray(w.points)||w.points.length>1000)fail();w.points.forEach(point);for(const end of[w.from,w.to]){const p=data.parts.find(p=>p.id===end?.part);if(!p||!library[p.type].ports.some(port=>port.id===end.port))fail();}num(w.slack);if(w.slack<0||w.slack>10000)fail();});return data;
+}
