@@ -1,8 +1,8 @@
-import {library} from './library.js?v=4';
-import {rectangle} from './geometry.js?v=4';
-import {buildConnections} from './connections.js?v=4';
-import {createConnectorBank,createTrunk} from './harness.js?v=4';
-import {prepopulatePower} from './power-policies.js?v=4';
+import {library} from './library.js?v=5';
+import {rectangle} from './geometry.js?v=5';
+import {buildConnections} from './connections.js?v=5';
+import {createConnectorBank,createTrunk} from './harness.js?v=5';
+import {prepopulatePower} from './power-policies.js?v=5';
 export function makeHarnessExample(){
  let p={version:2,name:'Removable Powerpole trunk',boards:[{id:'power-board',name:'Power & control',shape:'rectangle',x:0,y:0,width:500,height:400,thickness:3.2,outline:rectangle(500,400),holes:[]},{id:'mechanism-board',name:'Replaceable mechanism board',shape:'rectangle',x:600,y:0,width:450,height:400,thickness:3.2,outline:rectangle(450,400),holes:[]}],parts:[],wires:[]};
  const part=(id,type,name,board,x,y,angle=0)=>p.parts.push({id,type,name,board,x,y,angle,side:'front'});

@@ -1,4 +1,4 @@
-import {bankDefinition} from './harness.js?v=4';
+import {bankDefinition} from './harness.js?v=5';
 const KINDS=['power','can','ethernet','signal'];
 const GAUGES=['6','10','12','14','16','18','20','22','24'];
 const CONSTRUCTIONS=['single','pair','twisted','triple'];

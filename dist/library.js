@@ -1,4 +1,4 @@
-import {bankDefinition} from './harness.js?v=4';
+import {bankDefinition} from './harness.js?v=5';
 const port=(id,label,x,y,kind)=>({id,label,x,y,kind});
 const power=(w,h)=>[port('power','12V input',w/2,h,'power')];
 export const kinds={power:{label:'Power',color:'#ef835f',awg:'12'},can:{label:'CAN',color:'#e6c859',awg:'22'},ethernet:{label:'Ethernet',color:'#73b9f5',awg:'24'},signal:{label:'Signal',color:'#b89cf5',awg:'22'}};
@@ -20,7 +20,7 @@ export const library={
 function legacyDemo(){return{version:1,name:'Split-board concept',boards:[{id:'board-main',name:'Main electronics',x:0,y:0,width:457.2,height:457.2,shape:'rectangle',outline:[[0,0],[457.2,0],[457.2,457.2],[0,457.2]],holes:[]},{id:'board-control',name:'Control & network',x:508,y:0,width:254,height:457.2,shape:'rectangle',outline:[[0,0],[254,0],[254,457.2],[0,457.2]],holes:[]}],parts:[{id:'pdh-1',type:'pdh',name:'Power distribution',board:'board-main',x:105,y:75,angle:0},{id:'breaker-1',type:'breaker',name:'Main breaker',board:'board-main',x:35,y:280,angle:0},{id:'spark-1',type:'sparkmax',name:'Intake motor',board:'board-main',x:210,y:270,angle:0},{id:'spark-2',type:'sparkmax',name:'Elevator motor',board:'board-main',x:310,y:270,angle:0},{id:'core-1',type:'systemcore',name:'SystemCore',board:'board-control',x:55,y:80,angle:0},{id:'radio-1',type:'radio',name:'Field radio',board:'board-control',x:70,y:250,angle:0}],wires:[{id:'wire-1',name:'SystemCore power',kind:'power',awg:'18',slack:50,from:{part:'pdh-1',port:'ch19'},to:{part:'core-1',port:'power'},points:[[305,220],[630,220]]},{id:'wire-2',name:'Motor CAN',kind:'can',awg:'22',slack:30,from:{part:'core-1',port:'can0'},to:{part:'spark-1',port:'can'},points:[[583,45],[390,45],[390,240],[227.5,240]]},{id:'wire-3',name:'Radio network',kind:'ethernet',awg:'24',slack:50,from:{part:'core-1',port:'eth'},to:{part:'radio-1',port:'eth'},points:[[730,115],[730,225],[558,225],[558,285]]}]};}
 
 // Catalog identities follow the manual/announcements; placeholder geometry is explicitly separate.
-import {officialInventory} from './official-inventory.js?v=4';
+import {officialInventory} from './official-inventory.js?v=5';
 const aliases={'SPARK MAX':'sparkmax','SPARK Flex':'sparkflex','Power Distribution Hub':'pdh','Pneumatic Hub':'ph','Radio Power Module':'rpm','CANivore':'canivore','VH-109 Radio V1.0':'radio','120A Main Breaker CB185-120':'breaker','Systemcore 4 GB':'systemcore','EnerSys NP18-12':'battery'};
 const templates={
  'Motor control':{w:60,h:40,ports:[...power(60,40),port('can','CAN / control',30,0,'can'),port('motor','Motor output',60,20,'power')]},
@@ -40,9 +40,9 @@ for(const item of officialInventory){
  if(!model){const template=templates[item.category]||{w:60,h:40,ports:[...power(60,40),port('signal','Signal / control',30,0,'signal')]};model={...template,ports:structuredClone(template.ports),color:'#8fa3b8',accuracy:'Placeholder envelope · schematic ports'};}
  library[key]={...model,...item,geometrySource:model.source,short:known?.short,name:item.name,catalog:true,verifiedEnvelope:['pdh','sparkmax'].includes(key),accuracy:['pdh','sparkmax'].includes(key)?model.accuracy:/^Systemcore [24] GB$/.test(item.name)?'Provisional envelope · schematic ports':'Placeholder envelope · schematic ports'};
 }
-import {vendorFootprints} from './vendor-footprints.js?v=4';
-import {revFootprints} from './rev-footprints.js?v=4';
-import {radioFootprints,portCorrections} from './radio-footprints.js?v=4';
+import {vendorFootprints} from './vendor-footprints.js?v=5';
+import {revFootprints} from './rev-footprints.js?v=5';
+import {radioFootprints,portCorrections} from './radio-footprints.js?v=5';
 for(const[key,fp]of Object.entries({...vendorFootprints,...revFootprints,...radioFootprints})){
  if(!library[key])continue;const prior=library[key],retiredPorts=prior.ports.filter(p=>!fp.ports.some(n=>n.id===p.id)).map(p=>({...p,x:p.x*fp.w/prior.w,y:p.y*fp.h/prior.h,label:'Obsolete schematic anchor: '+p.label,unresolved:true}));library[key]={...prior,...fp,retiredPorts,source:prior.source,geometrySource:fp.cadSource,provenance:fp.provenance||fp.geometryNote};
 }
@@ -70,16 +70,18 @@ for(const key of ['systemcore','catalog-systemcore-2-gb']){
  d.verifiedPorts=false;d.accuracy='Vendor CAD envelope · alpha connector geometry; production Bridge power requires verification';
  d.portSource='https://www.firstinspires.org/community-blog/control-system-update-first-tech-challenge-edition';
 }
-import {additionalParts} from './additional-parts.js?v=4';
+import {additionalParts} from './additional-parts.js?v=5';
 for(const [key,value] of Object.entries(additionalParts))library[key]={...value,supplemental:true};
 for(const d of Object.values(library))for(const p of d.ports){
  if(/VH-109/.test(d.name)&&p.kind==='ethernet')p.connector='RJ45';
  if(d.short==='REV PDH'&&/^ch\d+$/.test(p.id))p.connector='WAGO';
  if(!p.connector&&/lead pair|lead group|case exit/i.test(p.label||''))p.pigtail=true;
 }
-import {cancoderParts} from './cancoder.js?v=4';
+import {miniPowerModule} from './mini-power-module.js?v=5';
+library['rev-mini-power-module']=miniPowerModule;
+import {cancoderParts} from './cancoder.js?v=5';
 Object.assign(library,cancoderParts);
-import {currentFootprints} from './current-footprints.js?v=4';
+import {currentFootprints} from './current-footprints.js?v=5';
 for(const [key,fp] of Object.entries(currentFootprints)){
  const old=library[key];if(!old)continue;
  const retired=fp.ports?old.ports.filter(p=>!fp.ports.some(q=>q.id===p.id)).map(p=>({...p,unresolved:true,label:'Retired revision anchor: '+p.label})):[];

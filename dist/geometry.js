@@ -1,7 +1,7 @@
-import {validateExternalConnections} from './board-duplication.js?v=4';
-import {validateCANSettings} from './can-devices.js?v=4';
-import {bankDefinition,validateHarnesses} from './harness.js?v=4';
-import {connectionClasses,portsCompatible} from './connections.js?v=4';
+import {validateExternalConnections} from './board-duplication.js?v=5';
+import {validateCANSettings} from './can-devices.js?v=5';
+import {bankDefinition,validateHarnesses} from './harness.js?v=5';
+import {connectionClasses,portsCompatible} from './connections.js?v=5';
 export const rectangle=(w,h)=>[[0,0],[w,0],[w,h],[0,h]];
 export const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 export const length=points=>points.slice(1).reduce((n,p,i)=>n+distance(points[i],p),0);

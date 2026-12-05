@@ -1,9 +1,9 @@
-import {duplicateBoard,suggestExternalConnections,validateCopyAssignments} from './board-duplication.js?v=4';
-import {validateCANSettings} from './can-devices.js?v=4';
-import {buildConnections} from './connections.js?v=4';
+import {duplicateBoard,suggestExternalConnections,validateCopyAssignments} from './board-duplication.js?v=5';
+import {validateCANSettings} from './can-devices.js?v=5';
+import {buildConnections} from './connections.js?v=5';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function renderExternalList(project){return(project.externalConnections||[]).map(s=>`<button class="route-row" data-review-external="${esc(s.id)}"><strong>${esc(s.name)}</strong><small>${esc(s.kind)} · ${esc(s.awg)} AWG · external connection pending</small></button>`).join('');}
-export {validateCopyAssignments} from './board-duplication.js?v=4';
+export {validateCopyAssignments} from './board-duplication.js?v=5';
 export function installModuleUI(api){
  const copyDialog=document.createElement('dialog');copyDialog.id='copy-board-dialog';copyDialog.className='wide-dialog';document.body.append(copyDialog);
  const externalDialog=document.createElement('dialog');externalDialog.id='external-dialog';externalDialog.className='wide-dialog';document.body.append(externalDialog);

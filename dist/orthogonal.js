@@ -1,7 +1,7 @@
-import {bankDefinition} from './harness.js?v=4';
-import {harnessWirePieces} from './harness-routing.js?v=4';
-import {bounds,contains,rectangle,transform} from './geometry.js?v=4';
-import {roundedRoute,wireSpec} from './routing.js?v=4';
+import {bankDefinition} from './harness.js?v=5';
+import {harnessWirePieces} from './harness-routing.js?v=5';
+import {bounds,contains,rectangle,transform} from './geometry.js?v=5';
+import {roundedRoute,wireSpec} from './routing.js?v=5';
 const EPS=1e-7;
 const equal=(a,b)=>Math.abs(a[0]-b[0])<EPS&&Math.abs(a[1]-b[1])<EPS;
 const norm=d=>{const l=Math.hypot(...(d||[0,0]));return l>EPS?d.map(n=>Math.abs(n/l)<EPS?0:n/l):[0,0];};

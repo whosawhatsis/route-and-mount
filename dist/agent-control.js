@@ -1,12 +1,12 @@
-import {attachPartToBoard} from './board-placement.js?v=4';
-import {moveBoardWithRoutes} from './board-routing.js?v=4';
-import {duplicateBoard,suggestExternalConnections,validateCopyAssignments} from './board-duplication.js?v=4';
-import {validateCANSettings,canCapabilities} from './can-devices.js?v=4';
-import {createConnectorBank,createTrunk,reorderTrunk,detachTrunk,validateHarnesses} from './harness.js?v=4';
-import {validateProject,rectangle} from './geometry.js?v=4';
-import {definition} from './library.js?v=4';
-import {buildConnections,reassignClassOutputs,connectionClasses} from './connections.js?v=4';
-import {autorouteProject} from './orthogonal.js?v=4';
+import {attachPartToBoard} from './board-placement.js?v=5';
+import {moveBoardWithRoutes} from './board-routing.js?v=5';
+import {duplicateBoard,suggestExternalConnections,validateCopyAssignments} from './board-duplication.js?v=5';
+import {validateCANSettings,canCapabilities} from './can-devices.js?v=5';
+import {createConnectorBank,createTrunk,reorderTrunk,detachTrunk,validateHarnesses} from './harness.js?v=5';
+import {validateProject,rectangle} from './geometry.js?v=5';
+import {definition} from './library.js?v=5';
+import {buildConnections,reassignClassOutputs,connectionClasses} from './connections.js?v=5';
+import {autorouteProject} from './orthogonal.js?v=5';
 
 const object=v=>v&&typeof v==='object'&&!Array.isArray(v);
 function finite(v,label){if(!Number.isFinite(v)||Math.abs(v)>20000)throw Error(`${label} must be a finite number within ±20,000 mm.`);return v;}
