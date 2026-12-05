@@ -1,3 +1,4 @@
+import {orthogonalRoute} from './orthogonal.js?v=3';
 const EPS=1e-8;
 const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
 const add=(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s];
@@ -79,12 +80,8 @@ export function resolveNode(node,boards){
 export function routePlan(w,fromXY,toXY,boards,fromSide='front',toSide='front',entry={}){
  const spec=wireSpec(w),nodes=w.points??[],points=[fromXY,...nodes.map(n=>resolveNode(n,boards)),toXY],broken=new Set(w.breaks??[]),segments=[],runs=[],violations=[];
  let side=fromSide,active=null,viaLength=0;
- const lead=(point,dir)=>{if(!dir||Math.hypot(...dir)<EPS)return null;const d=Math.hypot(...dir),reach=Math.max(10,spec.centerRadius*1.5);return[point[0]+dir[0]*reach/d,point[1]+dir[1]*reach/d];};
- const fromLead=lead(fromXY,entry.fromDirection),toLead=lead(toXY,entry.toDirection);
- const flush=()=>{if(!active)return;const points=[...active.points];
- if(active.startIndex===0&&fromLead)points.splice(1,0,fromLead);
- if(active.endIndex===nodes.length+1&&toLead)points.splice(points.length-1,0,toLead);
- const rounded=roundedRoute(points,spec.centerRadius);const checks=rounded.violations.map(v=>({...v,index:Math.min(active.endIndex,Math.max(active.startIndex,v.index+active.startIndex-(active.startIndex===0&&fromLead?1:0)))}));runs.push({...active,...rounded,violations:checks});violations.push(...checks);active=null;};
+ const flush=()=>{if(!active)return;const routed=w.routing==='orthogonal'?{points:active.points,warnings:[]}:orthogonalRoute(active.points,{fromDirection:active.startIndex===0?entry.fromDirection:undefined,toDirection:active.endIndex===nodes.length+1?entry.toDirection:undefined,lead:Math.max(10,spec.centerRadius*1.5)});
+ const rounded=roundedRoute(routed.points,spec.centerRadius);const checks=rounded.violations.map(v=>({...v,index:Math.min(active.endIndex,Math.max(active.startIndex,v.index+active.startIndex))}));runs.push({...active,...rounded,routingWarnings:routed.warnings,violations:checks});violations.push(...checks);active=null;};
  for(let i=0;i<points.length-1;i++){
   const isBroken=broken.has(i);segments.push({index:i,from:points[i],to:points[i+1],side,broken:isBroken});
   if(isBroken)flush();

@@ -1,0 +1,58 @@
+{
+  "checked": "2026-12-05",
+  "sources": {
+    "swyft": "https://swyftrobotics.com/electrical/swyft-cannect-v2",
+    "cadFolder": "https://drive.google.com/drive/folders/17B194gTkkbZeoTHdrakW2z-Jj3Pf-fNx",
+    "wiring": "https://docs.swyftrobotics.com/electronics/swyft-cannect/wiring-guide/",
+    "migration": "https://docs.swyftrobotics.com/electronics/swyft-cannect/v2-migration-guide/",
+    "schematics": [
+      "https://docs.swyftrobotics.com/files/Direct_v2_schematic.pdf",
+      "https://docs.swyftrobotics.com/files/Inject_v2_schematic.pdf"
+    ],
+    "limelight": "https://docs.limelightvision.io/docs/resources/downloads"
+  },
+  "files": {
+    "direct": {
+      "bytes": 2842106,
+      "sha256": "616327a8f815dd98749101cac78d85c9070302e56626e0daed703f2831517791"
+    },
+    "inject": {
+      "bytes": 1820050,
+      "sha256": "ebb1fe82b46582170812dd011aad6a9ac06dd992bb1a18a1cb5de60f379a9e0d"
+    },
+    "ll4": {
+      "bytes": 642520,
+      "sha256": "f155db27b1b1142447b032aad9f6494c14417bd08d463c87d67db1cf4783d41b"
+    },
+    "ll3g": {
+      "bytes": 4428836,
+      "sha256": "9697e046981cff3977af46e78a0290b5b4476f943a6cdb258dc54ebee8df76cb"
+    },
+    "ll3": {
+      "bytes": 12692991,
+      "sha256": "e7a0032ffdedc56a35fe3a3826be28c0119e5b26c4b687d300fc768e99c2aa35"
+    },
+    "ll3a": {
+      "bytes": 895447,
+      "sha256": "7471cbc50e60653fbe56b9db2207e24d01922c7cc4044fa02283ac76ab914fd4"
+    }
+  },
+  "transforms": {
+    "swyft": "STEP millimeters; assembly ITEM_DEFINED_TRANSFORMATION chains applied. appX=sourceX+w/2,appY=16.25-sourceY.",
+    "limelight4": "STEP inches:appX=(X-1.71160865637557)*25.4;appY=(1.78160236220473-Z)*25.4. Thickness alongY."
+  },
+  "portEvidence": {
+    "DirectV2": "RJ45 faces \u00b133.9261X,three4-terminalbanks at local placements298,302,303; one2-terminalpower bank295. TwoRJ45+sixCANpairs+onepowerpair.",
+    "InjectV2": "RJ45face17.0261X,4terminalbank13\u219217 transforms. WirefaceX=-15.3, terminalpitch3.81mm.",
+    "Limelight4": "Housing face loops1062USB,1063Ethernet,1059DC. Documentation states noPoE.",
+    "Limelight3A": "Official quickstart specifies USB-C only, noRJ45; footprint72.11\u00d748.11mm. File has multiple displayview instances; rawbboxisnotusable.",
+    "Limelight3and3G": "VendorSTEP envelope and official connector count. Connector coordinates remain provisional and explicitlyunverified."
+  },
+  "limits": [
+    "No additional device mounting bore coordinates yet emitted.",
+    "Limelight3/3G/3A connector coordinates are provisional.",
+    "CANnect RJ45cables carry CAN and12V,notEthernet protocol; apps must not connect to networking RJ45ports based on physical connector alone.",
+    "Vendorproductmentions redundantpairs but migrationguide explicitlyremovesloopback. No redundantloop path isassumed.",
+    "V2 hardware includes onlyInjectandDirect; SwerveSKUis a bundle,notthirddevice."
+  ]
+}

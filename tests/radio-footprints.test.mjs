@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {radioFootprints} from '../dist/radio-footprints.js';
+import {renderComponentArt} from '../dist/component-art.js';
+test('VH109 variants have four independent RJ45 anchors and one paired DC input',()=>{
+ for(const d of Object.values(radioFootprints)){
+  assert.equal(d.ports.filter(p=>p.kind==='ethernet').length,4);
+  assert.equal(d.ports.length,5);
+  assert.equal(new Set(d.ports.map(p=>p.id)).size,5);
+  assert.equal(d.ports.find(p=>p.id==='power').pins.length,2);
+  for(const p of d.ports){assert.ok(p.x>=0&&p.x<=d.w+.0001);assert.ok(p.y>=0&&p.y<=d.h);assert.equal(Math.abs(p.dx)+Math.abs(p.dy),1);}
+ }
+});
+test('radio aspect ratios and end port placement follow separate vendor CAD models',()=>{
+ const a=radioFootprints.radio,b=radioFootprints['catalog-vh-109-radio-v2'];
+ assert.equal(a.w,117.2);assert.equal(b.w,121.4);assert.equal(b.h,52);
+ assert.ok(a.w/a.h>2);assert.ok(b.w/b.h>2);
+ for(const d of [a,b]){assert.equal(d.ports.filter(p=>p.kind==='ethernet'&&p.x===0).length,2);assert.equal(d.ports.filter(p=>p.kind==='ethernet'&&p.dx===1).length,2);}
+ assert.equal(a.ports.find(p=>p.id==='eth').y,25.99476281739);
+ assert.equal(b.ports.find(p=>p.id==='eth').y,24.25);
+});
+test('vector art follows only actual footprint connectors and contains no external assets',()=>{
+ const d=radioFootprints.radio,svg=renderComponentArt(d,'radio');
+ assert.equal((svg.match(/data-art-port=/g)||[]).length,5);
+ assert.ok(!/image|https?:|href=/.test(svg));
+ assert.equal(renderComponentArt({w:20,h:20,ports:[]},'unknown'),'');
+});
+import {portCorrections} from '../dist/radio-footprints.js';
+test('SystemCore exposes six separate SmartIO sockets and two I2C sockets',()=>{
+ const p=portCorrections.systemcore.ports;
+ assert.equal(p.filter(p=>p.id.startsWith('io')).length,6);
+ assert.equal(p.filter(p=>p.id.startsWith('i2c')).length,2);
+ assert.equal(new Set(p.map(p=>p.x.toFixed(4))).size,8);
+ assert.ok(p.every(p=>p.entryZ===1));
+ assert.deepEqual(portCorrections.systemcore.retire,['io','i2c']);
+ assert.ok(p[1].x>p[0].x);assert.ok(Math.abs(p[1].x-p[0].x-7.17)<.01);
+});
+test('older PDP has separate CAN pairs and three auxiliary power pairs at actual 5mm terminal pitch',()=>{
+ const d=portCorrections['catalog-power-distribution-panel'];
+ assert.equal(d.ports.filter(p=>p.kind==='can').length,2);
+ assert.equal(d.ports.filter(p=>p.kind==='power').length,3);
+ for(const p of d.ports)assert.equal(p.pins.length,2);
+ const power=d.ports.filter(p=>p.kind==='power');
+ assert.ok(Math.abs(power[0].pins[0].y-power[0].pins[1].y-5)<1e-8);
+ assert.ok(Math.abs(power[0].y-power[1].y-10)<1e-8);
+ assert.equal(power[0].sharedFuse,power[1].sharedFuse);
+ assert.equal(power[2].maxCurrent,10);
+ assert.ok(d.ports.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)));
+});

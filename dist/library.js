@@ -19,7 +19,7 @@ export const library={
 function legacyDemo(){return{version:1,name:'Split-board concept',boards:[{id:'board-main',name:'Main electronics',x:0,y:0,width:457.2,height:457.2,shape:'rectangle',outline:[[0,0],[457.2,0],[457.2,457.2],[0,457.2]],holes:[]},{id:'board-control',name:'Control & network',x:508,y:0,width:254,height:457.2,shape:'rectangle',outline:[[0,0],[254,0],[254,457.2],[0,457.2]],holes:[]}],parts:[{id:'pdh-1',type:'pdh',name:'Power distribution',board:'board-main',x:105,y:75,angle:0},{id:'breaker-1',type:'breaker',name:'Main breaker',board:'board-main',x:35,y:280,angle:0},{id:'spark-1',type:'sparkmax',name:'Intake motor',board:'board-main',x:210,y:270,angle:0},{id:'spark-2',type:'sparkmax',name:'Elevator motor',board:'board-main',x:310,y:270,angle:0},{id:'core-1',type:'systemcore',name:'SystemCore',board:'board-control',x:55,y:80,angle:0},{id:'radio-1',type:'radio',name:'Field radio',board:'board-control',x:70,y:250,angle:0}],wires:[{id:'wire-1',name:'SystemCore power',kind:'power',awg:'18',slack:50,from:{part:'pdh-1',port:'ch19'},to:{part:'core-1',port:'power'},points:[[305,220],[630,220]]},{id:'wire-2',name:'Motor CAN',kind:'can',awg:'22',slack:30,from:{part:'core-1',port:'can0'},to:{part:'spark-1',port:'can'},points:[[583,45],[390,45],[390,240],[227.5,240]]},{id:'wire-3',name:'Radio network',kind:'ethernet',awg:'24',slack:50,from:{part:'core-1',port:'eth'},to:{part:'radio-1',port:'eth'},points:[[730,115],[730,225],[558,225],[558,285]]}]};}
 
 // Catalog identities follow the manual/announcements; placeholder geometry is explicitly separate.
-import {officialInventory} from './official-inventory.js?v=2';
+import {officialInventory} from './official-inventory.js?v=3';
 const aliases={'SPARK MAX':'sparkmax','SPARK Flex':'sparkflex','Power Distribution Hub':'pdh','Pneumatic Hub':'ph','Radio Power Module':'rpm','CANivore':'canivore','VH-109 Radio V1.0':'radio','120A Main Breaker CB185-120':'breaker','Systemcore 4 GB':'systemcore','EnerSys NP18-12':'battery'};
 const templates={
  'Motor control':{w:60,h:40,ports:[...power(60,40),port('can','CAN / control',30,0,'can'),port('motor','Motor output',60,20,'power')]},
@@ -39,11 +39,38 @@ for(const item of officialInventory){
  if(!model){const template=templates[item.category]||{w:60,h:40,ports:[...power(60,40),port('signal','Signal / control',30,0,'signal')]};model={...template,ports:structuredClone(template.ports),color:'#8fa3b8',accuracy:'Placeholder envelope · schematic ports'};}
  library[key]={...model,...item,geometrySource:model.source,short:known?.short,name:item.name,catalog:true,verifiedEnvelope:['pdh','sparkmax'].includes(key),accuracy:['pdh','sparkmax'].includes(key)?model.accuracy:/^Systemcore [24] GB$/.test(item.name)?'Provisional envelope · schematic ports':'Placeholder envelope · schematic ports'};
 }
-import {vendorFootprints} from './vendor-footprints.js?v=2';
-import {revFootprints} from './rev-footprints.js?v=2';
-for(const[key,fp]of Object.entries({...vendorFootprints,...revFootprints})){
+import {vendorFootprints} from './vendor-footprints.js?v=3';
+import {revFootprints} from './rev-footprints.js?v=3';
+import {radioFootprints,portCorrections} from './radio-footprints.js?v=3';
+for(const[key,fp]of Object.entries({...vendorFootprints,...revFootprints,...radioFootprints})){
  if(!library[key])continue;const prior=library[key],retiredPorts=prior.ports.filter(p=>!fp.ports.some(n=>n.id===p.id)).map(p=>({...p,x:p.x*fp.w/prior.w,y:p.y*fp.h/prior.h,label:'Obsolete schematic anchor: '+p.label,unresolved:true}));library[key]={...prior,...fp,retiredPorts,source:prior.source,geometrySource:fp.cadSource,provenance:fp.provenance||fp.geometryNote};
 }
+for(const[key,patch]of Object.entries(portCorrections)){
+ const d=library[key];if(!d)continue;const retired=d.ports.filter(p=>(patch.retire||[]).includes(p.id)).map(p=>({...p,label:'Obsolete grouped connector: '+p.label,unresolved:true}));
+ d.ports=[...d.ports.filter(p=>!(patch.retire||[]).includes(p.id)&&!patch.ports.some(q=>q.id===p.id)),...patch.ports];d.retiredPorts=[...(d.retiredPorts||[]),...retired];d.portSource=patch.source;
+}
+library.pdh.connectionClasses=[
+ {id:'high-current',label:'High-current outputs (0–19)',ports:Array.from({length:20},(_,i)=>'ch'+i),kind:'power',maxCurrent:40,voltage:12,exclusive:true},
+ {id:'low-current',label:'Low-current outputs (20–22)',ports:['ch20','ch21','ch22'],kind:'power',maxCurrent:15,voltage:12,exclusive:true},
+ {id:'switched',label:'Switched output (23)',ports:['ch23'],kind:'power',maxCurrent:15,voltage:12,exclusive:true,supportsActuators:false},
+ {id:'protected-unswitched',label:'Protected unswitched feed (10 A)',ports:Array.from({length:23},(_,i)=>'ch'+i),kind:'power',maxCurrent:10,voltage:12,exclusive:true}
+];
+if(library['catalog-power-distribution-panel'])library['catalog-power-distribution-panel'].connectionClasses=[
+ {id:'high-current',label:'40 A bank (0–7)',ports:Array.from({length:8},(_,i)=>'ch'+i),kind:'power',maxCurrent:40,voltage:12,exclusive:true},
+ {id:'medium-current',label:'30 A bank (8–15)',ports:Array.from({length:8},(_,i)=>'ch'+(i+8)),kind:'power',maxCurrent:30,voltage:12,exclusive:true},
+ {id:'protected-unswitched',label:'Dedicated protected feed (10 A)',ports:Array.from({length:16},(_,i)=>'ch'+i),kind:'power',maxCurrent:10,voltage:12,exclusive:true}
+];
+// Production Systemcore power moved to Bridge; old alpha anchors remain only for migration.
+for(const key of ['systemcore','catalog-systemcore-2-gb']){
+ const d=library[key];if(!d)continue;
+ const alpha=d.ports.find(p=>p.id==='power');
+ if(alpha)d.retiredPorts.push({...alpha,label:'Removed alpha POWER connector — reconnect to Bridge',unresolved:true});
+ d.ports=d.ports.filter(p=>p.id!=='power').map(p=>p.id==='bridge'?{...p,kind:'power',label:'Bridge / power input',positionBasis:'Alpha CAD Bridge opening; production cable/pinout needs verification'}:p);
+ d.verifiedPorts=false;d.accuracy='Vendor CAD envelope · alpha connector geometry; production Bridge power requires verification';
+ d.portSource='https://www.firstinspires.org/community-blog/control-system-update-first-tech-challenge-edition';
+}
+import {additionalParts} from './additional-parts.js?v=3';
+for(const [key,value] of Object.entries(additionalParts))library[key]={...value,supplemental:true};
 export function definition(p){
  const d=library[p.type],w=p.w??d.w,h=p.h??d.h,custom=w!==d.w||h!==d.h,back=p.side==='back',fx=x=>back?w-x*w/d.w:x*w/d.w;
  return{...d,w,h,verifiedEnvelope:d.verifiedEnvelope&&!custom,verifiedPorts:d.verifiedPorts&&!custom,accuracy:custom?'Custom scaled envelope · connector positions scaled':d.accuracy,outline:d.outline?.map(([x,y])=>[fx(x),y*h/d.h]),bodyOutline:d.bodyOutline?.map(([x,y])=>[fx(x),y*h/d.h]),holes:d.holes?.map(t=>({...t,x:fx(t.x),y:t.y*h/d.h})),ports:[...d.ports,...(d.retiredPorts||[]).filter(t=>p.legacyPortIds?.includes(t.id))].map(t=>({...t,x:fx(t.x),y:t.y*h/d.h,dx:back?-(t.dx||0):t.dx||0,dy:t.dy||0,pins:t.pins?.map(pin=>({...pin,x:fx(pin.x),y:pin.y*h/d.h}))}))};
@@ -54,7 +81,7 @@ export function demo(){
  for(const b of d.boards)b.thickness=3.2;
  for(const p of d.parts)p.side='front';
  for(const w of d.wires){w.points=w.points.map(([x,y])=>({type:'waypoint',x,y}));w.breaks=[];}
- const power=d.wires[0];power.from.port='ch20';power.points=[[278,45],[420,45],[420,200],[615,200],[615,40],[581,40]].map(([x,y])=>({type:'waypoint',x,y}));power.breaks=[3];
+ const power=d.wires[0];power.from.port='ch20';power.breakerAmps=10;power.to.port='bridge';power.points=[[278,45],[420,45],[420,200],[615,200],[615,40],[581,40]].map(([x,y])=>({type:'waypoint',x,y}));power.breaks=[3];
  const can=d.wires[1];can.points[0]={type:'via',board:'board-control',x:75,y:45,diameter:12};can.points[2]={type:'via',board:'board-main',x:390,y:240,diameter:12};can.breaks=[1];
  const network=d.wires[2];network.points[1]={type:'via',board:'board-control',x:210,y:190,diameter:14};d.parts.find(p=>p.id==='radio-1').side='back';
  return d;

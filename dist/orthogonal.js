@@ -1,0 +1,148 @@
+import {bounds,contains,rectangle,transform} from './geometry.js?v=3';
+import {roundedRoute,wireSpec} from './routing.js?v=3';
+const EPS=1e-7;
+const equal=(a,b)=>Math.abs(a[0]-b[0])<EPS&&Math.abs(a[1]-b[1])<EPS;
+const norm=d=>{const l=Math.hypot(...(d||[0,0]));return l>EPS?d.map(n=>Math.abs(n/l)<EPS?0:n/l):[0,0];};
+const add=(p,d,n)=>[p[0]+d[0]*n,p[1]+d[1]*n];
+const dist=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1]);
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
+export function nearestEdgeDirection(port,definition){
+ const edges=[{d:[-1,0],n:Math.abs(port.x)},{d:[1,0],n:Math.abs(definition.w-port.x)},{d:[0,-1],n:Math.abs(port.y)},{d:[0,1],n:Math.abs(definition.h-port.y)}];
+ const closest=Math.min(...edges.map(e=>e.n)),prior=norm([port.dx||0,port.dy||0]);
+ return[...(edges.find(e=>Math.abs(e.n-closest)<EPS&&dot(e.d,prior)>1-EPS)||edges.find(e=>Math.abs(e.n-closest)<EPS)).d];
+}
+function box(o,padding){
+ const b=Array.isArray(o)?bounds(o):o.outline?bounds(o.outline):o;
+ if(![b.minX,b.minY,b.maxX,b.maxY].every(Number.isFinite))throw Error('Routing obstacles need finite bounds.');
+ return{minX:b.minX-padding,minY:b.minY-padding,maxX:b.maxX+padding,maxY:b.maxY+padding,id:o.id};
+}
+const inside=(p,b)=>p[0]>b.minX+EPS&&p[0]<b.maxX-EPS&&p[1]>b.minY+EPS&&p[1]<b.maxY-EPS;
+function collides(a,b,obstacles,ignore=[]){
+ return obstacles.some(o=>{
+  if(ignore.includes(o.id))return false;
+  if(inside(a,o)||inside(b,o))return true;
+  if(Math.abs(a[0]-b[0])<EPS)return a[0]>o.minX+EPS&&a[0]<o.maxX-EPS&&Math.max(a[1],b[1])>o.minY+EPS&&Math.min(a[1],b[1])<o.maxY-EPS;
+  if(Math.abs(a[1]-b[1])<EPS)return a[1]>o.minY+EPS&&a[1]<o.maxY-EPS&&Math.max(a[0],b[0])>o.minX+EPS&&Math.min(a[0],b[0])<o.maxX-EPS;
+  // Only a rotated component's exact-normal escape may be diagonal.
+  const n=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2));return Array.from({length:n+1},(_,i)=>[a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n]).some(p=>inside(p,o));
+ });
+}
+function compact(points,protectedPoints=[]){
+ const out=[];for(const p of points){if(out.length&&equal(p,out.at(-1)))continue;while(out.length>1){const a=out.at(-2),b=out.at(-1);if(protectedPoints.some(p=>equal(p,b)))break;const u=[b[0]-a[0],b[1]-a[1]],v=[p[0]-b[0],p[1]-b[1]];if(Math.abs(u[0]*v[1]-u[1]*v[0])<EPS&&dot(u,v)>0)out.pop();else break;}out.push([...p]);}return out;
+}
+class Heap{
+ constructor(){this.a=[];this.order=0;}
+ push(value,priority){const item={value,priority,order:this.order++},a=this.a;let i=a.length;a.push(item);while(i){const p=(i-1)>>1;if(this.compare(a[p],item)<=0)break;a[i]=a[p];i=p;}a[i]=item;}
+ compare(a,b){return a.priority-b.priority||a.order-b.order;}
+ pop(){const a=this.a;if(!a.length)return null;const first=a[0],last=a.pop();if(a.length){let i=0;while(i*2+1<a.length){let c=i*2+1;if(c+1<a.length&&this.compare(a[c+1],a[c])<0)c++;if(this.compare(last,a[c])<=0)break;a[i]=a[c];i=c;}a[i]=last;}return first.value;}
+ get size(){return this.a.length;}
+}
+function routeLeg(start,end,obstacles,options={}){
+ if(equal(start,end))return[start,end];
+ const corridors=options.corridors||[],margin=Math.max(20,options.margin||40),all=[start,end];
+ const xs=[start[0],end[0]],ys=[start[1],end[1]],radius=options.minRadius||0;
+ if(radius)for(const p of[start,end])for(const delta of[-2*radius,2*radius]){xs.push(p[0]+delta);ys.push(p[1]+delta);}
+ for(const o of obstacles){xs.push(o.minX,o.maxX);ys.push(o.minY,o.maxY);all.push([o.minX,o.minY],[o.maxX,o.maxY]);}
+ for(const c of corridors){if(Array.isArray(c)&&c.length>=2){xs.push(c[0][0],c.at(-1)[0]);ys.push(c[0][1],c.at(-1)[1]);}}
+ const outer=bounds(all);xs.push(outer.minX-margin,outer.maxX+margin);ys.push(outer.minY-margin,outer.maxY+margin);
+ const unique=a=>[...new Set(a.map(n=>+n.toFixed(6)))].sort((a,b)=>a-b),X=unique(xs),Y=unique(ys),W=X.length;
+ if(X.length*Y.length>50000)throw Error('Routing grid is too large. Route a smaller selection.');
+ const sx=X.indexOf(+start[0].toFixed(6)),sy=Y.indexOf(+start[1].toFixed(6)),ex=X.indexOf(+end[0].toFixed(6)),ey=Y.indexOf(+end[1].toFixed(6)),startNode=sy*W+sx,endNode=ey*W+ex;
+ const valid=new Map(),point=id=>[X[id%W],Y[Math.floor(id/W)]],isValid=id=>{if(valid.has(id))return valid.get(id);const p=point(id),v=!obstacles.some(o=>inside(p,o))&&(!options.allowedPoint||options.allowedPoint(p));valid.set(id,v);return v;};
+ if(!isValid(startNode)||!isValid(endNode))return null;
+ const heading=v=>Math.abs(v[0])>EPS?(v[0]>0?1:2):Math.abs(v[1])>EPS?(v[1]>0?3:4):0;
+ const axis=h=>h<3?1:2,opposite=(a,b)=>a&&b&&axis(a)===axis(b)&&a!==b;
+ const stateKey=(node,h,run,turned)=>`${node}:${h}:${radius?Math.min(radius*2,run).toFixed(6):0}:${radius&&turned?1:0}`;
+ const initialHeading=options.startDirection?heading(options.startDirection):0,initialRun=radius?options.fromTravel||0:0;
+ const q=new Heap(),cost=new Map(),parent=new Map(),locations=new Map(),startKey=stateKey(startNode,initialHeading,initialRun,false);cost.set(startKey,0);locations.set(startKey,point(startNode));q.push({key:startKey,g:0,node:startNode,h:initialHeading,run:initialRun,turned:false},dist(start,end)*.55);
+ const corridorFactor=(a,b)=>corridors.some(c=>{const p=c[0],r=c.at(-1);return Math.abs(a[0]-b[0])<EPS&&Math.abs(p[0]-r[0])<EPS&&Math.abs(a[0]-p[0])<EPS&&Math.min(a[1],b[1])>=Math.min(p[1],r[1])-EPS&&Math.max(a[1],b[1])<=Math.max(p[1],r[1])+EPS||Math.abs(a[1]-b[1])<EPS&&Math.abs(p[1]-r[1])<EPS&&Math.abs(a[1]-p[1])<EPS&&Math.min(a[0],b[0])>=Math.min(p[0],r[0])-EPS&&Math.max(a[0],b[0])<=Math.max(p[0],r[0])+EPS;})?.65:1;
+ while(q.size){
+  const current=q.pop(),key=current.key;if(current.g!==cost.get(key))continue;const node=current.node,a=point(node);
+  if(node===endNode){
+   const finalHeading=options.endDirection?heading(options.endDirection.map(n=>-n)):0,hasFinalTurn=finalHeading&&current.h&&axis(finalHeading)!==axis(current.h);
+   if(hasFinalTurn&&radius&&(current.run+EPS<(current.turned?2*radius:radius)||(options.toTravel||0)+EPS<radius))continue;
+   if(opposite(current.h,finalHeading))continue;
+   const result=[];let k=key;while(k!==undefined){result.push(locations.get(k));k=parent.get(k);}return compact(result.reverse());
+  }
+  const x=node%W,y=Math.floor(node/W),neighbors=[];if(x>0)neighbors.push(node-1);if(x<W-1)neighbors.push(node+1);if(y>0)neighbors.push(node-W);if(y<Y.length-1)neighbors.push(node+W);
+  for(const next of neighbors){
+   const b=point(next),v=[b[0]-a[0],b[1]-a[1]],nextHeading=heading(v),nextAxis=axis(nextHeading),isTurn=current.h&&nextAxis!==axis(current.h);
+   if(opposite(current.h,nextHeading))continue;
+   if(isTurn&&radius&&current.run+EPS<(current.turned?2*radius:radius))continue;
+   if(node===startNode&&options.startDirection&&dot(v,options.startDirection)<-EPS)continue;
+   if(next===endNode&&options.endDirection&&dot(v,options.endDirection)>EPS)continue;
+   if(!isValid(next)||collides(a,b,obstacles))continue;
+   if(options.allowedPoint){const n=Math.max(1,Math.ceil(dist(a,b)/4));let legal=true;for(let i=1;i<n;i++)if(!options.allowedPoint([a[0]+v[0]*i/n,a[1]+v[1]*i/n])){legal=false;break;}if(!legal)continue;}
+   let overlapCost=0;for(const o of options.occupied||[]){const p=o.a,r=o.b,parallel=nextAxis===1?Math.abs(p[1]-r[1])<EPS:Math.abs(p[0]-r[0])<EPS;if(!parallel)continue;const normal=nextAxis===1?Math.abs(a[1]-p[1]):Math.abs(a[0]-p[0]),required=(options.halfWidth||0)+o.halfWidth+1;if(normal>=required-EPS)continue;const k=nextAxis===1?0:1,span=Math.max(0,Math.min(Math.max(a[k],b[k]),Math.max(p[k],r[k]))-Math.max(Math.min(a[k],b[k]),Math.min(p[k],r[k])));overlapCost+=span*3;}
+   const run=isTurn?dist(a,b):Math.min(radius*2,current.run+dist(a,b)),turned=current.turned||!!isTurn,nextKey=stateKey(next,nextHeading,run,turned),g=current.g+dist(a,b)*corridorFactor(a,b)+overlapCost+(isTurn?(options.bendPenalty??12):0);
+   if(g+EPS<(cost.get(nextKey)??Infinity)){cost.set(nextKey,g);parent.set(nextKey,key);locations.set(nextKey,b);q.push({key:nextKey,g,node:next,h:nextHeading,run,turned},g+dist(b,end)*.55);}
+  }
+ }
+ return null;
+}
+export function orthogonalRoute(input,options={}){
+ if(!Array.isArray(input)||input.length<2||input.length>1002||input.some(p=>!Array.isArray(p)||p.length!==2||p.some(v=>!Number.isFinite(v))))throw Error('Orthogonal routing needs 2–1,002 finite XY points.');
+ const points=input.map(p=>[...p]),warnings=[],padding=Number(options.clearance??0);if(!Number.isFinite(padding)||padding<0)throw Error('Routing clearance must be non-negative.');
+ const obstacles=(options.obstacles||[]).map(o=>box(o,padding)),from=norm(options.fromDirection),to=norm(options.toDirection),lead=Math.max(.1,options.lead??20),fromLead=Math.max(.1,options.fromLead??lead),toLead=Math.max(.1,options.toLead??lead),hasFrom=Math.hypot(...from)>EPS,hasTo=Math.hypot(...to)>EPS;
+ const start=points[0],end=points.at(-1),escape=hasFrom?add(start,from,fromLead):start,entry=hasTo?add(end,to,toLead):end;
+ if(hasFrom&&from[0]&&from[1]||hasTo&&to[0]&&to[1])warnings.push('Rotated connector exits retain an exact-normal escape; the remaining route uses global X/Y directions.');
+ let blocked=false;
+ if(hasFrom&&collides(start,escape,obstacles,options.fromIgnore||[])){blocked=true;warnings.push('Source connector escape is obstructed.');}
+ if(hasTo&&collides(entry,end,obstacles,options.toIgnore||[])){blocked=true;warnings.push('Destination connector escape is obstructed.');}
+ const targets=[escape,...points.slice(1,-1),entry],out=[start];if(hasFrom)out.push(escape);
+ for(let i=0;i<targets.length-1;i++){
+  const a=targets[i],b=targets[i+1],leg=routeLeg(a,b,obstacles,{...options,startDirection:i===0&&hasFrom?from:null,endDirection:i===targets.length-2&&hasTo?to:null,fromTravel:i===0?fromLead:0,toTravel:i===targets.length-2?toLead:0});
+  if(leg)out.push(...leg.slice(1));else{blocked=true;warnings.push(`No clear orthogonal path for span ${i+1}.`);out.push([b[0],a[1]],b);}
+ }
+ if(hasTo)out.push(end);
+ return{points:compact(out,points.slice(1,-1)),blocked,warnings:[...new Set(warnings)]};
+}
+function placedDefinition(part,library){
+ const d=library[part.type];if(!d)throw Error(`Unknown part type ${part.type}.`);const w=part.w??d.w,h=part.h??d.h,back=part.side==='back',fx=x=>back?w-x*w/d.w:x*w/d.w;
+ return{...d,w,h,outline:(d.outline||rectangle(d.w,d.h)).map(([x,y])=>[fx(x),y*h/d.h]),ports:d.ports.map(p=>({...p,x:fx(p.x),y:p.y*h/d.h,dx:back?-(p.dx||0):p.dx||0,dy:p.dy||0}))};
+}
+function endpoint(project,library,end){
+ const part=project.parts.find(p=>p.id===end.part),board=part&&project.boards.find(b=>b.id===part.board);if(!part||!board)throw Error('Connection refers to a missing component or board.');
+ const d=placedDefinition(part,library),port=d.ports.find(p=>p.id===end.port);if(!port)throw Error(`${part.name}: connector ${end.port} does not exist.`);
+ const local=nearestEdgeDirection(port,d),direction=transform(local,0,0,part.angle),position=transform([port.x,port.y],board.x+part.x,board.y+part.y,part.angle),edgeDistance=local[0]===-1?port.x:local[0]===1?d.w-port.x:local[1]===-1?port.y:d.h-port.y;
+ return{part,board,d,port,direction,position,edgeDistance};
+}
+export function autorouteProject(input,library,options={}){
+ const project=structuredClone(input),report={routed:[],failed:[],assigned:[],warnings:[]},wanted=options.wireIds?new Set(options.wireIds):null,clearance=options.clearance??5;
+ const occupied=[];
+ for(const w of project.wires){
+  if(wanted&&!wanted.has(w.id))continue;
+  delete w.routeFailed;delete w.routeDiagnostic;const failRoute=reason=>{w.routeFailed=true;w.routeDiagnostic=reason;report.failed.push({id:w.id,reason});};
+  try{
+   if(w.points?.some(n=>n.type==='via')||w.breaks?.length){failRoute('Preserved existing pass-throughs or schematic length breaks; hand-route these layer transitions.');continue;}
+   const a=endpoint(project,library,w.from),b=endpoint(project,library,w.to),side=a.part.side||'front';
+   if(side!==(b.part.side||'front')){failRoute('Opposite-side connectors require an explicit pass-through.');continue;}
+   const spec=wireSpec(w),halfWidth=(spec.od*spec.count+spec.gap*(spec.count-1))/2,padding=clearance+halfWidth+spec.centerRadius*.3;
+   const obstacles=[];
+   for(const p of project.parts){if((p.side||'front')!==side)continue;const board=project.boards.find(v=>v.id===p.board),d=placedDefinition(p,library),poly=d.outline.map(q=>transform(q,board.x+p.x,board.y+p.y,p.angle));obstacles.push({...bounds(poly),id:p.id});}
+   for(const board of project.boards)for(const hole of board.holes||[])obstacles.push({...bounds(hole.map(p=>[p[0]+board.x,p[1]+board.y])),id:board.id+'-hole'});
+   const sameBoard=a.board.id===b.board.id,allowedPoint=sameBoard?p=>contains([p[0]-a.board.x,p[1]-a.board.y],a.board.outline)&&!(a.board.holes||[]).some(h=>contains([p[0]-a.board.x,p[1]-a.board.y],h)):null;
+   const corridors=options.bundle===false?[]:occupied.slice(-24).flatMap(o=>{const spacing=o.halfWidth+halfWidth+1,p=o.a,q=o.b;return Math.abs(p[0]-q[0])<EPS?[[[p[0]-spacing,p[1]],[q[0]-spacing,q[1]]],[[p[0]+spacing,p[1]],[q[0]+spacing,q[1]]]]:[[[p[0],p[1]-spacing],[q[0],q[1]-spacing]],[[p[0],p[1]+spacing],[q[0],q[1]+spacing]]];});
+   let result=null,lastReason='No feasible route.';
+   for(const attempt of[{corridors,occupied:options.bundle===false?[]:occupied,bendPenalty:18},{corridors:[],occupied:[],bendPenalty:55},{corridors:[],occupied:[],bendPenalty:150}]){
+    const candidate=orthogonalRoute([a.position,b.position],{obstacles,clearance:padding,lead:Math.max(20,spec.centerRadius*2),fromLead:Math.max(a.edgeDistance+padding+.01,spec.centerRadius+.01),toLead:Math.max(b.edgeDistance+padding+.01,spec.centerRadius+.01),fromDirection:a.direction,toDirection:b.direction,fromIgnore:[a.part.id],toIgnore:[b.part.id],...attempt,halfWidth,allowedPoint,minRadius:spec.centerRadius});
+    if(candidate.blocked){lastReason=candidate.warnings.join(' ');continue;}
+    const rounded=roundedRoute(candidate.points,spec.centerRadius);
+    if(rounded.violations.length){lastReason='Insufficient room for the selected minimum bend radius.';continue;}
+    if(allowedPoint&&rounded.samples.some(p=>!allowedPoint(p))){lastReason='Rounded route would leave the board outline or enter a cutout.';continue;}
+    const physical=obstacles.map(o=>box(o,clearance+halfWidth));let collision=false;
+    for(const o of physical){const hits=rounded.samples.map(p=>inside(p,o));let first=0,last=hits.length-1;if(o.id===a.part.id)while(first<hits.length&&hits[first])first++;if(o.id===b.part.id)while(last>=0&&hits[last])last--;if(hits.slice(first,last+1).some(Boolean)){collision=true;break;}}
+    if(collision){lastReason='Rounded wire bundle would intersect component or cutout clearance.';continue;}
+    result=candidate;break;
+   }
+   if(!result){failRoute(lastReason);continue;}
+   w.points=result.points.slice(1,-1).map(([x,y])=>({type:'waypoint',x,y}));w.breaks=[];w.routing='orthogonal';
+   report.routed.push(w.id);report.warnings.push(...result.warnings.map(message=>({id:w.id,message})));
+   if(!sameBoard)report.warnings.push({id:w.id,message:'Inter-board layout distance is a plan estimate; use a schematic length break if panels are not physically registered.'});
+   for(let i=1;i<result.points.length;i++){
+    const p=result.points[i-1],q=result.points[i];if(Math.abs(p[0]-q[0])<EPS||Math.abs(p[1]-q[1])<EPS)occupied.push({a:p,b:q,halfWidth,id:w.id});
+   }
+  }catch(error){failRoute(error.message);}
+ }
+ return{project,report};
+}

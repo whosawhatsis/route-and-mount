@@ -1,0 +1,137 @@
+{
+  "date": "2026-12-04",
+  "illustrations": "Original simplified SVG illustrations, using footprint connector coordinates. Housing details are illustrative; geometry data is authoritative. Photographs are vendor reference material, not runtime assets. Copyright remains with respective vendors.",
+  "vh109": {
+    "cad": "https://frc-radio.vivid-hosting.net/tech-specs/cad-files-and-drawings",
+    "ports": "https://frc-radio.vivid-hosting.net/tech-specs/ports",
+    "photoSources": [
+      "https://4239402461-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2FzaDthb1gXvbj84qIfOUE%2Fuploads%2Flsx7i1NaOYHn0zkOSGf9%2FIMG_6518.jpeg?alt=media&amp;token=110ee1a2-da3f-483d-8035-7097d047409a",
+      "https://4239402461-files.gitbook.io/~/files/v0/b/gitbook-x-prod.appspot.com/o/spaces%2FzaDthb1gXvbj84qIfOUE%2Fuploads%2FhKIZ5ccrbHbv5pj5wx9A%2FIMG_6516.jpeg?alt=media&amp;token=06f2d238-0e98-4f08-9e06-3d133db081de"
+    ],
+    "transform": "appX=CAD X+57.5; appY=26.99476281739-CAD Y; CAD units mm",
+    "bodyMM": [
+      115,
+      53.98952563478
+    ],
+    "envelopeMM": [
+      117.2,
+      53.98952563478
+    ],
+    "individualRJ45CentersCAD": [
+      [
+        -57.5,
+        7.2
+      ],
+      [
+        -57.5,
+        -7.2
+      ],
+      [
+        57.5,
+        -13.4
+      ],
+      [
+        57.5,
+        1
+      ]
+    ],
+    "portLabels": "Face photos establish DS/AUX1 at negativeX and AUX2/RIO/DC at positiveX.",
+    "v15Evidence": "https://frc-radio.vivid-hosting.net/advanced-topics/v1.5-upgrade-instructions"
+  },
+  "v2": {
+    "product": "https://wcproducts.com/products/frc-radio-v2",
+    "cad": "https://wcproducts.info/files/frc/cad/WCP-2212.step",
+    "cadDiscovery": "WCP product CAD tab published Google sheet row WCP-2212",
+    "photo": "https://wcproducts.com/cdn/shop/files/WCP-2212_50f1c112-b4be-4598-a666-808680d54ed0_1024x1024.png?v=1790011054",
+    "transform": "appX=CAD X*1000+59.6; appY=26-CAD Y*1000; source CAD units metres",
+    "bodyMM": [
+      119.2,
+      52
+    ],
+    "envelopeMM": [
+      121.4,
+      52
+    ],
+    "connectorCentersCADmetres": [
+      [
+        -0.0596,
+        0.0067
+      ],
+      [
+        -0.0596,
+        -0.0077
+      ],
+      [
+        0.0596,
+        -0.01265
+      ],
+      [
+        0.0596,
+        0.00175
+      ],
+      [
+        0.0618,
+        0.01465
+      ]
+    ]
+  },
+  "limits": [
+    "SystemCore SmartIO and I2C updated to individual keyed socket centers, not individual contacts; connector lead direction is a 2D projection of top entry.",
+    "Artwork for other device families is schematic and follows measured existing footprint ports; decorative details are not dimensional CAD.",
+    "Case screws on radio are not claimed as panel mounting holes."
+  ],
+  "systemcore": {
+    "cad": "https://downloads.limelightvision.io/cad/SYSTEMCORE_SIMPLIFIED_STEP.step",
+    "numbering": "https://downloads.limelightvision.io/documents/systemcore_specifications_june15_2025_alpha.pdf",
+    "basis": "Production 2026-11-19 STEP individual keyed socket sidewall geometry. SmartIO loops5002\u20135049 provide six repeated contactsockets; I2C loops5287\u20135304 provide two. Centers are meanof opening wall coordinates. Not evenly divided bank placeholders.",
+    "smartIOCentersSTEPX": [
+      -1.8671255,
+      -1.5848425,
+      -1.302559,
+      -1.0202755,
+      -0.737992,
+      -0.4557085
+    ],
+    "smartIOSTEPY": -1.0826775,
+    "i2cCentersSTEPX": [
+      2.028543,
+      2.310827
+    ],
+    "i2cSTEPY": -0.744882,
+    "units": "inches; appX=(STEP X+2.66732283464567)*25.4; appY=(1.40748031496063-STEP Y)*25.4",
+    "contactPins": "not modeled; selectable one anchor per physical socket"
+  },
+  "pdp2": {
+    "product": "https://store.ctr-electronics.com/products/pdp-2",
+    "guide": "https://ctre.download/files/user-manual/PDP%202.0%20User%27s%20Guide.pdf",
+    "finding": "No CAN terminals. Vendor specifically offloads monitoring to motor controllers. Guide only specifies input studs and 24 power output slots."
+  },
+  "pdp1": {
+    "photo": "https://store.ctr-electronics.com/cdn/shop/files/PDP__05475_1641569906_1280_1280.jpg?v=1723228484&width=713",
+    "product": "https://store.ctr-electronics.com/products/power-distribution-panel",
+    "finding": "Three individual auxiliary power pairs and two individual CAN pairs extracted from STEP wire insertion cylinder axes. Guide images establish six-terminal auxiliary ordering VRM,PCM,controller and CAN H/L alternation.",
+    "guide": "https://ctre.download/files/user-manual/PDP%20User%27s%20Guide.pdf",
+    "auxiliarySolid": 244701,
+    "canSolid": 288308,
+    "auxiliaryWireCylinderRadiusInches": 0.07135826771653536,
+    "terminalPitchMM": 5,
+    "auxiliarySTEPX": 3.3540693554387375,
+    "auxiliarySTEPZ": [
+      0.493,
+      0.2961496062992127,
+      0.0992992125984253,
+      -0.09755118110236216,
+      -0.2944015748031496,
+      -0.49125196850393704
+    ],
+    "canSTEPX": [
+      -3.156410654635381,
+      -3.2942059302259326,
+      -3.432001205816484,
+      -3.5697964814070344
+    ],
+    "canSTEPZ": 1.670386149468272,
+    "transform": "appX=(STEP X+3.9628239260702802)*25.4; appY=(STEP Z+2.380574925577804)*25.4",
+    "polarityLimit": "Auxiliary pair terminal polarity remains unspecified: CAD contact positions verified, printed+/-mapping not asserted. CAN pins are H,L,H,L according to vendor guide orientation."
+  }
+}

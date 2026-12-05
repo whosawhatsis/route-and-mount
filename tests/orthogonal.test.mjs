@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {nearestEdgeDirection,orthogonalRoute,autorouteProject} from '../dist/orthogonal.js';
+const cardinal=points=>points.slice(1).every((p,i)=>Math.abs(p[0]-points[i][0])<1e-6||Math.abs(p[1]-points[i][1])<1e-6);
+const crosses=(a,b,o)=>Math.abs(a[0]-b[0])<1e-6?a[0]>o.minX&&a[0]<o.maxX&&Math.min(a[1],b[1])<o.maxY&&Math.max(a[1],b[1])>o.minY:a[1]>o.minY&&a[1]<o.maxY&&Math.min(a[0],b[0])<o.maxX&&Math.max(a[0],b[0])>o.minX;
+test('nearest edge normals ignore the schematic top-entry direction',()=>{
+ const d={w:100,h:40};assert.deepEqual(nearestEdgeDirection({x:90,y:15,dx:0,dy:-1},d),[1,0]);
+ assert.deepEqual(nearestEdgeDirection({x:20,y:20,dx:0,dy:1},d),[0,1]);
+});
+test('manual routing preserves exact normal exits and all other segments are XY',()=>{
+ const r=orthogonalRoute([[0,0],[50,40],[100,100]],{fromDirection:[1,0],toDirection:[0,-1],lead:15});
+ assert.equal(r.blocked,false);assert.equal(cardinal(r.points),true);assert.ok(r.points[1][0]>0);assert.equal(r.points[1][1],0);assert.equal(r.points.at(-2)[0],100);assert.ok(r.points.at(-2)[1]<100);
+ assert.ok(r.points.some(p=>p[0]===50&&p[1]===40));
+});
+test('obstacles are avoided deterministically instead of showing a false successful diagonal',()=>{
+ const obstacle={minX:35,minY:-10,maxX:65,maxY:30};const opts={obstacles:[obstacle],clearance:5,fromDirection:[1,0],toDirection:[-1,0],lead:15};
+ const a=orthogonalRoute([[0,0],[100,0]],opts),b=orthogonalRoute([[0,0],[100,0]],opts);assert.equal(a.blocked,false);assert.equal(cardinal(a.points),true);assert.deepEqual(a,b);assert.ok(!a.points.slice(1).some((p,i)=>crosses(a.points[i],p,obstacle)));
+});
+test('obstructed endpoint escape is reported as blocked',()=>{
+ const r=orthogonalRoute([[0,0],[100,100]],{fromDirection:[1,0],lead:30,obstacles:[{minX:10,minY:-10,maxX:20,maxY:10}]});assert.equal(r.blocked,true);assert.match(r.warnings.join(' '),/escape/);
+});
+test('arbitrary rotated exits stay perpendicular before entering the XY route',()=>{
+ const v=Math.SQRT1_2,r=orthogonalRoute([[0,0],[100,100]],{fromDirection:[v,v],toDirection:[-1,0],lead:20});assert.equal(r.blocked,false);assert.ok(Math.abs(r.points[1][0]-r.points[1][1])<1e-6);assert.ok(r.warnings.some(w=>w.includes('Rotated')));assert.equal(cardinal(r.points.slice(1)),true);
+});
+test('bundle corridors bias a parallel route without crossing an obstacle',()=>{
+ const opts={fromDirection:[1,0],toDirection:[-1,0],lead:10,corridors:[[[10,20],[90,20]]],obstacles:[{minX:35,minY:-5,maxX:65,maxY:5}]};const r=orthogonalRoute([[0,0],[100,0]],opts);assert.equal(r.blocked,false);assert.equal(cardinal(r.points),true);
+});
+const lib={box:{w:30,h:20,ports:[{id:'right',x:30,y:10,kind:'power'},{id:'left',x:0,y:10,kind:'power'}]}};
+function project(){return{version:2,boards:[{id:'b',x:0,y:0,outline:[[0,0],[300,0],[300,200],[0,200]],holes:[]}],parts:[{id:'a',name:'A',type:'box',board:'b',x:20,y:50,angle:0,side:'front'},{id:'b',name:'B',type:'box',board:'b',x:200,y:100,angle:0,side:'front'},{id:'obstacle',name:'Obstacle',type:'box',board:'b',x:120,y:65,angle:0,side:'front'}],wires:[{id:'w',name:'Power',kind:'power',awg:'18',from:{part:'a',port:'right'},to:{part:'b',port:'left'},points:[],breaks:[]}]};}
+test('autorouter respects actual scaled/mirrored connector poses and does not mutate input',()=>{
+ const p=project(),original=structuredClone(p),r=autorouteProject(p,lib,{clearance:2});assert.deepEqual(p,original);assert.deepEqual(r.report.routed,['w']);assert.equal(r.report.failed.length,0);assert.ok(r.project.wires[0].points.length);assert.equal(cardinal([[50,60],...r.project.wires[0].points.map(n=>[n.x,n.y]),[200,110]]),true);
+});
+test('vias, breaks and opposite-side connections are preserved and reported',()=>{
+ const p=project();p.wires[0].breaks=[0];assert.equal(autorouteProject(p,lib).report.failed.length,1);const {routeFailed,routeDiagnostic,...preserved}=autorouteProject(p,lib).project.wires[0];assert.equal(routeFailed,true);assert.match(routeDiagnostic,/Preserved/);assert.deepEqual(preserved,p.wires[0]);
+ p.wires[0].breaks=[];p.parts[1].side='back';assert.match(autorouteProject(p,lib).report.failed[0].reason,/Opposite-side/);
+});
+test('bad coordinates and excessive grids fail with useful messages',()=>{assert.throws(()=>orthogonalRoute([[NaN,0],[1,1]]),/finite/);assert.throws(()=>orthogonalRoute([[0,0],[1,1]],{clearance:-1}),/clearance/);});
+test('near-aligned facing connectors use a full-radius S detour instead of tiny elbows',()=>{
+ const radius=12,r=orthogonalRoute([[0,0],[4,70]],{fromDirection:[0,1],toDirection:[0,-1],fromLead:radius+.01,toLead:radius+.01,minRadius:radius});
+ assert.equal(r.blocked,false);assert.equal(cardinal(r.points),true);assert.ok(r.points.some(p=>Math.abs(p[0])>=radius*2));
+});
+test('bundling prefers a separate parallel lane to an occupied centerline',()=>{
+ const r=orthogonalRoute([[0,0],[100,0]],{fromDirection:[1,0],toDirection:[-1,0],lead:15,halfWidth:2,occupied:[{a:[15,0],b:[85,0],halfWidth:2}],corridors:[[[15,5],[85,5]],[[15,-5],[85,-5]]]});
+ assert.equal(r.blocked,false);assert.ok(r.points.some(p=>Math.abs(p[1])>=5));assert.equal(cardinal(r.points),true);
+});

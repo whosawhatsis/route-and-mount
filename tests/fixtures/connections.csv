@@ -1,0 +1,3 @@
+name,from,to,kind,awg,breakerAmps
+Intake power,Power distribution,Intake motor.power,power,12,40
+Elevator power,Power distribution,Elevator motor.power,power,12,40
