@@ -56,3 +56,12 @@ export function validateCopyAssignments(project,partIds,library){
  const copied=new Set(partIds),used=new Set();for(const p of project.parts)if(!copied.has(p.id)&&Number.isInteger(p.canId))used.add(JSON.stringify([p.canBus?.trim()||'CAN',p.canId]));
  for(const p of project.parts.filter(p=>copied.has(p.id))){validateCANSettings(p,library);if(p.canId===undefined)continue;const key=JSON.stringify([p.canBus?.trim()||'CAN',p.canId]);if(used.has(key))throw Error(`CAN ID ${p.canId} is already used on ${p.canBus||'CAN'}. Choose a unique copied ID.`);used.add(key);}return project;
 }
+
+export function proposeBoardCopies(source,library,{boardId,count=1}){
+ if(!Number.isInteger(count)||count<1||count>99)throw Error('Enter a whole number of copies from 1 to 99.');
+ if(source.boards.length+count>100)throw Error(`Only ${100-source.boards.length} more boards fit in this project.`);
+ const board=source.boards.find(b=>b.id===boardId);if(!board)throw Error('Select a board to duplicate.');
+ let project=source;const reports=[],partIds=[];
+ for(let i=0;i<count;i++){const result=duplicateBoard(project,library,{boardId,name:board.name.slice(0,106)+(count>1?' copy '+(i+1):' copy')});project=result.project;reports.push(result.report);partIds.push(...result.report.parts);}
+ return{project,reports,partIds};
+}
