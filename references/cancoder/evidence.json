@@ -1,0 +1,56 @@
+{
+  "checked": "2026-12-05",
+  "product": "https://store.ctr-electronics.com/products/cancoder",
+  "cad": "https://ctre.download/cad/Cancoder_CAD.zip",
+  "guide": "https://ctre.download/files/user-manual/CANCoder%20User%27s%20Guide.pdf",
+  "guideRevision": "1.4,2023-02-13",
+  "photo": "https://store.ctr-electronics.com/cdn/shop/files/CANCoder-wired-rotary-magnetic-encoder-robotics-automation-product.png?v=1756386105",
+  "scope": "Wired solder-lead CANcoder only,notMolexSL variant",
+  "files": {
+    "cad.zip": {
+      "bytes": 1728724,
+      "sha256": "d31b87eee288beee2a2b46984844b640082c986fb71e44baeea1dee74fb36845"
+    },
+    "PCB Assembly.STEP": {
+      "bytes": 2676509,
+      "sha256": "eac4d8f7b8be5c5f900cf9ac8e766e5e42418c3597a213b3ef559016f3df2e4f"
+    },
+    "Housing.STEP": {
+      "bytes": 604296,
+      "sha256": "e742a376c76772cd88d7a0e6b7acfef0f45dea842486b9d1d945c10f26c10d78"
+    }
+  },
+  "padCoordinatesInches": {
+    "powerPositive": [
+      0.19,
+      -0.54
+    ],
+    "ground": [
+      -0.19,
+      -0.54
+    ],
+    "can1H": [
+      0.06,
+      -0.45
+    ],
+    "can1L": [
+      -0.07,
+      -0.45
+    ],
+    "can2H": [
+      0.06,
+      -0.54
+    ],
+    "can2L": [
+      -0.07,
+      -0.54
+    ]
+  },
+  "basis": "Six namedBoss-Extrude padbodies inPCB STEP. Wiring photo fromvendor2023guide confirmsfunctionmapping. Housing X/Z plan andPCB X/Y plan mapped withZ=-Y. Housingfullboundsusedconservatively.",
+  "limits": [
+    "No mounting holes emitted.",
+    "12in pigtailfreeendpositionsnotfixedandnotincludedinphysicalenvelope.",
+    "Pairanchorusesoneactualcontactnotpaircenter, pinslocatebothcontacts.",
+    "Vendorcurrentproductlinks2019CAD; itmatches2023manualwiredpadlayout. MolexSLsocketversionnotcovered."
+  ]
+}

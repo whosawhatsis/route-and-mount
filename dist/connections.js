@@ -1,3 +1,4 @@
+import {bankDefinition} from './harness.js?v=4';
 const KINDS=['power','can','ethernet','signal'];
 const GAUGES=['6','10','12','14','16','18','20','22','24'];
 const CONSTRUCTIONS=['single','pair','twisted','triple'];
@@ -119,10 +120,10 @@ export function buildConnections(source,library,requests,options={}){
  if(!source||!Array.isArray(source.parts)||!Array.isArray(source.wires)||!Array.isArray(source.boards))fail('A project with boards, parts and wires is required.');
  if(!Array.isArray(requests)||requests.length>MAX_REQUESTS)fail(`Use an array of at most ${MAX_REQUESTS} connections.`);
  const project=structuredClone(source),normalized=requests.map(normalize),report={added:0,assigned:[],warnings:[]};if(options.replace)project.wires=[];
- const classPorts=new Map();for(const p of project.parts){const def=library[p.type];if(!def)fail(`Unknown component type ${p.type}.`);classPorts.set(p.id,new Set(connectionClasses(def).flatMap(c=>c.ports)));}
+ const classPorts=new Map();for(const p of project.parts){const def=p.type==='connector-bank'?bankDefinition(p):library[p.type];if(!def)fail(`Unknown component type ${p.type}.`);classPorts.set(p.id,new Set(connectionClasses(def).flatMap(c=>c.ports)));}
  const occupied=new Set();for(const w of project.wires)for(const e of [w.from,w.to])if(classPorts.get(e.part)?.has(e.port))occupied.add(exclusiveKey(e.part,e.port));
  const pending=normalized.map((r,index)=>{
-  const from=partFor(project,r.from.part,r.sourceLine),to=partFor(project,r.to.part,r.sourceLine),fromDef=library[from.type],toDef=library[to.type],toPort=portFor(toDef,r.to.port,to.name,r.sourceLine),classes=connectionClasses(fromDef);
+  const from=partFor(project,r.from.part,r.sourceLine),to=partFor(project,r.to.part,r.sourceLine),fromDef=from.type==='connector-bank'?bankDefinition(from):library[from.type],toDef=to.type==='connector-bank'?bankDefinition(to):library[to.type],toPort=portFor(toDef,r.to.port,to.name,r.sourceLine),classes=connectionClasses(fromDef);
   const actuator=['Motor control','Motors','Servo power','Servo','Actuators','Pneumatics'].includes(toDef.category);
   let fromPort,cls;
   if(r.from.port){

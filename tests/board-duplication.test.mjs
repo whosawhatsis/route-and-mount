@@ -1,0 +1,44 @@
+import {createConnectorBank,createTrunk,circuitBreakouts} from '../dist/harness.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {duplicateBoard,suggestExternalConnections,validateExternalConnections} from '../dist/board-duplication.js';
+import {makeHarnessExample} from '../dist/harness-example.js';
+import {library} from '../dist/library.js';
+import {validateProject} from '../dist/geometry.js';
+const simpleLibrary={load:{name:'Load',w:10,h:10,ports:[{id:'can',kind:'can',x:0,y:5},{id:'net',kind:'ethernet',x:10,y:5},{id:'cannect',kind:'can',protocol:'cannect',x:5,y:0},{id:'power',kind:'power',x:5,y:10}]}};
+function fixture(){return{version:2,boards:['a','b'].map((id,i)=>({id,name:id,shape:'rectangle',x:i*300,y:0,width:200,height:200,outline:[[0,0],[200,0],[200,200],[0,200]],holes:[],thickness:3.2})),parts:[{id:'one',name:'one',type:'load',board:'a',x:20,y:20,angle:0,canId:1},{id:'two',name:'two',type:'load',board:'a',x:80,y:50,angle:0,canId:2},{id:'remote',name:'remote',type:'load',board:'b',x:20,y:20,angle:0,canId:0}],wires:[{id:'internal',name:'Internal CAN',kind:'can',awg:'22',from:{part:'one',port:'can'},to:{part:'two',port:'can'},construction:'twisted',colors:['#ffff00','#00ff00'],points:[{type:'waypoint',x:40,y:60},{type:'via',board:'a',x:60,y:60,diameter:12}],breaks:[1],slack:40},{id:'external',name:'External network',kind:'ethernet',awg:'24',from:{part:'two',port:'net'},to:{part:'remote',port:'net'},points:[],breaks:[],slack:50}]};}
+test('board duplication copies complete internal circuits and offsets global routes, keeping typed external stubs',()=>{
+ const original=fixture(),copy=structuredClone(original),r=duplicateBoard(original,simpleLibrary,{boardId:'a',id:'new',x:800,y:200});
+ assert.deepEqual(original,copy);assert.equal(r.report.parts.length,2);assert.equal(r.report.wires.length,1);assert.equal(r.report.external.length,1);
+ const w=r.project.wires.find(w=>w.id===r.report.wires[0]);assert.deepEqual(w.points,[{type:'waypoint',x:840,y:260},{type:'via',board:'new',x:60,y:60,diameter:12}]);assert.deepEqual(w.breaks,[1]);assert.deepEqual(w.colors,original.wires[0].colors);
+ assert.equal(r.project.wires.length,3);const stub=r.project.externalConnections[0];assert.equal(stub.kind,'ethernet');assert.deepEqual(stub.originalRemote,{part:'remote',port:'net'});assert.equal(stub.direction,'from');assert.ok(r.report.parts.includes(stub.local.part));
+ assert.deepEqual(r.report.canIds.map(x=>x.to),[3,4]);assert.doesNotThrow(()=>validateProject(r.project,simpleLibrary));
+ assert.throws(()=>duplicateBoard(original,simpleLibrary,{boardId:'a',canIdOffset:1}),/CAN ID/);assert.deepEqual(original,copy);
+});
+test('duplicating a trunk module preserves local bank breakout without reusing the original trunk',()=>{
+ const p=makeHarnessExample();const member=p.wires.find(w=>w.id==='motor-power-1');member.harness.toPoints=[{type:'waypoint',x:700,y:100}];member.harness.toRouting='orthogonal';
+ const r=duplicateBoard(p,library,{boardId:'mechanism-board',x:1200,y:100});assert.equal(r.project.trunks.length,p.trunks.length);
+ const stub=r.project.externalConnections.find(s=>s.name===member.name);assert.ok(stub.localBank);assert.ok(r.report.parts.includes(stub.localBank.part));assert.deepEqual(stub.breakout.points,[{type:'waypoint',x:1300,y:200}]);assert.equal(stub.originalTrunk,'service-trunk');assert.equal(stub.breakerAmps,40);
+ assert.ok(r.project.wires.filter(w=>r.report.wires.includes(w.id)).every(w=>!w.harness));assert.doesNotThrow(()=>validateExternalConnections(r.project,library));
+});
+test('suggestions are typed, protocol-compatible, deterministic and do not mutate pending stubs',()=>{
+ const p=fixture();p.wires[1].kind='can';p.wires[1].awg='22';p.wires[1].from.port='can';p.wires[1].to.port='can';const r=duplicateBoard(p,simpleLibrary,{boardId:'a'}),copy=structuredClone(r.project),suggestions=suggestExternalConnections(r.project,simpleLibrary,{boardId:r.report.boardId});
+ assert.ok(suggestions[0].candidates.length);assert.ok(suggestions[0].candidates.every(c=>c.port==='can'));assert.deepEqual(suggestExternalConnections(r.project,simpleLibrary,{boardId:r.report.boardId}),suggestions);assert.deepEqual(r.project,copy);
+});
+test('power input suggestions retain eligible class choices and exclude occupied outputs',()=>{
+ const p=makeHarnessExample(),r=duplicateBoard(p,library,{boardId:'mechanism-board'}),s=suggestExternalConnections(r.project,library,{boardId:r.report.boardId});
+ const stub=r.project.externalConnections.find(s=>s.name==='Radio power'),row=s.find(x=>x.id===stub.id);assert.ok(row.candidates.some(c=>c.part==='pdh'&&c.class==='protected-unswitched'));assert.ok(row.candidates.every(c=>c.class==='protected-unswitched'&&!c.port));
+ const pdh=r.project.parts.find(p=>p.id==='pdh'),d=library[pdh.type];for(const port of d.ports.filter(p=>/^ch\d+$/.test(p.id)))r.project.wires.push({id:'reserve-'+port.id,from:{part:pdh.id,port:port.id},to:{part:'radio',port:'power'}});
+ assert.ok(!suggestExternalConnections(r.project,library,{boardId:r.report.boardId}).find(x=>x.id===stub.id).candidates.some(c=>c.part==='pdh'));
+});
+
+test('default board placement clears every existing board',()=>{const p=fixture(),r=duplicateBoard(p,simpleLibrary,{boardId:'a'});assert.equal(r.project.boards.at(-1).x,550);});
+
+test('same-board removable harnesses duplicate with their bank order and local route geometry',()=>{
+ let p=fixture();p.wires=p.wires.filter(w=>w.id==='internal');p.wires[0].points=[{type:'waypoint',board:'a',x:40,y:50}];p.wires[0].breaks=[];
+ for(const id of ['ba','bb'])p=createConnectorBank(p,{id,board:'a',x:20,y:100}).project;
+ p=createTrunk(p,{id:'local-trunk',fromBank:'ba',toBank:'bb',wireIds:['internal'],points:[{type:'waypoint',board:'a',x:70,y:100}],lengthMM:200}).project;
+ p.wires[0].harness.fromPoints=[{type:'waypoint',board:'a',x:40,y:70}];
+ const r=duplicateBoard(p,{...simpleLibrary,'connector-bank':library['connector-bank']},{boardId:'a',x:800,y:200}),t=r.project.trunks.at(-1),w=r.project.wires.find(w=>w.id===r.report.wires[0]);
+ assert.notEqual(t.id,'local-trunk');assert.equal(w.harness.trunk,t.id);assert.equal(t.lengthMM,200);assert.deepEqual(w.harness.fromPoints,[{type:'waypoint',board:r.report.boardId,x:840,y:270}]);assert.deepEqual(t.points,[{type:'waypoint',board:r.report.boardId,x:870,y:300}]);assert.equal(circuitBreakouts(r.project,w).from.part,t.fromBank);assert.doesNotThrow(()=>validateProject(r.project,{...simpleLibrary,'connector-bank':library['connector-bank']}));
+});

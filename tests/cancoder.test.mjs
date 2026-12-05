@@ -1,0 +1,8 @@
+import {library} from '../dist/library.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {cancoderParts} from '../dist/cancoder.js';import {canCapabilities} from '../dist/can-devices.js';
+const d=cancoderParts.cancoder;
+test('wired CANcoder has a power pair and two CAN pigtail pairs',()=>{assert.equal(d.ports.length,3);assert.equal(d.ports.filter(p=>p.kind==='can').length,2);assert.equal(d.ports.filter(p=>p.kind==='power').length,1);assert.equal(d.ports.flatMap(p=>p.pins).length,6);for(const p of d.ports){assert.equal(p.awg,'22');assert.equal(p.leadLengthMM,304.8);assert.equal(p.connector,'pigtail');}assert.equal(canCapabilities(d,'cancoder').addressable,true);});
+test('CAD housing and solder pads retain physical dimensions and contact polarity',()=>{assert.ok(Math.abs(d.w-20.3648623)<.00001);assert.ok(Math.abs(d.h-26.3273099)<.00001);assert.equal(d.verifiedEnvelope,true);assert.equal(d.verifiedPorts,true);for(const p of d.ports){assert.ok(p.x>=0&&p.x<=d.w);assert.ok(p.y>=0&&p.y<=d.h);for(const q of p.pins){assert.ok(q.x>=0&&q.x<=d.w);assert.ok(q.y>=0&&q.y<=d.h);}}assert.deepEqual(d.ports[0].pins.map(p=>p.polarity),['positive','negative']);assert.ok(Math.abs(d.ports[1].pins[0].x-d.ports[1].pins[1].x-3.302)<1e-8);});
+test('wired geometry explicitly excludes Molex sockets and movable pigtail ends',()=>{assert.match(d.geometryNote,/Molex-SL/);assert.match(d.geometryNote,/not automatically added/);assert.match(d.sourceRevision,/2019/);assert.equal(new Set(d.ports.map(p=>p.id)).size,3);});
+
+test('CANcoder is available in the application library',()=>assert.deepEqual(library.cancoder,cancoderParts.cancoder));

@@ -1,5 +1,7 @@
-import {bounds,contains,rectangle,transform} from './geometry.js?v=3';
-import {roundedRoute,wireSpec} from './routing.js?v=3';
+import {bankDefinition} from './harness.js?v=4';
+import {harnessWirePieces} from './harness-routing.js?v=4';
+import {bounds,contains,rectangle,transform} from './geometry.js?v=4';
+import {roundedRoute,wireSpec} from './routing.js?v=4';
 const EPS=1e-7;
 const equal=(a,b)=>Math.abs(a[0]-b[0])<EPS&&Math.abs(a[1]-b[1])<EPS;
 const norm=d=>{const l=Math.hypot(...(d||[0,0]));return l>EPS?d.map(n=>Math.abs(n/l)<EPS?0:n/l):[0,0];};
@@ -98,7 +100,7 @@ export function orthogonalRoute(input,options={}){
  return{points:compact(out,points.slice(1,-1)),blocked,warnings:[...new Set(warnings)]};
 }
 function placedDefinition(part,library){
- const d=library[part.type];if(!d)throw Error(`Unknown part type ${part.type}.`);const w=part.w??d.w,h=part.h??d.h,back=part.side==='back',fx=x=>back?w-x*w/d.w:x*w/d.w;
+ const d=part.type==='connector-bank'?bankDefinition(part):library[part.type];if(!d)throw Error(`Unknown part type ${part.type}.`);const w=part.w??d.w,h=part.h??d.h,back=part.side==='back',fx=x=>back?w-x*w/d.w:x*w/d.w;
  return{...d,w,h,outline:(d.outline||rectangle(d.w,d.h)).map(([x,y])=>[fx(x),y*h/d.h]),ports:d.ports.map(p=>({...p,x:fx(p.x),y:p.y*h/d.h,dx:back?-(p.dx||0):p.dx||0,dy:p.dy||0}))};
 }
 function endpoint(project,library,end){
@@ -107,13 +109,23 @@ function endpoint(project,library,end){
  const local=nearestEdgeDirection(port,d),direction=transform(local,0,0,part.angle),position=transform([port.x,port.y],board.x+part.x,board.y+part.y,part.angle),edgeDistance=local[0]===-1?port.x:local[0]===1?d.w-port.x:local[1]===-1?port.y:d.h-port.y;
  return{part,board,d,port,direction,position,edgeDistance};
 }
+function autorouteHarnesses(input,library,options){
+ const expanded=structuredClone(input),mapping=new Map(),wanted=options.wireIds?new Set(options.wireIds):null,selected=[];
+ expanded.wires=input.wires.flatMap(w=>{const pieces=w.harness?harnessWirePieces(input,w):[structuredClone(w)];for(let i=0;i<pieces.length;i++){mapping.set(pieces[i].id,{id:w.id,section:w.harness?(i?'to':'from'):null});if(!wanted||wanted.has(w.id))selected.push(pieces[i].id);}return pieces;});
+ const routed=autorouteProject(expanded,library,{...options,wireIds:selected,_breakoutsExpanded:true}),project=structuredClone(input),byId=new Map(routed.project.wires.map(w=>[w.id,w])),success=new Set(routed.report.routed),failures=new Map(routed.report.failed.map(f=>[f.id,f.reason])),report={routed:[],failed:[],assigned:[],warnings:routed.report.warnings.map(v=>({...v,id:mapping.get(v.id)?.id||v.id,section:mapping.get(v.id)?.section}))};
+ project.wires=project.wires.map(w=>{if(wanted&&!wanted.has(w.id))return w;if(!w.harness)return byId.get(w.id)||w;const pieces=harnessWirePieces(input,w),failed=[];for(let i=0;i<pieces.length;i++){const section=i?'to':'from',piece=byId.get(pieces[i].id);if(success.has(pieces[i].id)){w.harness[section+'Points']=piece.points;w.harness[section+'Breaks']=piece.breaks;w.harness[section+'Routing']=piece.routing;}else failed.push(`${section} breakout: ${failures.get(pieces[i].id)||'Route was not completed.'}`);}if(failed.length){w.routeFailed=true;w.routeDiagnostic=failed.join(' ');}else{delete w.routeFailed;delete w.routeDiagnostic;}return w;});
+ for(const w of input.wires){if(wanted&&!wanted.has(w.id))continue;const ids=[...mapping].filter(([,m])=>m.id===w.id).map(([id])=>id),failed=ids.filter(id=>!success.has(id));if(failed.length)report.failed.push({id:w.id,reason:failed.map(id=>`${mapping.get(id).section?mapping.get(id).section+' breakout: ':''}${failures.get(id)||'Route was not completed.'}`).join(' ')});else report.routed.push(w.id);}
+ return{project,report};
+}
 export function autorouteProject(input,library,options={}){
+ if(!options._breakoutsExpanded&&input.wires.some(w=>w.harness))return autorouteHarnesses(input,library,options);
  const project=structuredClone(input),report={routed:[],failed:[],assigned:[],warnings:[]},wanted=options.wireIds?new Set(options.wireIds):null,clearance=options.clearance??5;
  const occupied=[];
  for(const w of project.wires){
   if(wanted&&!wanted.has(w.id))continue;
   delete w.routeFailed;delete w.routeDiagnostic;const failRoute=reason=>{w.routeFailed=true;w.routeDiagnostic=reason;report.failed.push({id:w.id,reason});};
   try{
+   if(w.bankBreakout){failRoute('Preserved copied board breakout; group this circuit through its copied connector bank to complete a removable trunk.');continue;}
    if(w.points?.some(n=>n.type==='via')||w.breaks?.length){failRoute('Preserved existing pass-throughs or schematic length breaks; hand-route these layer transitions.');continue;}
    const a=endpoint(project,library,w.from),b=endpoint(project,library,w.to),side=a.part.side||'front';
    if(side!==(b.part.side||'front')){failRoute('Opposite-side connectors require an explicit pass-through.');continue;}

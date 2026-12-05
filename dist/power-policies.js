@@ -25,6 +25,7 @@ export function prepopulatePower(project,library){
  const season=project.season??2027;
  for(const target of project.parts){
   const recipe=policyRecipes.find(r=>r.default&&r.season===season&&r.targetTypes.includes(target.type));
+  if((project.externalConnections||[]).some(s=>s.kind==='power'&&s.local.part===target.id))continue;
   if(!recipe||!library[target.type].ports.some(p=>p.id===recipe.targetPort))continue;
   if(project.wires.some(w=>w.kind==='power'&&w.to.part===target.id&&(w.to.port===recipe.targetPort||w.to.port==='power')))continue;
   let n=1;while(project.wires.some(w=>w.id===`required-power-${target.id}-${n}`))n++;
