@@ -1,0 +1,101 @@
+const EPS=1e-8;
+const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
+const add=(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s];
+const unit=(a,b)=>{const l=distance(a,b);return l>EPS?[(b[0]-a[0])/l,(b[1]-a[1])/l]:[0,0];};
+const number=n=>Math.abs(n)<1e-9?'0':String(Number(n.toFixed(6)));
+const xy=p=>p.map(number).join(' ');
+
+export function wireSpec(w){
+ const gauge=Number(w.awg??(w.kind==='power'?12:22));
+ const bare=0.127*92**((36-gauge)/39);
+ // shortcut: 0.5 mm insulation wall and 4× OD are planning assumptions; use the actual wire datasheet for fabrication.
+ const od=Number.isFinite(w.od)&&w.od>0?w.od:bare+1;
+ const construction=w.construction??(w.kind==='power'?'pair':w.kind==='can'?'twisted':'single');
+ const count=construction==='triple'?3:construction==='pair'||construction==='twisted'?2:1,paired=count>1,twisted=construction==='twisted',gap=.3;
+ const defaults=w.kind==='power'?['#ed625e','#18212b']:w.kind==='can'?['#f3d851','#4ebd79']:w.kind==='ethernet'?['#73b9f5']:['#b89cf5'];
+ const fallback=count===3?['#ed625e','#d6dfeb','#27313d']:paired?[defaults[0],defaults[1]??defaults[0]]:[defaults[0]];
+ const colors=Array.from({length:count},(_,i)=>w.colors?.[i]??fallback[i]);
+ const minRadius=Number.isFinite(w.bendRadius)&&w.bendRadius>0?w.bendRadius:4*od;
+ return{bare,od,colors,count,paired,twisted,gap,minRadius,centerRadius:minRadius+(count-1)*(od+gap)/2,assumedOD:!(Number.isFinite(w.od)&&w.od>0),assumedRadius:!(Number.isFinite(w.bendRadius)&&w.bendRadius>0)};
+}
+
+export function roundedRoute(input,radius){
+ if(!Array.isArray(input)||input.length>1004||input.some(p=>!Array.isArray(p)||p.length!==2||p.some(v=>!Number.isFinite(v))))throw Error('Route points must be finite XY coordinates (maximum 1,004).');
+ if(!Number.isFinite(radius)||radius<0)throw Error('Bend radius must be finite and non-negative.');
+ const points=[],indices=[];
+ input.forEach((p,i)=>{if(!points.length||distance(points.at(-1),p)>EPS){points.push([...p]);indices.push(i);}});
+ if(!points.length)return{path:'',samples:[],length:0,violations:[],corners:[]};
+ if(points.length===1)return{path:'M'+xy(points[0]),samples:[points[0]],length:0,violations:[],corners:[]};
+ const corners=Array(points.length).fill(null),violations=[];
+ for(let i=1;i<points.length-1;i++){
+  const a=points[i-1],b=points[i],c=points[i+1],u=unit(a,b),v=unit(b,c),dot=Math.max(-1,Math.min(1,u[0]*v[0]+u[1]*v[1])),turn=Math.acos(dot),cross=u[0]*v[1]-u[1]*v[0];
+  if(turn<EPS)continue;
+  if(Math.PI-turn<1e-6){violations.push({index:indices[i],radius:0,required:radius,reason:'u-turn'});continue;}
+  const tangent=Math.tan(turn/2);
+  corners[i]={index:indices[i],vertex:b,u,v,turn,sign:Math.sign(cross),tangent,trim:radius*tangent};
+ }
+ // Each reduction can only free space on neighboring legs, so a single pass cannot introduce an overlap.
+ for(let i=0;i<points.length-1;i++){
+  const a=corners[i],b=corners[i+1],sum=(a?.trim??0)+(b?.trim??0),available=distance(points[i],points[i+1]);
+  if(sum>available&&sum>EPS){const ratio=available/sum;if(a)a.trim*=ratio;if(b)b.trim*=ratio;}
+ }
+ let path='M'+xy(points[0]),samples=[[...points[0]]],total=0,last=points[0];
+ const line=p=>{if(distance(last,p)>EPS){path+=' L'+xy(p);total+=distance(last,p);samples.push([...p]);last=p;}};
+ const rendered=[];
+ for(let i=1;i<points.length-1;i++){
+  const c=corners[i];
+  if(!c||c.trim<EPS){line(points[i]);continue;}
+  const r=c.trim/c.tangent,start=add(c.vertex,c.u,-c.trim),end=add(c.vertex,c.v,c.trim),normal=[-c.u[1]*c.sign,c.u[0]*c.sign],center=add(start,normal,r);
+  line(start);path+=` A${number(r)} ${number(r)} 0 0 ${c.sign>0?1:0} ${xy(end)}`;total+=r*c.turn;
+  const angle=Math.atan2(start[1]-center[1],start[0]-center[0]),step=Math.max(.25,Math.min(2,r/8)),count=Math.min(720,Math.max(3,Math.ceil(r*c.turn/step)));
+  for(let j=1;j<=count;j++)samples.push(j===count?[...end]:[center[0]+r*Math.cos(angle+c.sign*c.turn*j/count),center[1]+r*Math.sin(angle+c.sign*c.turn*j/count)]);
+  last=end;rendered.push({...c,radius:r,start,end,center});
+  if(r+1e-6<radius)violations.push({index:c.index,radius:r,required:radius,reason:'insufficient-space'});
+ }
+ line(points.at(-1));
+ return{path,samples,length:total,violations,corners:rendered};
+}
+
+export function offsetPolyline(points,offset){
+ if(!points.length)return[];
+ return points.map((p,i)=>{
+  const before=i?unit(points[i-1],p):unit(p,points[i+1]??p),after=i<points.length-1?unit(p,points[i+1]):before;
+  let tangent=[before[0]+after[0],before[1]+after[1]],l=Math.hypot(...tangent);
+  if(l<EPS){tangent=after;l=Math.hypot(...tangent);}
+  if(l<EPS)return[...p];
+  const normal=[-tangent[1]/l,tangent[0]/l];
+  const alignment=Math.max(.25,normal[0]*(-after[1])+normal[1]*after[0]);
+  return add(p,normal,offset/alignment);
+ });
+}
+
+export function resolveNode(node,boards){
+ if(Array.isArray(node))return[node[0],node[1]];
+ if(node.type!=='via')return[node.x,node.y];
+ const board=boards.find(b=>b.id===node.board);if(!board)throw Error('Via refers to a missing board.');
+ return[board.x+node.x,board.y+node.y];
+}
+
+export function routePlan(w,fromXY,toXY,boards,fromSide='front',toSide='front',entry={}){
+ const spec=wireSpec(w),nodes=w.points??[],points=[fromXY,...nodes.map(n=>resolveNode(n,boards)),toXY],broken=new Set(w.breaks??[]),segments=[],runs=[],violations=[];
+ let side=fromSide,active=null,viaLength=0;
+ const lead=(point,dir)=>{if(!dir||Math.hypot(...dir)<EPS)return null;const d=Math.hypot(...dir),reach=Math.max(10,spec.centerRadius*1.5);return[point[0]+dir[0]*reach/d,point[1]+dir[1]*reach/d];};
+ const fromLead=lead(fromXY,entry.fromDirection),toLead=lead(toXY,entry.toDirection);
+ const flush=()=>{if(!active)return;const points=[...active.points];
+ if(active.startIndex===0&&fromLead)points.splice(1,0,fromLead);
+ if(active.endIndex===nodes.length+1&&toLead)points.splice(points.length-1,0,toLead);
+ const rounded=roundedRoute(points,spec.centerRadius);const checks=rounded.violations.map(v=>({...v,index:Math.min(active.endIndex,Math.max(active.startIndex,v.index+active.startIndex-(active.startIndex===0&&fromLead?1:0)))}));runs.push({...active,...rounded,violations:checks});violations.push(...checks);active=null;};
+ for(let i=0;i<points.length-1;i++){
+  const isBroken=broken.has(i);segments.push({index:i,from:points[i],to:points[i+1],side,broken:isBroken});
+  if(isBroken)flush();
+  else if(active){active.points.push(points[i+1]);active.endIndex=i+1;}
+  else active={points:[points[i],points[i+1]],side,startIndex:i,endIndex:i+1};
+  const destination=nodes[i];
+  if(destination?.type==='via'){
+   flush();const board=boards.find(b=>b.id===destination.board);viaLength+=Number.isFinite(board?.thickness)&&board.thickness>0?board.thickness:3.2;
+   side=side==='front'?'back':'front';
+  }
+ }
+ flush();
+ return{runs,knownLength:runs.reduce((n,r)=>n+r.length,0)+viaLength,unknown:segments.some(s=>s.broken),viaLength,sideMismatch:side!==toSide,segments,spec,violations,hasVias:viaLength>0,lengthBasis:'2D rounded centerline plus board thickness; excludes out-of-plane bends and connector tails'};
+}

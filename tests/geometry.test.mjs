@@ -32,7 +32,7 @@ test('DXF bulges, circles, and arc chains are flattened',()=>{
  assert.equal(parseDXF(dxf(arc(0)+arc(180))).length,1);
 });
 test('rotated, resized component ports and route lengths are consistent',()=>{
- const d=definition({type:'sparkmax',w:70,h:140});assert.equal(d.ports.find(p=>p.id==='power').y,140);
+ const native=library.sparkmax,d=definition({type:'sparkmax',w:native.w*2,h:native.h*2});assert.equal(d.ports.find(p=>p.id==='power').y,native.ports.find(p=>p.id==='power').y*2);assert.equal(d.verifiedPorts,false);
  const p=transform([10,0],20,30,90);assert.ok(Math.abs(p[0]-20)<1e-6);assert.equal(p[1],40);assert.equal(length([[0,0],[3,4],[6,4]]),8);
 });
 test('project import validates references, IDs, dimensions, gauges and wire ends',()=>{
@@ -44,4 +44,22 @@ test('every inventory entry has a placeable library definition and authoritative
  const catalog=Object.values(library).filter(p=>p.catalog);assert.equal(catalog.length,officialInventory.length);
  for(const item of officialInventory){const d=catalog.find(d=>d.name===item.name);assert.ok(d,item.name);assert.ok(d.w>0&&d.h>0);assert.ok(d.ports.length);assert.ok(d.source.startsWith('https://firstfrc.blob.core.windows.net/')||d.source.startsWith('https://www.firstinspires.org/'));assert.ok(d.rule);}
  assert.ok(!catalog.some(p=>/roborio/i.test(p.name)));assert.ok(catalog.some(p=>p.name==='Systemcore 4 GB'));assert.ok(catalog.some(p=>p.name==='SPARK Lite'));assert.equal(library['catalog-systemcore-power-input-cable'].category,'Connectors');
+});
+test('legacy projects migrate to object waypoints and preserve routes',()=>{
+ const data=JSON.parse(JSON.stringify(demo()));const v1=structuredClone(data);v1.version=1;v1.wires.forEach(w=>w.points=w.points.map(p=>Array.isArray(p)?p:[p.x,p.y]));
+ const migrated=validateProject(v1,library);assert.equal(migrated.version,2);assert.equal(migrated.parts[0].side,'front');assert.equal(migrated.wires[0].points[0].type,'waypoint');assert.equal(migrated.boards[0].thickness,3.2);
+});
+test('v2 import rejects invalid sides, vias, colors and omitted-span indices',()=>{
+ const make=()=>validateProject(structuredClone(demo()),library);
+ for(const mutate of[d=>d.parts[0].side='inside',d=>d.wires[0].colors=['red','blue'],d=>d.wires[0].breaks=[1000],d=>d.wires[0].od=-1,d=>d.wires[0].points=[{type:'via',board:'missing',x:0,y:0,diameter:12}]]){const d=make();mutate(d);assert.throws(()=>validateProject(d,library));}
+ const d=make();d.wires[0].points=[{type:'via',board:d.boards[0].id,x:20,y:30,diameter:12}];d.wires[0].breaks=[];assert.doesNotThrow(()=>validateProject(d,library));
+});
+test('back-mounted CAD geometry reflects connectors and hole axes in front-datum coordinates',()=>{
+ const front=definition({type:'systemcore'}),back=definition({type:'systemcore',side:'back'});
+ for(let i=0;i<front.ports.length;i++){assert.ok(Math.abs(front.ports[i].x+back.ports[i].x-front.w)<1e-6);assert.equal(front.ports[i].y,back.ports[i].y);}
+ assert.ok(Math.abs(front.holes[0].x+back.holes[0].x-front.w)<1e-6);
+});
+test('obsolete schematic ports survive upgrades as flagged, reconnectable anchors',()=>{
+ const d=validateProject(structuredClone(demo()),library),p=d.parts.find(p=>p.id==='pdh-1');p.type='catalog-power-distribution-panel-2-0';d.wires[0].from.port='can';
+ validateProject(d,library);assert.ok(p.legacyPortIds.includes('can'));assert.ok(definition(p).ports.find(t=>t.id==='can').unresolved);assert.ok(!library[p.type].ports.some(t=>t.id==='can'));
 });

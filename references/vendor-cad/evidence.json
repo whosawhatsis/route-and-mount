@@ -1,0 +1,161 @@
+{
+  "checked": "2026-12-04",
+  "units": "mm in app; source files inch unless otherwise stated",
+  "files": [
+    {
+      "file": "SYSTEMCORE_SIMPLIFIED_STEP.step",
+      "source": "https://downloads.limelightvision.io/cad/SYSTEMCORE_SIMPLIFIED_STEP.step",
+      "sha256": "0025ed368ef91e768c8dd254243bcfbb670f697fedd5241d48377b41118532ad"
+    },
+    {
+      "file": "Talon FXS CAD/Talon FXS.STEP",
+      "source": "https://github.com/CrossTheRoadElec/Device-CADs/raw/refs/heads/master/Talon_FXS_CAD/Talon%20FXS%20CAD.zip",
+      "sha256": "449483a5c264c63bc735a11a5301e731a8c452723e7a57a9ae56f58b5e7255ed"
+    },
+    {
+      "file": "Talon_SRX_14-838288/Talon_SRX_14-838288.STEP",
+      "source": "https://github.com/CrossTheRoadElec/Device-CADs/raw/refs/heads/master/TALON_SRX_CAD/Talon_SRX_14-838288.zip",
+      "sha256": "e6eed053bb1f0333f6aaa6ce9ce4386fad253c75cc2856848bae9be49003ddfe"
+    }
+  ],
+  "systemcore": {
+    "fileTimestamp": "2026-11-19T18:44:35-08:00",
+    "transform": "appX=(STEP X+2.66732283464567)*25.4; appY=(1.40748031496063-STEP Y)*25.4",
+    "envelopeMM": [
+      135.5,
+      71.5,
+      28.624
+    ],
+    "mountingCylinderEntities": [
+      995,
+      996,
+      997,
+      998
+    ],
+    "mountingCylinderRadiusInches": 0.0885,
+    "connectorOpeningLoopExamples": {
+      "CAN0": 4258,
+      "CAN1": 4300,
+      "CAN2": 4301,
+      "CAN3": 4305,
+      "CAN4": 4306,
+      "Ethernet": 4304,
+      "SmartIOBank": 4245,
+      "RSL": 4243,
+      "I2CBank": 4278
+    },
+    "limits": "Housing opening/group centers, not pin contacts. Power/bridge/link identities cross-checked against vendor specification diagram, using positions in current STEP rather than scaling image. Z-facing ports project into 2D; dx/dy are editable routing directions, not physical plug insertion axes."
+  },
+  "talonFXS": {
+    "transform": "appX=(STEP X+2.25)*25.4; appY=(.716-STEP Z)*25.4; thickness along source Y",
+    "envelopeMM": [
+      114.3,
+      36.3728,
+      32.4104
+    ],
+    "bodyShellEntity": 71768,
+    "flangeShellEntity": 496838,
+    "mountingCylinderEntities": [
+      148712,
+      310837
+    ],
+    "mountingCylinderRadiusInches": 0.105,
+    "motorTerminalAxisXInches": -0.140197,
+    "motorTerminalZInches": [
+      -0.4,
+      0,
+      0.4
+    ],
+    "powerTerminalAxisXInches": 0.960197,
+    "powerTerminalZInches": [
+      0.4,
+      -0.4
+    ],
+    "CANTerminalAxisXInches": 1.259803,
+    "CANTerminalZInches": [
+      -0.15,
+      0.15
+    ],
+    "identityCrossCheck": "https://store.ctr-electronics.com/cdn/shop/files/Standalone-motor-controller-CTR-Electronics-Talon-FXS.png?v=1772565926&width=1445",
+    "limits": "Motor ABC group requires three conductors. Full mounting envelope includes flange. Outline is simplified capsule envelope, not every molding recess."
+  },
+  "talonSRX": {
+    "transform": "top view across STEP X/Y; app X=STEP X*25.4+15.24, app Y=35.1917-STEP Y*25.4",
+    "bodySolidEntity": 12896,
+    "bodyVertexBoundsInches": [
+      [
+        -0.5998287823471193,
+        0.5998287823471191
+      ],
+      [
+        -1.385303491035896,
+        1.3853034910358963
+      ]
+    ],
+    "pigtailRootXInches": [
+      -0.383858267716535,
+      0.383858267716535
+    ],
+    "pigtailExits": "Power at +Y body edge; motor leads at \u2212Y edge; CAN/PWM ribbon at positiveX along +Y. Anchor flexible factory leads where they cross rigid housing boundary, not at factory lead tips. Data port body center from solid49320.",
+    "limits": "Mounting/retention geometry omitted because the CAD contains enclosure fastening counterbores that are not established as board mounting holes. Rounded rectangle conservatively simplifies housing silhouette."
+  },
+  "unresolved": [
+    "Victor SPX assembly has local product transforms; no verified flattened footprint emitted.",
+    "Thrifty Nova, Koors40, AMPD and Thrifty PowerHub require further vendor CAD work."
+  ],
+  "powerDistribution": {
+    "PDP1": {
+      "source": "https://github.com/CrossTheRoadElec/Device-CADs/blob/master/PDP_CAD/3D/PDP_rev_1.0.STEP",
+      "sha256": "c5ff02987b87110ce43960f52783b50e54e5ecdd06e23fe8105aebf52a49b788",
+      "units": "inch",
+      "transform": "appX=(sourceX+3.9628239260702802)*25.4; appY=(sourceZ+2.380574925577804)*25.4",
+      "mountingCylinderAxes": [
+        [
+          -3.758,
+          -2.055
+        ],
+        [
+          -3.758,
+          2.055
+        ],
+        [
+          3.418,
+          -2.055
+        ],
+        [
+          3.418,
+          2.055
+        ]
+      ],
+      "mountingRadius": 0.105,
+      "ports": "Pair centers from sorted output group solid bounds; output exterior face at Z\u00b12.25982in. Main positive stud X=-3.543,Z=.729; negative stud X=-3.648,Z=-.9125. Current model omits auxiliary output block positions."
+    },
+    "PDP2": {
+      "source": "https://github.com/CrossTheRoadElec/Device-CADs/blob/master/PDP2.0_CAD/PDP_2.0_release.STEP",
+      "sha256": "93c5f65655416936bd4e48530c0c99e9dbb9c5d97530ba910417024cd62711e5",
+      "units": "mm",
+      "transform": "appX=124.58864506438157-sourceX; appY=sourceZ+53.34",
+      "channels": "NegativeZ row channels0..11 ascending sourceX; positiveZ row channels23..12 ascending sourceX, crosschecked vendor photo. 24 paired connector groups. Individual red/black pole identities derived from STYLED_ITEM COLOUR_RGB attached to each MANIFOLD_SOLID_BREP. Exterior face sourceZ\u00b153.34.",
+      "inputStudAxes": {
+        "positive": [
+          -88.82,
+          -26.59
+        ],
+        "negative": [
+          -101.868,
+          26.59
+        ]
+      },
+      "mountingAxesX": [
+        -104.013,
+        118.237
+      ],
+      "mountingAxesZ": [
+        -45.974,
+        45.974
+      ],
+      "mountingRadius": 2.4892,
+      "passive": "No CAN port; channel telemetry is not present."
+    }
+  }
+}

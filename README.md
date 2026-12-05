@@ -12,7 +12,9 @@ From this directory, run `npm start` and open http://127.0.0.1:4173. Run `npm te
 - SVG/ASCII DXF sketch outline import. Disconnected contours become boards, nested contours become cutouts. Original relative panel positions are preserved. Choose coordinate units explicitly and verify imported dimensions.
 - Searchable catalog: 151 entries including 127 named hardware/accessory records and 24 generic allowance records. Sources are the 2026 TU22 manual and official FIRST 2027 announcements, checked December 4, 2026. The 2027 manual is pending. roboRIO is omitted by request.
 - Parts can be placed, dragged, rotated, resized to measured envelopes, duplicated, reassigned to boards, and nudged with arrow keys. Drag a board label to move its parts together.
-- Route power, CAN, Ethernet and signal connections by clicking ports, adding waypoints, then choosing a matching destination. Wires span boards and endpoints follow components. Edit waypoints and service length in the inspector.
+- Route power pairs (red/black), twisted CAN pairs (yellow/green), three-phase bundles, Ethernet and signal connections. Conductor colors, gauge, insulation OD, minimum bend radius and service allowance are editable. Widths use physical SVG dimensions. Circular bends replace sharp corners; constrained radii are flagged.
+- Front/back component mounting, mirrored back-side geometry in a fixed front-coordinate datum, dashed back routes and selectable side views. Pass-through nodes create holes tied to board coordinates and switch route side. Break indicators identify unmeasured inter-board spans.
+- Rotation via degree entry, 90° action, R shortcut or drag handle (Shift snaps to15°); terminals and wires follow.
 - Board-edge, cutout and component-overlap checks. Undo/redo, local browser autosave, portable JSON save/open.
 
 ## CAD support
@@ -23,11 +25,11 @@ DXF supports model-space LINE, ARC, CIRCLE and LWPOLYLINE (including bulges), jo
 
 ## Accuracy and priorities
 
-Catalog identity, source rules and 2027 changes are separate from physical geometry. Most component envelopes are placeholders and every connector position is schematic; these are clearly identified in the inspector. PDH body dimensions and nominal SPARK MAX envelope have vendor references; Systemcore's envelope is provisional. Set measured envelope dimensions per instance for more useful placement checks. No mounting-hole/manufacturing export or electrical legality validation is implemented.
+Catalog identity, source rules and 2027 changes are separate from physical geometry. CAD-backed models are identified in the library and inspector, with direct CAD sources and extraction provenance. Other models remain explicitly provisional. See `dist/vendor-footprints.js`, `dist/rev-footprints.js` and `references/vendor-cad/` for the current verified set. Full-envelope clearance outlines may be conservative rectangles; their extents and connector locations come from CAD, but exact molding silhouettes are not claimed. Set measured envelope dimensions per instance for more useful placement checks. CAD mounting holes are shown where the vendor model identifies them; no manufacturing export or electrical legality validation is implemented.
 
-Anchors represent cable/connector groups, not individual conductor pins. Generic templates are schematic; they do not assert a port exists on a specific product. Routed lengths are 2D centerline estimates plus an optional service allowance, excluding tails and height changes. Wire gauge does not imply legality. Integral motor controllers are cataloged but should not be treated as a separate physical device from their motor.
+Most anchors represent cable/connector groups. Where vendor CAD resolves individual terminals (for example Talon FXS), paired conductors fan out to those terminals. Generic templates are schematic; they do not assert a port exists on a specific product. Routed lengths follow circular bends and include board thickness at pass-throughs. They remain centerline estimates; individual pair offset, twist lay, connector/pigtail tails, terminal fan-outs and 3D hole-entry bend lengths require allowance. A marked schematic span is excluded and a full cut length is withheld. Wire gauge does not imply legality. Integral motor controllers are cataloged but should not be treated as a separate physical device from their motor.
 
-Higher priority next: verified vendor footprints and port topology, mounting holes, CAD import calibration and route ergonomics. Common custom circuits and vision coprocessor libraries are lower priorities per the user. Automatic routing, electrical rule checking, 3D/STEP, CAM and AR are future work.
+Higher priority next: remaining vendor footprints, full per-pin topology, physical Z-entry/fan-out checks, CAD import calibration and route ergonomics. Common custom circuits and vision coprocessor libraries are lower priorities per the user. Automatic routing, electrical rule checking, 3D/STEP, CAM and AR are future work.
 
 ## Catalog sources
 
@@ -40,3 +42,13 @@ Higher priority next: verified vendor footprints and port topology, mounting hol
 ## Shortcuts
 
 V selects; W starts a route; H pans; R rotates; F fits the assembly; Escape cancels; Delete removes selection. Arrow keys nudge selected parts/boards; Shift multiplies the step by 10. Cmd/Ctrl-Z undoes and Cmd/Ctrl-Shift-Z redoes. Scroll to zoom, Alt-drag or middle-drag to pan.
+
+## Physical routing and project migration
+
+Project JSON is version2. Opening a version1 project migrates numeric XY waypoints to explicit nodes while preserving board positions, component labels, endpoints and routes. Components default to front mounting; new boards default to3.2mm thickness. Via nodes store board-local coordinates and hole diameter. They follow their board when it moves, unlike free waypoints.
+
+A route segment can be marked as a schematic length break. Its drawn span is omitted from length totals, marked with a break indicator, and shown as unknown. The inspector can identify direct inter-board segments in one click. This does not infer the length of a real inter-board harness.
+
+Gauge controls copper equivalent diameter. Initial insulated OD is that diameter plus a1mm insulation allowance; initial minimum radius is4×OD. These are visibly labeled planning assumptions, not manufacturer specifications or FRC rules. Enter actual wire OD and bend limits. Front/back collision checks allow components on opposite faces at the same XY position while keeping through-hole keepouts shared.
+
+Source CAD files are not deployed. Compact provenance, canonical URLs, hashes and extraction scripts are retained; large downloads are ignored by Git. Conservative clearance envelopes include the specific protrusions described in each model's provenance; flexible factory leads are not treated as a fixed board footprint.
