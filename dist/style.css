@@ -15,3 +15,10 @@
 .rotation-control .rotation-ring{fill:none;stroke:#9be4bc88;stroke-width:1;stroke-dasharray:4 4;cursor:default;pointer-events:none}.rotation-control.rotating .rotation-ring{fill:#9be4bc09;stroke:#9be4bc;stroke-dasharray:none}.rotation-control .rotation-tick{stroke-dasharray:none;stroke-width:1.5}.rotation-readout{fill:#c9f8e0;font:600 7px ui-sans-serif,sans-serif;paint-order:stroke;stroke:#111b25;stroke-width:2;pointer-events:none}
 
 .module-copy-actions{display:grid;gap:8px;margin:12px 0}.module-copy-actions button{width:100%;white-space:normal}
+
+.twist-crossing-shadow{fill:none;stroke:#14212e;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}.back-side .twist-crossing-shadow{stroke-dasharray:9 4}
+
+.can-copy-matrix{max-width:100%;overflow:auto}.can-copy-matrix table{min-width:100%}.can-copy-matrix th,.can-copy-matrix td{white-space:nowrap}.can-copy-matrix input{width:78px;min-width:68px}.can-copy-matrix th[scope=row]{text-align:left}
+.port-role{font:600 4px ui-sans-serif,sans-serif;fill:#d5e8f5;paint-order:stroke;stroke:#14212e;stroke-width:1.5;pointer-events:none}
+.escape-control{fill:#20313d;stroke:#a3bbc5;stroke-width:.6;pointer-events:none}
+.trunk-handle{fill:#a0dbc5;stroke:#e9fff6;stroke-width:.8}

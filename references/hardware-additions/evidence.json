@@ -1,0 +1,120 @@
+{
+  "checked": "2026-12-05",
+  "pigeon": {
+    "product": "https://store.ctr-electronics.com/products/pigeon-2",
+    "cad": "https://github.com/CrossTheRoadElec/Device-CADs/blob/master/PIGEON_2_CAD/Pigeon%202.STEP",
+    "guide": "https://ctre.download/files/user-manual/Pigeon2%20User%27s%20Guide.pdf",
+    "caseSolid": 3266,
+    "caseBoundsInches": [
+      [
+        -0.96,
+        0.885
+      ],
+      [
+        -0.885,
+        0.885
+      ],
+      [
+        0,
+        0.28
+      ]
+    ],
+    "wiring": "onepowerpair+twoCANpairs; movablepigtailanchorsprovisional",
+    "assembledOutsideDimensionsMM": [
+      44.958,
+      44.958,
+      12.954
+    ],
+    "dimensionAuthority": "Manualsection1.4 assembledoutside1.77\u00d71.77\u00d7.51in overridesrawunassembledcasebounds."
+  },
+  "candle": {
+    "product": "https://store.ctr-electronics.com/products/candle",
+    "cad": "https://github.com/CrossTheRoadElec/Device-CADs/blob/master/CANDLE_CAD/CANdle.STEP",
+    "guide": "https://ctre.download/files/user-manual/CANdle%20User%27s%20Guide.pdf",
+    "plan": "X/Z; heatsink2.7\u00d71in; coverfullYthickness.340in",
+    "wiring": "VINpair18AWG,twoCANpairs22AWG,5VOUT/+VOUT/DOUT/-VOUTfour18AWGleads; exitsprovisional",
+    "dimensionAuthority": "Manualsection1.5 confirmsplan2.7\u00d71in; height estimatefromCADunverified."
+  },
+  "optifuse153": {
+    "source": "https://www.optifuse.com/optifuse_ecommerce_tools/datasheets/153.pdf",
+    "revision": "I10/2025",
+    "bodyMM": [
+      74,
+      48.5,
+      32
+    ],
+    "studSpacingMM": [
+      57,
+      26.5
+    ],
+    "roles": "DrawinglabelsBATlefttop,AUXrightbottom. Oppositecornermountholes7mmdiameter."
+  },
+  "optifuse253": {
+    "source": "https://www.optifuse.com/optifuse_ecommerce_tools/datasheets/253.pdf",
+    "revision": "I10/2025",
+    "bodyMM": [
+      86,
+      48.5,
+      32
+    ],
+    "studSpacingMM": [
+      64.34,
+      26.5
+    ],
+    "roles": "Notlabeledinmanufacturermechanicalview;remainunverified."
+  },
+  "cooperCB185": {
+    "source": "https://andymark.com/products/120-amp-breaker",
+    "catalogDimensionsInches": {
+      "lengthDepth": 1.9,
+      "height": 2.9,
+      "width": 1.68
+    },
+    "blocker": "Envelope/studgeometrynowverified. BAT/AUXterminalidentitynotconclusivelymappedtoCADorientation;rolesremainunverified.",
+    "identity": "ArchivedAndyMarkpageexplicitlyCB185-120/am-0282,1/4-28studs;distinctfromCB285-120/am-0282a.",
+    "cad": "https://documents.andymark.com/04a04028b1caeee883fe617c27f6e6646067fbb889c7d48ce72324a0f53653a7/am-0282%20120a%20Circuit%20Breaker.STEP",
+    "cadBoundsInches": [
+      [
+        -1.450842744488058,
+        1.450842744488058
+      ],
+      [
+        -0.19,
+        1.469410701737135
+      ],
+      [
+        -0.95,
+        0.95
+      ]
+    ],
+    "studAxesXZ": [
+      [
+        1.125,
+        0.55
+      ],
+      [
+        -1.125,
+        -0.55
+      ]
+    ],
+    "sha256": "04a04028b1caeee883fe617c27f6e6646067fbb889c7d48ce72324a0f53653a7"
+  },
+  "files": {
+    "pigeon.step": {
+      "bytes": 814478,
+      "sha256": "8029890c966d6fbde83afbeba5354920604b86e1988a3c94ae7bd26c9e26ecfe"
+    },
+    "candle.step": {
+      "bytes": 2909651,
+      "sha256": "7bda922ef5ff673271a4e06dd59456c507871e1fd56c537ca0683921614e228c"
+    },
+    "153.pdf": {
+      "bytes": 699374,
+      "sha256": "308dcd8feb2ccc07f7ffe717830e8b19075f5eb570aa0432e0a48e7f0bb2ef47"
+    },
+    "253.pdf": {
+      "bytes": 633824,
+      "sha256": "58fa69a0e71aa206ee5a27b7a604a20f2b67596fdc8d01f6d89743a5fcac0901"
+    }
+  }
+}

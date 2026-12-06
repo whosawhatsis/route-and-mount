@@ -12,7 +12,7 @@ test('real harness example survives JSON validation with ordered dynamic bank po
  assert.deepEqual(trunk.wireIds.map(id=>round.wires.find(w=>w.id===id).kind),['power','power','power','power','power','can']);
  assert.ok(round.wires.some(w=>w.fromClass&&!w.from.port));
  const bank=round.parts.find(p=>p.id===trunk.fromBank),front=definition(bank),back=definition({...bank,side:'back'});
- assert.equal(front.ports.length,12);assert.equal(front.ports.find(p=>p.id==='slot-6-in').kind,'can');
+ assert.equal(front.ports.length,7);assert.equal(front.ports.find(p=>p.id==='slot-6-in').kind,'can');
  for(const port of front.ports){const mirrored=back.ports.find(p=>p.id===port.id);assert.equal(mirrored.x,front.w-port.x);assert.equal(mirrored.y,port.y);}
  const added={id:'bank-port-check',name:'Bank port check',kind:'can',awg:'22',from:{part:'core',port:'can1'},to:{part:bank.id,port:'slot-6-in'},slack:0,points:[],breaks:[]};
  const withBankWire=structuredClone(round);withBankWire.wires.push(added);assert.doesNotThrow(()=>validateProject(withBankWire,library));
@@ -34,3 +34,5 @@ test('agent routing preserves logical circuits, breakers and detachable connecto
  assert.equal(detached.trunks.length,0);assert.deepEqual(detached.wires.map(w=>w.id),ids);assert.ok(detached.wires.every(w=>!w.harness));
  assert.equal(original.wires.filter(w=>w.harness).length,6);assert.ok(original.wires.some(w=>w.fromClass&&!w.from.port));
 });
+
+test('a trunk cannot bend below its member wire allowance even with a smaller cable setting',async()=>{const {trunkRoute}=await import('../dist/harness-ui.js');const {wireSpec}=await import('../dist/routing.js');const p=makeHarnessExample();p.trunks[0].bendRadius=1;const route=trunkRoute(p,p.trunks[0]);assert.ok(route.spec.minRadius>=Math.max(...p.wires.filter(w=>w.harness).map(w=>wireSpec(w).minRadius)));});

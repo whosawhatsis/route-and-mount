@@ -43,3 +43,7 @@ test('bundling prefers a separate parallel lane to an occupied centerline',()=>{
  const r=orthogonalRoute([[0,0],[100,0]],{fromDirection:[1,0],toDirection:[-1,0],lead:15,halfWidth:2,occupied:[{a:[15,0],b:[85,0],halfWidth:2}],corridors:[[[15,5],[85,5]],[[15,-5],[85,-5]]]});
  assert.equal(r.blocked,false);assert.ok(r.points.some(p=>Math.abs(p[1])>=5));assert.equal(cardinal(r.points),true);
 });
+
+test('autorouted control corners use perpendicular exits and grid intersections after their adapters',()=>{
+ const p=project(),r=autorouteProject(p,lib,{clearance:2,grid:10});assert.deepEqual(r.report.routed,['w']);const points=[[50,60],...r.project.wires[0].points.map(n=>[n.x,n.y]),[200,110]];assert.equal(points[1][1],60);assert.ok(points[1][0]>50);assert.equal(points.at(-2)[1],110);assert.ok(points.at(-2)[0]<200);assert.ok(points.slice(2,-2).every(p=>p.every(n=>Math.abs(n/10-Math.round(n/10))<1e-5)));assert.equal(cardinal(points),true);
+});

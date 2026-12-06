@@ -1,0 +1,35 @@
+// Edits explicit controls only. Returned elbows are visible, editable waypoints.
+const EPS=1e-8;
+const xy=(p,label)=>{const a=Array.isArray(p)?p:[p?.x,p?.y];if(a.length!==2||a.some(n=>!Number.isFinite(n)||Math.abs(n)>1e6))throw Error(`${label} requires finite XY coordinates within ±1,000,000 mm.`);return[...a];};
+const aligned=(a,b)=>!a||!b||Math.abs(a[0]-b[0])<EPS||Math.abs(a[1]-b[1])<EPS;
+const same=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<EPS;
+export function moveCorner(points,index,globalXY,{boards=[],fromAnchor,toAnchor,lockedIndices=[]}={}){
+ if(!Array.isArray(points)||points.length>1000||!Number.isInteger(index)||index<0||index>=points.length)throw Error('Choose an existing corner from at most1,000 explicit points.');
+ if(!Array.isArray(lockedIndices)||lockedIndices.some(i=>!Number.isInteger(i)||i<0||i>=points.length))throw Error('Locked corner indices must refer to existing points.');
+ const result=structuredClone(points),target=xy(globalXY,'New corner'),locked=new Set(lockedIndices);
+ const boardFor=p=>{const b=boards.find(b=>b.id===p.board);if(!b)throw Error('Via refers to a missing board.');return b;};
+ const global=p=>{const a=xy(p,'Corner');if(p?.type!=='via')return a;const b=boardFor(p);return xy([a[0]+(b.x||0),a[1]+(b.y||0)],'Via global position');};
+ const original=points.map(global),from=fromAnchor==null?null:xy(fromAnchor,'Source anchor'),to=toAnchor==null?null:xy(toAnchor,'Destination anchor');
+ const setGlobal=(i,p)=>{if(Array.isArray(result[i]))result[i]=[...p];else{let a=p;if(result[i].type==='via'){const b=boardFor(result[i]);a=[p[0]-(b.x||0),p[1]-(b.y||0)];}result[i]={...result[i],x:a[0],y:a[1]};}};
+ const fixed=i=>locked.has(i)||points[i]?.locked===true||points[i]?.generated===true;
+ if(fixed(index))throw Error('This corner is locked and cannot be moved.');
+ setGlobal(index,target);
+ let before=null,after=null;
+ for(const step of[-1,1]){
+  const ni=index+step,hasNeighbor=ni>=0&&ni<points.length,neighbor=hasNeighbor?original[ni]:step<0?from:to;
+  if(!neighbor)continue;
+  const old=original[index],horizontal=Math.abs(old[1]-neighbor[1])<EPS||Math.abs(old[0]-neighbor[0])>=Math.abs(old[1]-neighbor[1]);
+  const candidate=horizontal?[neighbor[0],target[1]]:[target[0],neighbor[1]],outerIndex=index+2*step,outer=outerIndex>=0&&outerIndex<points.length?original[outerIndex]:step<0?from:to;
+  const canAdjust=hasNeighbor&&!fixed(ni)&&points[ni]?.type!=='via'&&aligned(candidate,outer);
+  if(canAdjust){setGlobal(ni,candidate);continue;}
+  if(aligned(neighbor,target))continue;
+  const elbow=horizontal?[target[0],neighbor[1]]:[neighbor[0],target[1]];
+  if(same(elbow,neighbor)||same(elbow,target))continue;
+  const node={type:'waypoint',x:elbow[0],y:elbow[1]};if(step<0)before=node;else after=node;
+ }
+ let movedIndex=index;
+ if(before){result.splice(index,0,before);movedIndex++;}
+ if(after)result.splice(movedIndex+1,0,after);
+ if(result.length>1000)throw Error('Corner edit would exceed1,000 explicit routing points.');
+ return{points:result,index:movedIndex};
+}
