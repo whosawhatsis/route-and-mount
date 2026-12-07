@@ -22,7 +22,7 @@ import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbo
 import {prepopulatePower} from './power-policies.js?v=12';
 import {library,kinds,demo,definition} from './library.js?v=12';
 import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=12';
-import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=12';
+import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=13';
 import {nearestEdgeDirection,orthogonalRoute,autorouteProject} from './orthogonal.js?v=12';
 import {renderComponentArt} from './component-art.js?v=12';
 import {makeExample} from './examples.js?v=12';
@@ -465,7 +465,7 @@ function breakerSettingsForm(part,def){return part.type==='breaker'?`<h2>Breaker
 
 function wireProtection(w){return protectionType(partBy(w.from.part)?.type||'',w.from.port||'');}
 function rowProtection(row){return protectionType(connectionPart(row.fromPart)?.type||'',row.fromChoice||'');}
-function wireGaugeField(w){return `<label class="field">Conductor gauge<select data-field="awg">${['6','10','12','14','16','18','20','22','24'].map(n=>`<option value="${n}" ${String(w.awg)===n?'selected':''} ${gaugeAllowed(n,w.breakerAmps,wireProtection(w))?'':'disabled'}>${n} AWG${gaugeAllowed(n,w.breakerAmps,wireProtection(w))?'':' · too small for protection'}</option>`).join('')}</select></label><p class="note">2026 R622 sizing · ${wireProtection(w)} circuit${w.breakerAmps?` · minimum ${minimumGauge(w.breakerAmps,wireProtection(w))} AWG`:''}. 2027 rules pending.</p>`;}
+function wireGaugeField(w){if(w.kind==='ethernet'||w.cable?.protocol==='cannect')return '<p class="note">Single jacketed cable. Default diameter and bend radius use the 6 AWG wire model.</p>';return `<label class="field">Conductor gauge<select data-field="awg">${['6','10','12','14','16','18','20','22','24'].map(n=>`<option value="${n}" ${String(w.awg)===n?'selected':''} ${gaugeAllowed(n,w.breakerAmps,wireProtection(w))?'':'disabled'}>${n} AWG${gaugeAllowed(n,w.breakerAmps,wireProtection(w))?'':' · too small for protection'}</option>`).join('')}</select></label><p class="note">2026 R622 sizing · ${wireProtection(w)} circuit${w.breakerAmps?` · minimum ${minimumGauge(w.breakerAmps,wireProtection(w))} AWG`:''}. 2027 rules pending.</p>`;}
 function portTargetState(part,port){const target={part:part.id,port:port.id};if((reconnecting||draft)&&endpointOccupants(project,target,reconnecting?.wire).length>1)return 'invalid-target';if(reconnecting){const w=wireBy(reconnecting.wire);if(terminationError(project,library,w,reconnecting.end,target))return 'invalid-target';const occupant=endpointOccupants(project,target,w.id)[0];if(!pickupRollback&&occupant&&terminationError(project,library,wireBy(occupant.wire),occupant.end,w[reconnecting.end]))return 'invalid-target';return 'valid-target';}if(draft){const w={...draft,to:target};return terminationError(project,library,w,'to',target)?'invalid-target':'valid-target';}return '';}
 function portFuseLabel(part,port){
  const def=definition(part);

@@ -1,5 +1,5 @@
 import {bankDefinition,createConnectorBank,createTrunk,detachTrunk,updateTrunkCircuits,validateHarnesses} from './harness.js?v=12';
-import {roundedRoute,wireSpec,resolveNode} from './routing.js?v=12';
+import {roundedRoute,wireSpec,resolveNode} from './routing.js?v=13';
 import {buildCornerRoute} from './corner-routing.js?v=12';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDefault=n=>`${Math.round(n)} mm`,by=(list,id)=>list.find(x=>x.id===id),trunkOf=(p,t)=>typeof t==='string'?by(p.trunks||[],t):t;
