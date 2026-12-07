@@ -23,9 +23,20 @@ export function moveCorner(points,index,globalXY,{boards=[],fromAnchor,toAnchor,
   const ni=index+step,hasNeighbor=ni>=0&&ni<points.length,neighbor=hasNeighbor?original[ni]:step<0?from:to;
   if(!neighbor)continue;
   const old=original[index],horizontal=Math.abs(old[1]-neighbor[1])<EPS||Math.abs(old[0]-neighbor[0])>=Math.abs(old[1]-neighbor[1]);
-  const candidate=horizontal?[neighbor[0],target[1]]:[target[0],neighbor[1]],outerIndex=index+2*step,outer=outerIndex>=0&&outerIndex<points.length?original[outerIndex]:step<0?from:to;
-  const canAdjust=hasNeighbor&&!fixed(ni)&&points[ni]?.type!=='via'&&aligned(candidate,outer);
-  if(canAdjust){setGlobal(ni,candidate);continue;}
+  const across=horizontal?1:0,chain=[];
+  let next=ni;
+  while(next>=0&&next<points.length&&!fixed(next)&&points[next]?.type!=='via'){
+   if(next!==ni&&Math.abs(original[next][across]-old[across])>=EPS)break;
+   chain.push(next);next+=step;
+  }
+  const outer=next>=0&&next<points.length?original[next]:step<0?from:to;
+  if(chain.length){
+   const candidate=original[chain.at(-1)].map((n,j)=>j===across?target[j]:n);
+   if(aligned(candidate,outer)){
+    for(const i of chain)setGlobal(i,original[i].map((n,j)=>j===across?target[j]:n));
+    continue;
+   }
+  }
   if(aligned(neighbor,target))continue;
   const elbow=horizontal?[target[0],neighbor[1]]:[neighbor[0],target[1]];
   if(same(elbow,neighbor)||same(elbow,target))continue;
