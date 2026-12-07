@@ -144,12 +144,43 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const doubleTap=x=>{for(let i=0;i<2;i++){pointer('pointerdown',x,560);pointer('pointerup',x,560);}};
  doubleTap(220);
  assert.match(get('#status').textContent,/Inline connector added/);
+ const firstBankState=await window.FIRSTWiring.execute('wiring_get_project');
+ const firstBank=(firstBankState.project||firstBankState).parts.find(p=>p.inlineConnector);
+ const dragBankPort=(id,dx,dy)=>{
+  const part=new Element();part.dataset={part:id,port:'trunk'};
+  for(const fn of get('#canvas').listeners.pointerdown||[])fn({...event,target:part,clientX:220,clientY:560});
+  for(const fn of get('#canvas').listeners.pointermove||[])fn({...event,target:part,clientX:220+dx,clientY:560+dy});
+  for(const fn of get('#canvas').listeners.pointerup||[])fn();
+ };
+ dragBankPort(firstBank.id,10,8);
+ const slidState=await window.FIRSTWiring.execute('wiring_get_project');
+ const slid=(slidState.project||slidState).parts.find(p=>p.id===firstBank.id);
+ assert.equal(slid.x,firstBank.x+10);
+ assert.equal(slid.y,firstBank.y);
+
  doubleTap(260);
  assert.match(get('#status').textContent,/Inline connectors joined/);
  const joined=await window.FIRSTWiring.execute('wiring_get_project');
  const inline=(joined.project||joined).trunks.find(t=>t.name==='Inline trunk');
  assert.deepEqual(inline.wireIds,Object.values((ordered.project||ordered).bundleLaneOrder)[0]);
  assert.match(get('#canvas').innerHTML,/data-trunk=/);
+ const oldBank=(joined.project||joined).parts.find(p=>p.id===inline.fromBank);
+ dragBankPort(oldBank.id,0,30);
+ const movedBankState=await window.FIRSTWiring.execute('wiring_get_project'),movedBankProject=movedBankState.project||movedBankState;
+ assert.notEqual(movedBankProject.parts.find(p=>p.id===oldBank.id).y,oldBank.y);
+ assert.ok(inline.wireIds.every(id=>movedBankProject.wires.some(w=>w.id===id&&w.harness?.trunk===inline.id)));
+ const {trunkRoute}=await import('../dist/harness-ui.js');
+ const beforeRoute=trunkRoute(joined.project||joined,inline.id),afterRoute=trunkRoute(movedBankProject,inline.id);
+ assert.notEqual(afterRoute.points[0][1],beforeRoute.points[0][1]);
+ assert.deepEqual(afterRoute.points.at(-1),beforeRoute.points.at(-1));
+
+ assert.match(get('#canvas').innerHTML,/data-trunk=/);
+ // A plain click on a bank port still starts trunk routing.
+ clickPort(oldBank.id,'trunk');
+ for(const fn of get('#canvas').listeners.pointerup||[])fn();
+ assert.match(get('#status').textContent,/route trunk corners/);
+ for(const fn of get('document').listeners.keydown||[])fn({key:'Escape',target:new Element(),preventDefault(){}});
+
  const bankPart=new Element();bankPart.dataset.part=inline.fromBank;
  for(const fn of get('#canvas').listeners.pointerdown||[])fn({...event,target:bankPart});
  for(const fn of get('#canvas').listeners.pointerup||[])fn();

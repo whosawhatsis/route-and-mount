@@ -1,4 +1,4 @@
-import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder} from './inline-bundles.js?v=23';
+import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector} from './inline-bundles.js?v=29';
 import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=23';
 import {minimumGauge,gaugeAllowed,selectFuse,protectionType,fuseAppearance} from './fuse-rules.js?v=12';
 import {moveWireEnd,relocateWireEnd,terminationError,endpointOccupants} from './endpoint-editing.js?v=27';
@@ -274,15 +274,42 @@ function startPort(part,port){placing=null;const p=partBy(part),t=definition(p).
 
  renderCanvas();
 }
+function bankTrunk(bankId){
+ return (project.trunks||[]).find(t=>t.fromBank===bankId||t.toBank===bankId);
+}
+
+function activateCanvasPort(end){
+ const component=partBy(end.part),trunk=bankTrunk(end.part);
+ if(component.inlineConnector&&!trunk){choose('part',end.part);return;}
+ const meta=definition(component).ports.find(p=>p.id===end.port);
+ if(meta?.protocol==='trunk'||meta?.bankRole==='internal'&&trunk&&(reconnecting||draft&&!draft.trunk)){
+  routeTrunkPort(end.part);return;
+ }
+ const linked=project.wires.filter(w=>[w.from,w.to].some(e=>e.part===end.part&&e.port===end.port));
+ if(draft||reconnecting||(!trunk&&(!linked.length||linked.every(w=>w.policy&&!w.from.port&&w.to.part===end.part)))){
+  startPort(end.part,end.port);return;
+ }
+ if(trunk){choose('trunk',trunk.id);return;}
+ const w=linked.find(w=>w.id===selected?.id)||linked[0];
+ setTool('select');selected={kind:'wire',id:w.id};
+ reconnecting={wire:w.id,end:w.from.part===end.part&&w.from.port===end.port?'from':'to'};
+ render();status('Wire end picked up. Click a highlighted port; Esc cancels.');
+}
 svg.addEventListener('pointerdown',event=>{
  if(event.button!==0&&event.button!==1)return;const pos=pointer(event);svg.focus();const port=event.target.closest('[data-port]'),part=event.target.closest('[data-part]'),board=event.target.closest('[data-board]'),wire=event.target.closest('[data-wire]'),trunk=event.target.closest('[data-trunk]'),external=event.target.closest('[data-external]'),bundle=event.target.closest('[data-bundle]');
  if(placing){const b=project.boards.findLast(b=>contains([pos[0]-b.x,pos[1]-b.y],b.outline)&&!b.holes.some(h=>contains([pos[0]-b.x,pos[1]-b.y],h)));if(!b){toast('Click inside a board to place the component.');return;}snapshot();const p={id:id(),type:placing,name:library[placing].name,board:b.id,x:snap(pos[0]-b.x),y:snap(pos[1]-b.y),angle:0,side:layer==='back'?'back':'front'};project.parts.push(p);selected={kind:'part',id:p.id};setTool('select');update();status(p.name+' placed.');return;}
  if(viaMode){addVia(pos);return;}if(external&&!draft){moduleUI.reviewExternal(undefined,external.dataset.external);return;}
- if(port&&(layer==='both'||layer===(partBy(port.dataset.part)?.side||'front'))){
-  const end={part:port.dataset.part,port:port.dataset.port},component=partBy(end.part);if(component.inlineConnector&&!(project.trunks||[]).some(t=>t.fromBank===end.part||t.toBank===end.part)){choose('part',end.part);return;}const meta=definition(component).ports.find(p=>p.id===end.port);if(meta?.protocol==='trunk'){routeTrunkPort(end.part);return;}if(meta?.bankRole==='internal'&&(reconnecting||draft&&!draft.trunk)&&(project.trunks||[]).some(t=>[t.fromBank,t.toBank].includes(end.part))){routeTrunkPort(end.part);return;}const linked=project.wires.filter(w=>[w.from,w.to].some(e=>e.part===end.part&&e.port===end.port)),bankTrunk=(project.trunks||[]).find(t=>[t.fromBank,t.toBank].includes(end.part));
-  if(draft||reconnecting||(!bankTrunk&&(!linked.length||linked.every(w=>w.policy&&!w.from.port&&w.to.part===end.part))))startPort(end.part,end.port);
-  else if(bankTrunk)choose('trunk',bankTrunk.id);else{const w=linked.find(w=>w.id===selected?.id)||linked[0];setTool('select');selected={kind:'wire',id:w.id};reconnecting={wire:w.id,end:w.from.part===end.part&&w.from.port===end.port?'from':'to'};render();status('Wire end picked up. Click a highlighted port; Esc cancels.');}return;
+ const component=partBy(port?.dataset.part||part?.dataset.part);
+ if(event.button===0&&component?.type==='connector-bank'&&!draft&&!reconnecting){
+  const model=definition(component),g=globalPart(component);
+  const center=transform([model.w/2,model.h/2],g.x,g.y,component.angle);
+  const end=port&&(layer==='both'||layer===(component.side||'front'))?{part:component.id,port:port.dataset.port}:null;
+  drag={kind:'bank',id:component.id,start:pos,client:[event.clientX,event.clientY],end,center,x:component.x,y:component.y};
+  svg.setPointerCapture(event.pointerId);
+  choose('part',component.id);return;
  }
+ if(port&&(layer==='both'||layer===(component?.side||'front'))){activateCanvasPort({part:port.dataset.part,port:port.dataset.port});return;}
+
  if(bundle&&!draft&&!reconnecting&&event.button===0){
   const b=wireBundles.find(b=>b.id===bundle.dataset.bundle),hit=b&&bundleHit(b,pos);
   if(!hit)return;
@@ -343,6 +370,22 @@ svg.addEventListener('pointermove',event=>{
   }
   return;
  }
+ if(drag.kind==='bank'){
+  if(!drag.moved){
+   if(Math.hypot(event.clientX-drag.client[0],event.clientY-drag.client[1])<4)return;
+   snapshot();drag.moved=true;
+   const trunk=bankTrunk(drag.id);
+   for(const w of project.wires)if(w.from.part===drag.id||w.to.part===drag.id||trunk&&w.harness?.trunk===trunk.id||w.bankBreakout?.bank===drag.id)clearRoute(w);
+  }
+  const bank=partBy(drag.id),delta=pos.map((n,i)=>n-drag.start[i]);
+  if(bank.inlineConnector&&!bankTrunk(bank.id)){
+   const board=boardBy(bank.board),point=drag.center.map((n,i)=>n+delta[i]);
+   slideInlineConnector(bank,board,wireBundles,point,p=>boardAt(p)?.id===board.id);
+  }else{
+   bank.x=snap(drag.x+delta[0]);bank.y=snap(drag.y+delta[1]);
+  }
+  renderCanvas();return;
+ }
  if(drag.kind==='pan'){const matrix=svg.getScreenCTM().inverse(),p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix);view[0]+=drag.start[0]-p.x;view[1]+=drag.start[1]-p.y;renderCanvas();return;}
  if(drag.kind==='rotate'){const p=partBy(drag.id),d=definition(p),b=boardBy(p.board);const rotation=rotationAtPointer(drag.center,pos,drag.radius);p.angle=rotation.angle;drag.step=rotation.step;const delta=transform([d.w/2,d.h/2],0,0,p.angle);p.x=drag.center[0]-b.x-delta[0];p.y=drag.center[1]-b.y-delta[1];}
  else if(drag.kind==='wire-run'){const w=wireBy(drag.id),edit=routeEditor(w),perp=drag.axis==='x'?1:0,delta=snapBundleCoordinate(drag.coordinate+pos[perp]-drag.start[perp],Number($('#grid').value),drag,routingReferences)-drag.coordinate;clearRoute(w);edit.points=drag.nodes.map((n,i)=>drag.indices.includes(i)?{...n,[perp?'y':'x']:n[perp?'y':'x']+delta}:{...n});edit.breaks=[...drag.breaks];drag.changed=true;}
@@ -375,9 +418,14 @@ svg.addEventListener('pointermove',event=>{
  else{const o=drag.kind==='part'?partBy(drag.id):boardBy(drag.id),x=snap(drag.x+pos[0]-drag.start[0]),y=snap(drag.y+pos[1]-drag.start[1]);if(drag.kind==='board')moveBoardWithRoutes(project,o.id,x,y);else{o.x=x;o.y=y;}}
  renderCanvas();
 });
-function endDrag(){
+function endDrag(event){
  if(!drag)return;
- if(drag.kind==='part'){
+ if(drag.kind==='bank'&&!drag.moved){
+  const end=drag.end;drag=null;
+  if(end&&event?.type!=='pointercancel')activateCanvasPort(end);
+  return;
+ }
+ if(drag.kind==='part'||drag.kind==='bank'&&!bankTrunk(drag.id)){
   const p=partBy(drag.id),d=definition(p),g=globalPart(p),target=boardAt(transform([d.w/2,d.h/2],g.x,g.y,p.angle));
   if(target&&target.id!==p.board){
    const result=attachPartToBoard(project,p.id,target.id);
