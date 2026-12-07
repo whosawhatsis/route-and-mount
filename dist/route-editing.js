@@ -50,3 +50,20 @@ export function collapseRouteLoops(wire,from,to,boards=[]){
  }
  return cuts;
 }
+
+// Turn the visible controls of one continuous run into editable waypoints.
+export function materializeRouteRun(wire,run,controlIndex){
+ const {startIndex,endIndex,controls}=run;
+ const oldCount=endIndex-startIndex-1;
+ const interior=controls.slice(1,-1).map(control=>{
+  const source=control.sourceIndex===null?null:wire.points[control.sourceIndex-1];
+  return {...source,type:'waypoint',x:control.point[0],y:control.point[1]};
+ });
+ const slot=controlIndex-1;
+ if(slot<0||slot>=interior.length)throw Error('Choose a corner inside the route run.');
+ if(wire.points.length-oldCount+interior.length>1000)throw Error('This route has reached its corner limit.');
+ wire.points=[...wire.points.slice(0,startIndex),...interior,...wire.points.slice(startIndex+oldCount)];
+ const delta=interior.length-oldCount;
+ wire.breaks=(wire.breaks||[]).map(i=>i>=endIndex?i+delta:i);
+ return startIndex+slot;
+}

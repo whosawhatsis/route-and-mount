@@ -162,4 +162,33 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.match(get('#canvas').innerHTML,/Shared bundle · 3 wire sets/);
 
 
+ // A generated elbow and its neighboring saved corner must move the same vertical run.
+ const fixture=await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[
+  {op:'add_part',id:'corner-switch',type:'ethernet-switch',board:source.board,x:40,y:150,angle:270},
+  {op:'add_part',id:'corner-motor',type:'sparkmax',board:source.board,x:400,y:282.75},
+  {op:'connect',connection:{name:'Corner grab fixture',from:{part:'corner-switch',port:'power'},to:{part:'corner-motor',port:'power'},kind:'power'}}
+ ]});
+ const cornerWire=(fixture.project||fixture).wires.find(w=>w.name==='Corner grab fixture');
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[
+  {op:'update_wire',id:cornerWire.id,points:[{type:'waypoint',x:200,y:300}]}
+ ]});
+ selectWire.dataset.chooseWire=cornerWire.id;
+ for(const fn of get('document').listeners.click||[])await fn({target:selectWire});
+ const routeHandles=()=>[...get('#canvas').innerHTML.matchAll(/data-handle="([^"]*)" data-route-run="(\d+)" data-route-control="(\d+)" cx="([^"]+)" cy="([^"]+)"/g)]
+  .map(([,handle,routeRun,routeControl,x,y])=>({handle,routeRun,routeControl,x:Number(x),y:Number(y)}));
+ const first=routeHandles().find(h=>h.handle==='');
+ assert.ok(first,'a generated corner must have a visible drag handle');
+ const last=routeHandles().find(h=>h.routeControl!==first.routeControl&&Math.abs(h.x-first.x)<1e-6);
+ assert.ok(last,'the other corner must bound the same vertical run');
+ for(const corner of [first,last]){
+  const target=new Element();target.dataset=corner;
+  const dragEvent={...event,target,clientX:corner.x,clientY:corner.y};
+  for(const fn of get('#canvas').listeners.pointerdown||[])fn(dragEvent);
+  for(const fn of get('#canvas').listeners.pointermove||[])fn({...dragEvent,clientX:corner.x+30});
+  for(const fn of get('#canvas').listeners.pointerup||[])fn();
+  const moved=routeHandles().filter(h=>Math.abs(h.x-(first.x+30))<1e-6);
+  assert.deepEqual(moved.map(h=>Math.round(h.y)).sort((a,b)=>a-b),[100,300]);
+  for(const fn of get('document').listeners.keydown||[])fn({key:'z',metaKey:true,target:new Element(),preventDefault(){}});
+ }
+
 });

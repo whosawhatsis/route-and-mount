@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {collapseRouteLoops,simplifyRoutePoints} from '../dist/route-editing.js';
+import {collapseRouteLoops,materializeRouteRun,simplifyRoutePoints} from '../dist/route-editing.js';
 const wp=(x,y,extra={})=>({type:'waypoint',x,y,...extra});
 test('removes duplicate and forward-collinear waypoints, preserving endpoints',()=>{const wire={points:[wp(0,0),wp(20,0),wp(20,0),wp(40,0),wp(60,0)],breaks:[],routing:'orthogonal',routeFailed:true,routeDiagnostic:'old'};const result=simplifyRoutePoints(wire,[0,0],[80,0]);assert.equal(result.wire,wire);assert.equal(result.removed,5);assert.deepEqual(wire.points,[]);assert.equal(wire.routing,undefined);assert.equal(wire.routeFailed,undefined);});
 test('keeps actual corners, U-turns and reversals',()=>{const points=[wp(40,0),wp(20,0),wp(20,30),wp(60,30)],wire={points:structuredClone(points),breaks:[]};assert.equal(simplifyRoutePoints(wire,[0,0],[60,60]).removed,0);assert.deepEqual(wire.points,points);});
@@ -28,4 +28,14 @@ test('loop erasure leaves vias and breaks intact and does not shortcut across th
  assert.equal(collapseRouteLoops(wire,[0,0],[20,-50],[{id:'b',x:80,y:0}]),1);
  assert.deepEqual(wire.points,[wp(20,0),wp(20,-20),wp(80,-20),via,wp(100,0),wp(20,0)]);
  assert.deepEqual(wire.breaks,[3]);
+});
+
+test('materializing a displayed bend preserves break boundaries and waypoint metadata',()=>{
+ const wire={points:[wp(10,0),wp(40,35,{board:'b'}),wp(70,35)],breaks:[0,3]};
+ const run={startIndex:1,endIndex:3,controls:[
+  {point:[10,0],sourceIndex:1},{point:[40,0],sourceIndex:null},{point:[40,35],sourceIndex:2},{point:[70,35],sourceIndex:3}
+ ]};
+ assert.equal(materializeRouteRun(wire,run,1),1);
+ assert.deepEqual(wire.points,[wp(10,0),wp(40,0),wp(40,35,{board:'b'}),wp(70,35)]);
+ assert.deepEqual(wire.breaks,[0,4]);
 });
