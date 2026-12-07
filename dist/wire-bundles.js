@@ -8,6 +8,11 @@ function clean(points){
  if(!Array.isArray(points)||points.length>20000||points.some(p=>!finitePoint(p)))throw Error('Bundle routes need at most 20,000 finite XY samples.');
  const out=[];for(const p of points){if(out.length&&same(p,out.at(-1)))continue;while(out.length>1){const a=out.at(-2),b=out.at(-1),u=[b[0]-a[0],b[1]-a[1]],v=[p[0]-b[0],p[1]-b[1]];if(Math.abs(u[0]*v[1]-u[1]*v[0])<EPS&&u[0]*v[0]+u[1]*v[1]>0)out.pop();else break;}out.push([...p]);}return out;
 }
+// A circuit with two passes through the same span has no unambiguous lane.
+function recordPass(members,pass){
+ if(members.has(pass.wireId))members.set(pass.wireId,null);
+ else members.set(pass.wireId,pass);
+}
 const stableNumber=n=>String(Number(n.toFixed(6)));
 const sameMembers=(a,b)=>a.members.length===b.members.length&&a.members.every((m,i)=>m.wireId===b.members[i].wireId&&m.width===b.members[i].width);
 const traceMatch=(a,b,tolerance=.05)=>a.length===b.length&&(a.every((p,i)=>Math.hypot(p[0]-b[i][0],p[1]-b[i][1])<=tolerance)?1:a.every((p,i)=>Math.hypot(p[0]-b[b.length-1-i][0],p[1]-b[b.length-1-i][1])<=tolerance)?-1:0);
@@ -21,7 +26,8 @@ function subtraceMatch(input,target,tolerance=.05){
 }
 function sharedCurveCores(traces,tolerance){
  const quantum=Math.max(tolerance,1e-6),key=p=>p.map(v=>Math.round(v/quantum)).join(','),edges=new Map();
- for(const trace of traces)for(let i=1;i<trace.points.length;i++){let a=trace.points[i-1],b=trace.points[i];if(Math.abs(a[0]-b[0])<EPS||Math.abs(a[1]-b[1])<EPS)continue;let ka=key(a),kb=key(b);if(ka===kb)continue;if(ka>kb){[a,b]=[b,a];[ka,kb]=[kb,ka];}const id=trace.side+':'+ka+':'+kb;let edge=edges.get(id);if(!edge){edge={a:[...a],b:[...b],ka,kb,side:trace.side,members:new Map()};edges.set(id,edge);}const prior=edge.members.get(trace.wireId);if(!prior||prior.width<trace.width)edge.members.set(trace.wireId,{wireId:trace.wireId,width:trace.width});}
+ for(const trace of traces)for(let i=1;i<trace.points.length;i++){let a=trace.points[i-1],b=trace.points[i];if(Math.abs(a[0]-b[0])<EPS||Math.abs(a[1]-b[1])<EPS)continue;let ka=key(a),kb=key(b);if(ka===kb)continue;if(ka>kb){[a,b]=[b,a];[ka,kb]=[kb,ka];}const id=trace.side+':'+ka+':'+kb;let edge=edges.get(id);if(!edge){edge={a:[...a],b:[...b],ka,kb,side:trace.side,members:new Map()};edges.set(id,edge);}recordPass(edge.members,{wireId:trace.wireId,width:trace.width});}
+ for(const edge of edges.values())for(const [id,member] of edge.members)if(!member)edge.members.delete(id);
  const shared=[...edges.values()].filter(e=>e.members.size>1),used=new Set(),cores=[];
  for(const seed of shared){if(used.has(seed))continue;used.add(seed);const points=[seed.a,seed.b],ids=[seed.ka,seed.kb],memberKey=[...seed.members.keys()].sort().join('\0');let changed=true;while(changed){changed=false;for(const beginning of[true,false]){const end=beginning?ids[0]:ids.at(-1),matches=shared.filter(e=>!used.has(e)&&e.side===seed.side&&[...e.members.keys()].sort().join('\0')===memberKey&&(e.ka===end||e.kb===end));if(matches.length!==1)continue;const edge=matches[0],other=edge.ka===end?edge.kb:edge.ka,point=edge.ka===end?edge.b:edge.a;used.add(edge);if(beginning){ids.unshift(other);points.unshift(point);}else{ids.push(other);points.push(point);}changed=true;}}
   cores.push({side:seed.side,points,members:[...seed.members.values()]});
@@ -39,7 +45,7 @@ export function findWireBundles(routes,{grid,gap=.6,tolerance=.05}={}){
   if(!Number.isFinite(route.width)||route.width<=0)throw Error(`Bundle route ${route.wireId} needs a positive width.`);
   if(!order.has(route.wireId))order.set(route.wireId,index);
   const points=clean(route.points),side=route.side||'front';traces.push({wireId:route.wireId,width:route.width,side,points});
-  if(points.some((p,i)=>i&&Math.abs(p[0]-points[i-1][0])>EPS&&Math.abs(p[1]-points[i-1][1])>EPS)){let curve=curves.find(g=>g.side===side&&traceMatch(points,g.points,tolerance));if(!curve){curve={side,points,members:new Map()};curves.push(curve);}const prior=curve.members.get(route.wireId);if(!prior||prior.width<route.width)curve.members.set(route.wireId,{wireId:route.wireId,width:route.width});}
+  if(points.some((p,i)=>i&&Math.abs(p[0]-points[i-1][0])>EPS&&Math.abs(p[1]-points[i-1][1])>EPS)){let curve=curves.find(g=>g.side===side&&traceMatch(points,g.points,tolerance));if(!curve){curve={side,points,members:new Map()};curves.push(curve);}recordPass(curve.members,{wireId:route.wireId,width:route.width});}
   for(let i=1;i<points.length;i++){
    const a=points[i-1],b=points[i],axis=axisOf(a,b);if(!axis)continue;const n=axis==='x'?0:1,coordinate=a[1-n],start=Math.min(a[n],b[n]),end=Math.max(a[n],b[n]);
    let group=groups.find(g=>g.axis===axis&&g.side===side&&Math.abs(g.coordinate-coordinate)<=tolerance);
@@ -51,9 +57,10 @@ export function findWireBundles(routes,{grid,gap=.6,tolerance=.05}={}){
   const boundaries=[...new Set(group.segments.flatMap(s=>[s.start,s.end]))].sort((a,b)=>a-b),spans=[];
   for(let i=1;i<boundaries.length;i++){
    const start=boundaries[i-1],end=boundaries[i];if(end-start<=.1)continue;const mid=(start+end)/2,active=new Map();
-   for(const s of group.segments)if(s.start<mid&&s.end>mid){const prior=active.get(s.wireId);if(!prior||prior.width<s.width)active.set(s.wireId,s);}
-   if(active.size<2)continue;
-   const members=[...active.values()].sort((a,b)=>order.get(a.wireId)-order.get(b.wireId)).map(s=>({wireId:s.wireId,width:s.width})),totalWidth=members.reduce((s,m)=>s+m.width,0)+gap*(members.length-1);let cursor=-totalWidth/2;
+   for(const s of group.segments)if(s.start<mid&&s.end>mid)recordPass(active,s);
+   const passes=[...active.values()].filter(Boolean);
+   if(passes.length<2)continue;
+   const members=passes.sort((a,b)=>order.get(a.wireId)-order.get(b.wireId)).map(s=>({wireId:s.wireId,width:s.width})),totalWidth=members.reduce((s,m)=>s+m.width,0)+gap*(members.length-1);let cursor=-totalWidth/2;
    for(const m of members){m.offset=cursor+m.width/2;cursor+=m.width+gap;}
    const span={axis:group.axis,side:group.side,coordinate:group.coordinate,start,end,members,totalWidth};const previous=spans.at(-1);
    if(previous&&Math.abs(previous.end-start)<EPS&&sameMembers(previous,span))previous.end=end;else spans.push(span);
@@ -67,6 +74,7 @@ export function findWireBundles(routes,{grid,gap=.6,tolerance=.05}={}){
    span.wireIds=members.map(m=>m.wireId);span.commonWireIds=span.wireIds.filter(id=>sections.every(section=>section.wireIds.includes(id)));span.points=[xy(span.axis,span.coordinate,span.start),xy(span.axis,span.coordinate,span.end)];span.path=pathFor(span.points);span.lanePolicy='reserved-union';span.laneNote='Union lane slots remain centered on the bundle centerline; unused slots stay reserved after a circuit leaves.';span.id='bundle:'+encodeURIComponent(span.side)+':'+span.axis+':'+[span.coordinate,span.start,span.end].map(stableNumber).join(':')+':'+span.wireIds.map(encodeURIComponent).join(',');if(grid!==undefined){span.grid=grid;span.onGrid=Math.abs(span.coordinate/grid-Math.round(span.coordinate/grid))<=tolerance/grid;}bundles.push(span);
   }
  }
+ for(const curve of curves)for(const [id,member] of curve.members)if(!member)curve.members.delete(id);
  const polylines=curves.filter(c=>c.members.size>1).map(c=>{const members=[...c.members.values()].sort((a,b)=>order.get(a.wireId)-order.get(b.wireId)),totalWidth=members.reduce((n,m)=>n+m.width,0)+gap*(members.length-1);let cursor=-totalWidth/2;for(const m of members){m.offset=cursor+m.width/2;cursor+=m.width+gap;}const wireIds=members.map(m=>m.wireId),path=pathFor(c.points);return{id:'bundle:'+encodeURIComponent(c.side)+':polyline:'+hashText(path)+':'+wireIds.map(encodeURIComponent).join(','),axis:'polyline',commonWireIds:[...wireIds],side:c.side,points:c.points.map(p=>[...p]),path,wireIds,members,totalWidth,...(grid!==undefined?{grid}:{})};});
  for(const core of sharedCurveCores(traces,tolerance)){
   if(polylines.some(parent=>parent.side===core.side&&core.members.every(m=>parent.wireIds.includes(m.wireId))&&subtraceMatch(parent.points,core.points,tolerance)))continue;

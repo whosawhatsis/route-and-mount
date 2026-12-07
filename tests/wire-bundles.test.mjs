@@ -49,3 +49,24 @@ test('a wire follows both of its disjoint curved bundles',()=>{
  assert.ok(lane.points.some(p=>p[0]>90&&p[0]<98&&p[1]>2&&p[1]<15&&Math.abs(Math.hypot(p[0]-80,p[1]-20)-20)>1));
  assert.ok(lane.points.some(p=>p[0]>290&&p[0]<298&&p[1]>102&&p[1]<115&&Math.abs(Math.hypot(p[0]-280,p[1]-120)-20)>1));
 });
+
+test('a reversing circuit cannot occupy a lane on top of its own pass',()=>{
+ const loop=r('loop',[[0,0],[100,0],[40,0],[40,50]]);
+ assert.deepEqual(findWireBundles([loop]),[]);
+ const other=r('other',[[10,0],[90,0]]);
+ const [bundle]=findWireBundles([loop,other]);
+ assert.deepEqual([bundle.start,bundle.end,bundle.wireIds],[10,40,['loop','other']]);
+ const third=r('third',[[40,0],[90,0]]);
+ const withThird=findWireBundles([loop,other,third]);
+ assert.deepEqual(withThird[0].sections.map(s=>[s.start,s.end,s.wireIds]),[
+  [10,40,['loop','other']],[40,90,['other','third']]
+ ]);
+});
+
+test('coincident runs and reversed curved traces of the same circuit do not create extra lanes',()=>{
+ const points=roundedL(),forward=r('same',points),back=r('same',[...points].reverse());
+ assert.deepEqual(findWireBundles([forward,back]),[]);
+ assert.deepEqual(findWireBundles([forward,back,r('peer',points)]),[]);
+ const bundle=findWireBundles([forward,back,r('peer',points),r('second',points)])[0];
+ assert.deepEqual(bundle.wireIds,['peer','second']);
+});
