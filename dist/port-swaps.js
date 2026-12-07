@@ -1,6 +1,6 @@
 import {relocateWireEnd} from './endpoint-editing.js?v=12';
 import {rawDefinition} from './custom-parts.js?v=12';
-import {bankDefinition} from './harness.js?v=12';
+import {bankDefinition} from './harness.js?v=14';
 import {connectionClasses,portsCompatible} from './connections.js?v=12';
 const definition=(p,library)=>p.type==='connector-bank'?bankDefinition(p):rawDefinition(p,library);
 const partFor=(project,id)=>{const p=project.parts.find(p=>p.id===id);if(!p)throw Error('Unknown component: '+id);return p;};

@@ -1,6 +1,6 @@
 import {directConnectorCorner,endpointEscape} from './corner-routing.js?v=12';
 import {rawDefinition} from './custom-parts.js?v=12';
-import {bankDefinition} from './harness.js?v=12';
+import {bankDefinition} from './harness.js?v=14';
 import {harnessWirePieces} from './harness-routing.js?v=12';
 import {bounds,contains,rectangle,transform} from './geometry.js?v=12';
 import {roundedRoute,wireSpec} from './routing.js?v=13';

@@ -1,5 +1,5 @@
 import {rawDefinition} from './custom-parts.js?v=12';
-import {bankDefinition,circuitBreakouts} from './harness.js?v=12';
+import {bankDefinition,circuitBreakouts} from './harness.js?v=14';
 import {transform} from './geometry.js?v=12';
 import {routePlan,wireSpec} from './routing.js?v=13';
 import {nearestEdgeDirection} from './orthogonal.js?v=12';
