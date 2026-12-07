@@ -137,6 +137,16 @@ function midpointMarkup(a,b,corners,index,trunk,stroke,scale){
  return `<g class="route-midpoint" data-${trunk?'trunk-':''}midpoint="${index}" data-x="${point[0]}" data-y="${point[1]}"><circle cx="${point[0]}" cy="${point[1]}" r="3" fill="#1a2734" stroke="${stroke}" stroke-width="1"/><title>Drag to add a routing corner</title></g>`;
 }
 
+function bankGripMarkup(bank,scale){
+ const d=definition(bank),g=globalPart(bank),offset=Math.max(6,12/scale);
+ const horizontal=['left','right'].includes(bank.bank?.face);
+ const edge=horizontal?[d.w/2,0]:[d.w,d.h/2];
+ const handle=horizontal?[edge[0],-offset]:[edge[0]+offset,edge[1]];
+ const center=transform(handle,g.x,g.y,bank.angle),anchor=transform(edge,g.x,g.y,bank.angle);
+ const [x,y]=center,gripScale=1/scale;
+ return `<path d="M${anchor} L${center}" class="bank-grip-stem"/><g class="bank-grip" data-bank-grip="${esc(bank.id)}" transform="translate(${x} ${y}) scale(${gripScale})"><title>Drag ${esc(bank.name)}</title><rect x="-10" y="-8" width="20" height="16" rx="4"/><path d="M-4 -2H4 M-4 2H4"/></g>`;
+}
+
 function renderCanvas(){
  const sharpRoutes=[];for(const w of project.wires){const p=unbundledPlan(w);for(const run of p.runs)if((run.controlPoints||run.points).length<=20000)sharpRoutes.push({wireId:w.id,side:run.side,points:run.controlPoints||run.points,width:p.spec.od*p.spec.count+p.spec.gap*(p.spec.count-1),radius:p.spec.centerRadius});}routingReferences=sharpRoutes;
  const gridSpacing=Number($('#grid').value);
@@ -203,6 +213,9 @@ function renderCanvas(){
  }
  if(selected?.kind==='trunk'){const t=chosen(),route=trunkRoute(project,t,{grid:Number($('#grid').value)});for(const c of route.controls)if(c.locked&&c.kind!=='endpoint')out+=`<rect class="escape-control" x="${c.point[0]-2.5}" y="${c.point[1]-2.5}" width="5" height="5"/>`;for(let i=0;i<t.points.length;i++){const p=resolveNode(t.points[i],project.boards);out+=`<circle class="route-handle trunk-handle" data-trunk-handle="${i}" cx="${p[0]}" cy="${p[1]}" r="5"><title>Drag trunk corner; double-click to remove</title></circle>`;}for(let i=1;i<route.controls.length;i++){const a=route.controls[i-1],b=route.controls[i];if(a.generated&&b.generated&&a.endpoint===b.endpoint)continue;const index=route.controls.slice(i).find(c=>c.sourceIndex!==null)?.sourceIndex??t.points.length;out+=midpointMarkup(a,b,route.controls,index,true,'#9be4bc',pixelScale);}}
  if(draft){const spec=wireSpec(draft),preview=draft.cursor?(draft.points.length?nextCornerPath(draftLastCorner(),draft.cursor,draft.posture,Number($('#grid').value)).points.slice(1):[draftFirstCorner(draft.cursor)]):[],raw=draft.points.length?[portPosition(draft.from),...draft.points.map(n=>resolveNode(n,project.boards)),...preview]:[portPosition(draft.from),...preview],pts=connectorLeadPreview(raw,portDirection(draft.from),Number($('#grid').value)),r=roundedRoute(pts,spec.centerRadius);out+=`<path d="${r.path}" fill="none" stroke="${kinds[draft.kind].color}" stroke-width="2" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" pointer-events="none"/>${pts.slice(1).map(p=>`<rect x="${p[0]-2}" y="${p[1]-2}" width="4" height="4" fill="${kinds[draft.kind].color}" pointer-events="none"/>`).join('')}`;}
+ if(pixelScale>0)for(const p of project.parts){
+  if(p.type==='connector-bank'&&(layer==='both'||layer===(p.side||'front')))out+=bankGripMarkup(p,pixelScale);
+ }
  svg.innerHTML=out;
  $('#zoom-level').textContent=Math.round(892/view[2]*100)+'%';$('#summary').textContent=`${project.boards.length} boards · ${project.parts.length} parts · ${project.wires.length} routes`;
  $('#via-tool').classList.toggle('active',viaMode);$('#mode-hint').textContent=reconnecting?'Click a matching connector to reconnect the selected route':viaMode?'Click a board to add a through-hole and switch route side':placing?`Place ${library[placing].name} on a board · Esc cancels`:draft?'Click to set corners · Space flips elbow order · click a matching port to finish':'Click a port to route · drag empty space to pan';
@@ -295,18 +308,27 @@ function activateCanvasPort(end){
  reconnecting={wire:w.id,end:w.from.part===end.part&&w.from.port===end.port?'from':'to'};
  render();status('Wire end picked up. Click a highlighted port; Esc cancels.');
 }
+function beginBankDrag(component,pos,event,end=null){
+ const d=definition(component),g=globalPart(component);
+ const center=transform([d.w/2,d.h/2],g.x,g.y,component.angle);
+ drag={kind:'bank',id:component.id,start:pos,client:[event.clientX,event.clientY],end,center,x:component.x,y:component.y};
+ svg.setPointerCapture(event.pointerId);
+ choose('part',component.id);
+}
+
 svg.addEventListener('pointerdown',event=>{
  if(event.button!==0&&event.button!==1)return;const pos=pointer(event);svg.focus();const port=event.target.closest('[data-port]'),part=event.target.closest('[data-part]'),board=event.target.closest('[data-board]'),wire=event.target.closest('[data-wire]'),trunk=event.target.closest('[data-trunk]'),external=event.target.closest('[data-external]'),bundle=event.target.closest('[data-bundle]');
+ const grip=event.target.closest('[data-bank-grip]');
+ if(grip&&event.button===0){
+  event.preventDefault();
+  beginBankDrag(partBy(grip.dataset.bankGrip),pos,event);return;
+ }
  if(placing){const b=project.boards.findLast(b=>contains([pos[0]-b.x,pos[1]-b.y],b.outline)&&!b.holes.some(h=>contains([pos[0]-b.x,pos[1]-b.y],h)));if(!b){toast('Click inside a board to place the component.');return;}snapshot();const p={id:id(),type:placing,name:library[placing].name,board:b.id,x:snap(pos[0]-b.x),y:snap(pos[1]-b.y),angle:0,side:layer==='back'?'back':'front'};project.parts.push(p);selected={kind:'part',id:p.id};setTool('select');update();status(p.name+' placed.');return;}
  if(viaMode){addVia(pos);return;}if(external&&!draft){moduleUI.reviewExternal(undefined,external.dataset.external);return;}
  const component=partBy(port?.dataset.part||part?.dataset.part);
  if(event.button===0&&component?.type==='connector-bank'&&!draft&&!reconnecting){
-  const model=definition(component),g=globalPart(component);
-  const center=transform([model.w/2,model.h/2],g.x,g.y,component.angle);
   const end=port&&(layer==='both'||layer===(component.side||'front'))?{part:component.id,port:port.dataset.port}:null;
-  drag={kind:'bank',id:component.id,start:pos,client:[event.clientX,event.clientY],end,center,x:component.x,y:component.y};
-  svg.setPointerCapture(event.pointerId);
-  choose('part',component.id);return;
+  beginBankDrag(component,pos,event,end);return;
  }
  if(port&&(layer==='both'||layer===(component?.side||'front'))){activateCanvasPort({part:port.dataset.part,port:port.dataset.port});return;}
 
