@@ -1,5 +1,6 @@
-import {rawDefinition} from './custom-parts.js?v=10';
-import {bankDefinition} from './harness.js?v=10';
+import {minimumGauge,protectionType,gaugeAllowed} from './fuse-rules.js?v=11';
+import {rawDefinition} from './custom-parts.js?v=11';
+import {bankDefinition} from './harness.js?v=11';
 const KINDS=['power','can','ethernet','signal'];
 const GAUGES=['6','10','12','14','16','18','20','22','24'];
 const CONSTRUCTIONS=['single','pair','twisted','triple'];
@@ -126,6 +127,7 @@ export function buildConnections(source,library,requests,options={}){
  const pending=normalized.map((r,index)=>{
   const from=partFor(project,r.from.part,r.sourceLine),to=partFor(project,r.to.part,r.sourceLine),fromDef=from.type==='connector-bank'?bankDefinition(from):rawDefinition(from,library),toDef=to.type==='connector-bank'?bankDefinition(to):rawDefinition(to,library),toPort=portFor(toDef,r.to.port,to.name,r.sourceLine),classes=connectionClasses(fromDef);
   const actuator=['Motor control','Motors','Servo power','Servo','Actuators','Pneumatics'].includes(toDef.category);
+  if(r.breakerAmps){const protection=protectionType(from.type,r.from.port||'');if(!r.awg)r.awg=String(minimumGauge(r.breakerAmps,protection));else if(!gaugeAllowed(r.awg,r.breakerAmps,protection))fail(`Wire ${r.awg} AWG is too small for the ${r.breakerAmps} A ${protection}; use ${minimumGauge(r.breakerAmps,protection)} AWG or larger.`,r.sourceLine);}
   let fromPort,cls;
   if(r.from.port){
    fromPort=portFor(fromDef,r.from.port,from.name,r.sourceLine);const fixedClass=classes.find(c=>c.ports.includes(fromPort.id));

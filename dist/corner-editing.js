@@ -3,10 +3,14 @@ const EPS=1e-8;
 const xy=(p,label)=>{const a=Array.isArray(p)?p:[p?.x,p?.y];if(a.length!==2||a.some(n=>!Number.isFinite(n)||Math.abs(n)>1e6))throw Error(`${label} requires finite XY coordinates within ±1,000,000 mm.`);return[...a];};
 const aligned=(a,b)=>!a||!b||Math.abs(a[0]-b[0])<EPS||Math.abs(a[1]-b[1])<EPS;
 const same=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<EPS;
-export function moveCorner(points,index,globalXY,{boards=[],fromAnchor,toAnchor,lockedIndices=[]}={}){
+export function moveCorner(points,index,globalXY,{boards=[],fromAnchor,toAnchor,lockedIndices=[],fromDirection,toDirection,minLead=0,grid}={}){
  if(!Array.isArray(points)||points.length>1000||!Number.isInteger(index)||index<0||index>=points.length)throw Error('Choose an existing corner from at most1,000 explicit points.');
  if(!Array.isArray(lockedIndices)||lockedIndices.some(i=>!Number.isInteger(i)||i<0||i>=points.length))throw Error('Locked corner indices must refer to existing points.');
  const result=structuredClone(points),target=xy(globalXY,'New corner'),locked=new Set(lockedIndices);
+ const constrain=(anchor,d)=>{if(!anchor||!d)return;const a=xy(anchor,'Connector');if(Math.abs(d[0])<EPS){target[0]=a[0];target[1]=a[1]+Math.sign(d[1])*Math.max(minLead,(target[1]-a[1])*Math.sign(d[1]));}else if(Math.abs(d[1])<EPS){target[1]=a[1];target[0]=a[0]+Math.sign(d[0])*Math.max(minLead,(target[0]-a[0])*Math.sign(d[0]));}};
+ if(index===0)constrain(fromAnchor,fromDirection);if(index===points.length-1)constrain(toAnchor,toDirection);
+ if(grid&&index===0&&fromDirection){const axis=Math.abs(fromDirection[0])<EPS?1:0,sign=Math.sign(fromDirection[axis]);target[axis]=(sign>0?Math.ceil(target[axis]/grid):Math.floor(target[axis]/grid))*grid;}
+ if(grid&&index===points.length-1&&toDirection){const axis=Math.abs(toDirection[0])<EPS?1:0,sign=Math.sign(toDirection[axis]);target[axis]=(sign>0?Math.ceil(target[axis]/grid):Math.floor(target[axis]/grid))*grid;}
  const boardFor=p=>{const b=boards.find(b=>b.id===p.board);if(!b)throw Error('Via refers to a missing board.');return b;};
  const global=p=>{const a=xy(p,'Corner');if(p?.type!=='via')return a;const b=boardFor(p);return xy([a[0]+(b.x||0),a[1]+(b.y||0)],'Via global position');};
  const original=points.map(global),from=fromAnchor==null?null:xy(fromAnchor,'Source anchor'),to=toAnchor==null?null:xy(toAnchor,'Destination anchor');

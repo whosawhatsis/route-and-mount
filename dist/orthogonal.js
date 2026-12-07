@@ -1,9 +1,9 @@
-import {endpointEscape} from './corner-routing.js?v=10';
-import {rawDefinition} from './custom-parts.js?v=10';
-import {bankDefinition} from './harness.js?v=10';
-import {harnessWirePieces} from './harness-routing.js?v=10';
-import {bounds,contains,rectangle,transform} from './geometry.js?v=10';
-import {roundedRoute,wireSpec} from './routing.js?v=10';
+import {endpointEscape} from './corner-routing.js?v=11';
+import {rawDefinition} from './custom-parts.js?v=11';
+import {bankDefinition} from './harness.js?v=11';
+import {harnessWirePieces} from './harness-routing.js?v=11';
+import {bounds,contains,rectangle,transform} from './geometry.js?v=11';
+import {roundedRoute,wireSpec} from './routing.js?v=11';
 const EPS=1e-7;
 const equal=(a,b)=>Math.abs(a[0]-b[0])<EPS&&Math.abs(a[1]-b[1])<EPS;
 const norm=d=>{const l=Math.hypot(...(d||[0,0]));return l>EPS?d.map(n=>Math.abs(n/l)<EPS?0:n/l):[0,0];};
@@ -121,6 +121,7 @@ function autorouteHarnesses(input,library,options){
 }
 function gridEscape(end,target,grid,radius,padding,signOverride){
  const out=endpointEscape(end.position,end.direction,grid,{lead:Math.max(end.edgeDistance,0)+padding+radius+5,minRadius:radius}),points=out.points.map(p=>[...p]);
+ if(points.length===2&&!points[1].every(n=>Math.abs(n/grid-Math.round(n/grid))<1e-6))points.push([...points[1]]);
  if(points.length>2){const escape=points[1],axis=Math.abs(escape[0]/grid-Math.round(escape[0]/grid))<1e-6?1:0,sign=signOverride||Math.sign(target.position[axis]-escape[axis])||1,join=[...escape],distance=Math.max(2*radius+.01,grid);join[axis]=sign>0?Math.ceil((escape[axis]+distance)/grid)*grid:Math.floor((escape[axis]-distance)/grid)*grid;points[2]=join;}
  const previous=points.at(-2),join=points.at(-1),direction=norm([join[0]-previous[0],join[1]-previous[1]]);return{points,join,direction,travel:Math.hypot(join[0]-previous[0],join[1]-previous[1]),warnings:out.warnings};
 }

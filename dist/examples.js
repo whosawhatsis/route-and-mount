@@ -1,8 +1,8 @@
-import {policyRecipes} from './power-policies.js?v=10';
-import {library,demo} from './library.js?v=10';
-import {rectangle} from './geometry.js?v=10';
-import {buildConnections,reassignClassOutputs} from './connections.js?v=10';
-import {autorouteProject} from './orthogonal.js?v=10';
+import {policyRecipes} from './power-policies.js?v=11';
+import {library,demo} from './library.js?v=11';
+import {rectangle} from './geometry.js?v=11';
+import {buildConnections,reassignClassOutputs} from './connections.js?v=11';
+import {autorouteProject} from './orthogonal.js?v=11';
 
 export function makeExample(kind='dense',route=true){
  if(kind==='starter')return{project:demo(),report:{routed:[],failed:[]}};

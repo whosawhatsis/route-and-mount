@@ -1,7 +1,7 @@
-import {rawDefinition} from './custom-parts.js?v=10';
-import {canCapabilities,validateCANSettings} from './can-devices.js?v=10';
-import {bankDefinition,circuitBreakouts} from './harness.js?v=10';
-import {connectionClasses,portsCompatible,breakerRatings} from './connections.js?v=10';
+import {rawDefinition} from './custom-parts.js?v=11';
+import {canCapabilities,validateCANSettings} from './can-devices.js?v=11';
+import {bankDefinition,circuitBreakouts} from './harness.js?v=11';
+import {connectionClasses,portsCompatible,breakerRatings} from './connections.js?v=11';
 const clone=x=>structuredClone(x),fail=m=>{throw Error(m);};
 const text=(v,label)=>{if(typeof v!=='string'||!v.trim()||v.length>120)fail(`${label} must contain 1–120 characters.`);return v;};
 const finite=(v,label)=>{if(!Number.isFinite(v)||Math.abs(v)>1e6)fail(`${label} must be a finite coordinate within ±1,000,000 mm.`);return v;};

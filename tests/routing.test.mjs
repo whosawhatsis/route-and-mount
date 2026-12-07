@@ -53,20 +53,20 @@ test('three-phase bundles keep three colors and extra bend allowance',()=>{
  const s=wireSpec({kind:'power',awg:12,construction:'triple'});assert.equal(s.count,3);assert.equal(s.colors.length,3);assert.ok(Math.abs(s.centerRadius-s.minRadius-s.od-s.gap)<1e-6);
 });
 
-test('hand route control polygons preserve absolute corners and report diagonal spans without adding elbows',()=>{
+test('hand route control polygons preserve absolute corners and add orthogonal elbows',()=>{
  const w={kind:'can',awg:'22',points:[{type:'waypoint',x:40,y:30},{type:'waypoint',x:70,y:80}],breaks:[]},p=routePlan(w,[0,0],[100,100],[]),run=p.runs[0];
- assert.deepEqual(run.controlPoints,[[0,0],[40,30],[70,80],[100,100]]);assert.deepEqual(run.sourceIndices,[0,1,2,3]);assert.ok(run.routingWarnings.some(m=>m.includes('diagonal')));assert.deepEqual(run.controls.filter(c=>!c.generated).map(c=>c.point),[[40,30],[70,80]]);
+ assert.ok(run.controlPoints.slice(1).every((p,i)=>p[0]===run.controlPoints[i][0]||p[1]===run.controlPoints[i][1]));assert.deepEqual(run.sourceIndices.filter(i=>i!==null),[0,1,2,3]);assert.ok(!run.routingWarnings.some(m=>m.includes('diagonal')));assert.deepEqual(run.controls.filter(c=>!c.generated).map(c=>c.point),[[40,30],[70,80]]);
 });
-test('normal endpoint escapes expose locked adapters and the next control is on the selected grid',()=>{
+test('normal endpoint corners stay editable and join a selected grid line',()=>{
  const w={kind:'can',awg:'22',points:[{type:'waypoint',x:50,y:50}],breaks:[]},p=routePlan(w,[3,7],[103,97],[],'front','front',{fromDirection:[1,0],toDirection:[-1,0],grid:10,lead:15}),r=p.runs[0];
- assert.equal(r.controlPoints[1][1],7);assert.ok(r.controlPoints[1][0]>3);assert.ok(r.controlPoints[2].every(n=>Math.abs(n/10-Math.round(n/10))<1e-6));assert.ok(r.controls[1].locked&&r.controls[2].locked);assert.equal(r.sourceIndices[r.controls.findIndex(c=>!c.generated)],1);assert.deepEqual(r.controlPoints.at(-1),[103,97]);
+ assert.equal(r.controlPoints[1][1],7);assert.ok(r.controlPoints[1][0]>3);assert.ok(r.controlPoints[2].every(n=>Math.abs(n/10-Math.round(n/10))<1e-6));assert.ok(!r.controls[1].locked&&!r.controls[2].locked);assert.equal(r.sourceIndices[r.controls.findIndex(c=>!c.generated)],1);assert.deepEqual(r.controlPoints.at(-1),[103,97]);
 });
 test('vias and schematic breaks retain real source indices across explicit control runs',()=>{
  const boards=[{id:'b',x:100,y:0,thickness:3}],w={kind:'can',awg:'22',points:[{type:'waypoint',x:20,y:20},{type:'via',board:'b',x:0,y:20},{type:'waypoint',x:140,y:20}],breaks:[0]},r=routePlan(w,[0,20],[180,20],boards,'front','back');
  assert.deepEqual(r.runs.map(run=>run.sourceIndices),[[1,2],[2,3,4]]);assert.deepEqual(r.runs.map(run=>run.side),['front','back']);assert.equal(r.unknown,true);assert.equal(r.viaLength,3);
 });
 
-test('saved normal/grid endpoint controls remain single locked controls after the routing marker is cleared',()=>{
+test('saved normal/grid endpoint controls remain single editable controls after the routing marker is cleared',()=>{
  const points=[[20,7],[20,30],[70,30],[80,30],[80,97]],w={kind:'can',awg:'22',points:points.map(([x,y])=>({type:'waypoint',x,y})),breaks:[]};
- const p=routePlan(w,[3,7],[103,97],[],'front','front',{fromDirection:[1,0],toDirection:[-1,0],grid:10}),run=p.runs[0];assert.deepEqual(run.controlPoints,[[3,7],...points,[103,97]]);assert.ok(run.controls[1].locked&&run.controls[2].locked&&run.controls.at(-2).locked);assert.ok(!run.routingWarnings.some(m=>m.includes('reverses')));
+ const p=routePlan(w,[3,7],[103,97],[],'front','front',{fromDirection:[1,0],toDirection:[-1,0],grid:10}),run=p.runs[0];assert.deepEqual(run.controlPoints,[[3,7],...points,[103,97]]);assert.ok(!run.controls[1].locked&&!run.controls[2].locked&&!run.controls.at(-2).locked);assert.ok(!run.routingWarnings.some(m=>m.includes('reverses')));
 });

@@ -1,4 +1,4 @@
-import {findWireBundles} from './wire-bundles.js?v=10';
+import {findWireBundles} from './wire-bundles.js?v=11';
 const EPS=1e-7,near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<=.050001;
 const axis=(a,b)=>Math.abs(a[0]-b[0])<EPS&&Math.abs(a[1]-b[1])>EPS?'y':Math.abs(a[1]-b[1])<EPS&&Math.abs(a[0]-b[0])>EPS?'x':null;
 /** Shared centerline radii reserve the full union of conductor lanes. No route,
@@ -22,8 +22,8 @@ function localCornerRadii(routes,bundles,gap){
    site.corners.push(route);site.capacity=Math.min(site.capacity,Math.hypot(p[0]-points[i-1][0],p[1]-points[i-1][1])/(i>1?2:1),Math.hypot(p[0]-points[i+1][0],p[1]-points[i+1][1])/(i<points.length-2?2:1));
   }
  }
- const result=new Map();for(const site of sites){if(new Set(site.corners.map(r=>r.wireId)).size<2)continue;const width=[...site.members.values()].reduce((s,w)=>s+w,0)+gap*(site.members.size-1),required=Math.max(...routes.filter(r=>site.members.has(r.wireId)&&site.side===(r.side||'front')).map(r=>r.radius))+width/2,radius=Math.min(required,site.capacity),key=site.side+':'+site.point.map(n=>Number(n.toFixed(6))).join(',');
-  for(const r of site.corners){if(!result.has(r.wireId))result.set(r.wireId,new Map());result.get(r.wireId).set(key,{radius,required});}
+ const result=new Map();for(const site of sites){if(new Set(site.corners.map(r=>r.wireId)).size<2)continue;const width=[...site.members.values()].reduce((s,w)=>s+w,0)+gap*(site.members.size-1),minimum=Math.max(...routes.filter(r=>site.members.has(r.wireId)&&site.side===(r.side||'front')).map(r=>r.radius)),required=minimum+width/2,radius=Math.min(required,site.capacity),key=site.side+':'+site.point.map(n=>Number(n.toFixed(6))).join(',');
+  for(const r of site.corners){if(!result.has(r.wireId))result.set(r.wireId,new Map());result.get(r.wireId).set(key,{radius,required,minimum});}
  }
  return result;
 }

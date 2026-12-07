@@ -1,8 +1,8 @@
-import {rawDefinition} from './custom-parts.js?v=10';
-import {validateExternalConnections} from './board-duplication.js?v=10';
-import {validateCANSettings} from './can-devices.js?v=10';
-import {bankDefinition,validateHarnesses} from './harness.js?v=10';
-import {connectionClasses,portsCompatible} from './connections.js?v=10';
+import {rawDefinition} from './custom-parts.js?v=11';
+import {validateExternalConnections} from './board-duplication.js?v=11';
+import {validateCANSettings} from './can-devices.js?v=11';
+import {bankDefinition,validateHarnesses} from './harness.js?v=11';
+import {connectionClasses,portsCompatible} from './connections.js?v=11';
 export const rectangle=(w,h)=>[[0,0],[w,0],[w,h],[0,h]];
 export const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 export const length=points=>points.slice(1).reduce((n,p,i)=>n+distance(points[i],p),0);

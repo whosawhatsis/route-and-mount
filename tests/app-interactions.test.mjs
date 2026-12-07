@@ -1,0 +1,36 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+class Element{
+ constructor(id=''){this.id=id;this.dataset={};this.value='';this.innerHTML='';this.textContent='';this.checked=true;this.style={};this.listeners={};this.classList={toggle(){},add(){},remove(){},contains(){return false;}};}
+ addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(){}getAttribute(){return null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='button'&&this.button)return this;return null;}
+}
+test('app renders, highlights valid terminations, picks up occupied ports and selects fuse gauges',async()=>{
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
+ globalThis.document={getElementById:()=>null,createElement:()=>new Element(),body:{append(){},appendChild(){}},querySelector:s=>get(s),querySelectorAll:()=>[],addEventListener:(e,f)=>get('document').addEventListener(e,f)};
+ globalThis.window={};globalThis.localStorage={getItem:()=>null,setItem(){}};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>{};globalThis.DOMPoint=class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return this;}};
+ get('#grid').value='10';get('#appearance').value='boxes';get('#catalog-scope').value='named';
+ await import('../dist/app.js');
+ assert.match(get('#canvas').innerHTML,/data-port/);
+ const state=await window.FIRSTWiring.execute('wiring_get_project'),project=state.project||state;
+ const w=project.wires.find(w=>w.from.port&&w.to.port);assert.ok(w);
+ const port=new Element();port.dataset={part:w.to.part,port:w.to.port};
+ const event={button:0,target:port,clientX:100,clientY:100,pointerId:1,preventDefault(){}};
+ for(const fn of get('#canvas').listeners.pointerdown||[])fn(event);
+ assert.match(get('#status').textContent,/picked up/);assert.match(get('#canvas').innerHTML,/valid-target/);assert.match(get('#canvas').innerHTML,/picked-up-wire/);
+ for(const fn of get('document').listeners.keydown||[])fn({key:'Escape',target:new Element(),preventDefault(){}});
+ assert.doesNotMatch(get('#canvas').innerHTML,/picked-up-wire/);
+ const source=project.parts.find(p=>p.type==='pdh'),motor=project.parts.find(p=>p.type==='sparkmax');
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[{op:'connect',connection:{id:'gauge-test',name:'Gauge test',from:{part:source.id,port:'ch0'},to:{part:motor.id,port:'power'},kind:'power',breakerAmps:40,awg:'12'}}]});
+ const after=await window.FIRSTWiring.execute('wiring_get_project'),created=(after.project||after).wires.find(w=>w.name==='Gauge test');
+ const button=new Element();button.button=true;button.dataset.chooseWire=created.id;for(const fn of get('document').listeners.click||[])await fn({target:button});
+ const input=new Element();input.type='number';input.dataset.field='breakerAmps';input.value='30';for(const fn of get('#inspector').listeners.change||[])fn({target:input});
+ const changed=await window.FIRSTWiring.execute('wiring_get_project'),wire=(changed.project||changed).wires.find(w=>w.id===created.id);assert.equal(wire.awg,'14');assert.equal(wire.breakerAmps,30);
+ assert.match(get('#inspector').innerHTML,/value="16"[^>]*disabled/);assert.match(get('#canvas').innerHTML,/30A/);
+
+ const current=(changed.project||changed),network=current.wires.find(w=>w.kind==='ethernet'),radio=current.parts.find(p=>p.type==='radio'),{definition}=await import('../dist/library.js?v=11'),spare=definition(radio).ports.find(p=>p.kind==='ethernet'&&!current.wires.some(w=>[w.from,w.to].some(e=>e.part===radio.id&&e.port===p.id)));
+ assert.ok(spare);const start=new Element();start.dataset={part:radio.id,port:spare.id};for(const fn of get('#canvas').listeners.pointerdown||[])fn({...event,target:start});
+ const target=new Element();target.dataset={part:network.from.part,port:network.from.port};for(const fn of get('#canvas').listeners.pointerdown||[])fn({...event,target});
+ assert.match(get('#canvas').innerHTML,/picked-up-wire/);const pending=await window.FIRSTWiring.execute('wiring_get_project');assert.equal((pending.project||pending).wires.length,current.wires.length+1);
+ for(const fn of get('document').listeners.keydown||[])fn({key:'Escape',target:new Element(),preventDefault(){}});
+ const cancelled=await window.FIRSTWiring.execute('wiring_get_project');assert.deepEqual((cancelled.project||cancelled).wires,current.wires);
+
+});

@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {minimumGauge,gaugeAllowed,selectFuse,fuseAppearance} from '../dist/fuse-rules.js';
+test('R622 differentiates fuse and breaker circuits and AWG numeric direction',()=>{assert.equal(minimumGauge(40),12);assert.equal(minimumGauge(30),14);assert.equal(minimumGauge(20),18);assert.equal(minimumGauge(10),18);assert.equal(minimumGauge(10,'fuse'),22);assert.equal(minimumGauge(15,'fuse'),18);assert.equal(gaugeAllowed(14,40),false);assert.equal(gaugeAllowed(10,40),true);});
+test('fuse selection sets the minimum legal gauge and clears stale physical overrides',()=>{const w={awg:'24',od:1,bendRadius:3};selectFuse(w,30);assert.equal(w.awg,'14');assert.equal(w.od,undefined);assert.equal(w.bendRadius,undefined);assert.equal(fuseAppearance(40).name,'Orange');assert.equal(fuseAppearance(15,'fuse').name,'Blue');assert.equal(fuseAppearance(25,'fuse').name,'Clear');});

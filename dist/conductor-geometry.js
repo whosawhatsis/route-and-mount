@@ -1,4 +1,4 @@
-import {offsetPolyline} from './routing.js?v=10';
+import {offsetPolyline} from './routing.js?v=11';
 const EPS=1e-7,smooth=t=>t*t*t*(10+t*(-15+6*t));
 // Fan measured contact spacing into the planned lane on the straight exit,
 // rather than replacing one endpoint and creating a diagonal at the connector.
