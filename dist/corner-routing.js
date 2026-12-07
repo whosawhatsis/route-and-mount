@@ -1,5 +1,5 @@
 // Hand routes are explicit control polygons. Only connector/grid adapters are
-// generated; user corners are never searched, simplified, or silently rewritten.
+// generated. Short jogs collapse when the neighboring straight run can move.
 const EPS=1e-8;
 const xy=(p,label)=>{if(!Array.isArray(p)||p.length!==2||p.some(n=>!Number.isFinite(n)||Math.abs(n)>1e6))throw Error(`${label} needs two finite XY coordinates within ±1,000,000 mm.`);return[...p];};
 const same=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<EPS;
@@ -25,6 +25,27 @@ export function directConnectorCorner(from,to,fromDirection,toDirection,minRadiu
  const legs=[(corner[x]-from[x])*a[x],(corner[y]-to[y])*b[y]];
  return legs.every(length=>length>EPS&&length+EPS>=minRadius)?corner:null;
 }
+// Collapse a short perpendicular jog between two forward-running parallel legs.
+function collapseShortJogs(points,controls,indices,grid){
+ const axis=(a,b)=>Math.abs(a[0]-b[0])<EPS&&Math.abs(a[1]-b[1])>EPS?1:
+  Math.abs(a[1]-b[1])<EPS&&Math.abs(a[0]-b[0])>EPS?0:-1;
+ const movable=i=>controls[i]?.kind==='corner'||controls[i]?.kind==='elbow';
+ for(let i=1;i+2<points.length;i++){
+  if(!movable(i)||!movable(i+1))continue;
+  const [a,b,c,d]=points.slice(i-1,i+3),jog=axis(b,c),run=1-jog;
+  if(jog<0||Math.abs(c[jog]-b[jog])>grid+EPS||axis(a,b)!==run||axis(c,d)!==run||
+     (b[run]-a[run])*(d[run]-c[run])<=0)continue;
+  const canMove=(index,neighbor,value)=>movable(index)&&axis(points[index],neighbor)===jog&&
+   (points[index][jog]-neighbor[jog])*(value-neighbor[jog])>EPS;
+  const move=(index,value)=>{points[index][jog]=value;controls[index].point[jog]=value;};
+  if(canMove(i+2,points[i+3]||d,a[jog]))move(i+2,a[jog]);
+  else if(canMove(i-1,points[i-2]||a,d[jog]))move(i-1,d[jog]);
+  else continue;
+  points.splice(i,2);controls.splice(i,2);indices.splice(i,2);
+  i=Math.max(0,i-3);
+ }
+}
+
 export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirection,grid=12.7,lead,minRadius=0}={}){
  if(!Array.isArray(corners)||corners.length>1000)throw Error('Use at most 1,000 explicit routing corners.');
  const explicit=corners.map((p,i)=>({point:xy(p,`Corner ${i+1}`),index:i})),from=endpointEscape(fromXY,fromDirection,grid,{lead,minRadius}),to=endpointEscape(toXY,toDirection,grid,{lead,minRadius}),points=[],controls=[],sourceIndices=[];
@@ -53,6 +74,7 @@ export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirecti
  for(const c of explicit)appendSpan(c.point,'corner',c.index);
  const reverse=[...to.points].reverse();for(let i=0;i<reverse.length;i++){const p=reverse[i];if(i===0)appendSpan(p,reverse.length===1?'endpoint':'escape',toSaved?toSaved.index:null,'to',reverse[1]?.map((n,j)=>n-p[j]));else add(p,i===reverse.length-1?'endpoint':'escape',null,'to');}
 
+ collapseShortJogs(points,controls,sourceIndices,grid);
  return{points,controlPoints:points.map(p=>[...p]),controls,sourceIndices,fromEscape:from,toEscape:to,invalidSegments:[],warnings:[...new Set([...from.warnings,...to.warnings])].filter(m=>!m.includes('unspecified'))};
 }
 // Commit these preview points to the model on click. Existing route rendering
