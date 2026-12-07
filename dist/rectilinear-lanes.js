@@ -1,5 +1,17 @@
 const EPS=1e-6,near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<EPS;
 const axis=(a,b)=>Math.abs(a[1]-b[1])<EPS?'x':Math.abs(a[0]-b[0])<EPS?'y':null;
+export function bundleLaneSign(span,point,referenceRoutes){
+ const n=span.axis==='x'?0:1,reference=span.laneReference||span.members[0]?.wireId;
+ for(const route of referenceRoutes){
+  if(route.wireId!==reference||route.side!==span.side)continue;
+  for(let i=1;i<route.points.length;i++){
+   const a=route.points[i-1],b=route.points[i];
+   if(axis(a,b)===span.axis&&Math.abs(b[1-n]-span.coordinate)<.05&&
+    point[n]>=Math.min(a[n],b[n])-EPS&&point[n]<=Math.max(a[n],b[n])+EPS)return (n===0?1:-1)*Math.sign(b[n]-a[n]);
+  }
+ }
+ return 1;
+}
 // Offset complete shared control segments. Miter intersections keep corners
 // square; rounding is applied once, after these display-only lane controls.
 export function rectilinearLanes(wireId,input,bundles,{side='front',referenceRoutes=[]}={}){
@@ -8,7 +20,7 @@ export function rectilinearLanes(wireId,input,bundles,{side='front',referenceRou
   const a=input[i-1],b=input[i],ax=axis(a,b);if(!ax||near(a,b)){segments.push({a:[...a],b:[...b],axis:ax});continue;}
   const n=ax==='x'?0:1,coordinate=a[1-n],sign=Math.sign(b[n]-a[n]),low=Math.min(a[n],b[n]),high=Math.max(a[n],b[n]),candidates=bundles.flatMap(bundle=>bundle.sections||[bundle]).filter(s=>s.side===side&&s.axis===ax&&Math.abs(s.coordinate-coordinate)<.05&&s.members.some(m=>m.wireId===wireId)&&s.start<high-EPS&&s.end>low+EPS),cuts=[...new Set([a[n],b[n],...candidates.flatMap(s=>[s.start,s.end]).filter(t=>t>low+EPS&&t<high-EPS)])].sort((x,y)=>sign*(x-y));
   for(let j=1;j<cuts.length;j++){const middle=(cuts[j-1]+cuts[j])/2,span=candidates.find(s=>s.start<middle&&s.end>middle),member=span?.members.find(m=>m.wireId===wireId);let offset=member?.offset||0;
-   if(span){const reference=referenceRoutes.find(r=>r.wireId===span.members[0].wireId&&(r.side||'front')===side),rp=reference?.points||[];for(let k=1;k<rp.length;k++){if(axis(rp[k-1],rp[k])!==ax||Math.abs(rp[k][1-n]-coordinate)>.05||middle<Math.min(rp[k-1][n],rp[k][n])-EPS||middle>Math.max(rp[k-1][n],rp[k][n])+EPS)continue;offset*= (ax==='x'?1:-1)*Math.sign(rp[k][n]-rp[k-1][n]);break;}}
+   if(span)offset*=bundleLaneSign(span,ax==='x'?[middle,coordinate]:[coordinate,middle],referenceRoutes);
    const point=t=>ax==='x'?[t,coordinate+offset]:[coordinate+offset,t];segments.push({a:point(cuts[j-1]),b:point(cuts[j]),axis:ax});
   }
  }

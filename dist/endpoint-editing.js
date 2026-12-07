@@ -1,7 +1,7 @@
 import {endpoint} from './orthogonal.js?v=12';
 import {gaugeAllowed,protectionType} from './fuse-rules.js?v=12';
 import {rawDefinition} from './custom-parts.js?v=12';
-import {bankDefinition} from './harness.js?v=14';
+import {bankDefinition} from './harness.js?v=15';
 import {connectionClasses,portsCompatible} from './connections.js?v=12';
 const same=(a,b)=>a?.part===b?.part&&a?.port===b?.port;
 function info(project,library,end){const part=project.parts.find(p=>p.id===end?.part);if(!part)return{};const def=part.type==='connector-bank'?bankDefinition(part):rawDefinition(part,library),port=def.ports.find(p=>p.id===end.port);return{part,def,port,cls:connectionClasses(def).find(c=>c.ports.includes(end.port))};}
@@ -15,27 +15,41 @@ export function terminationError(project,library,wire,end,target){
  if(a.port.role&&a.port.role===b.port.role)return 'Choose an input and output, not matching directions.';
  if(wire.harness&&old.part?.board!==b.part.board)return 'Detach the trunk before moving its endpoint to another board.';
  if(b.cls){if(wire.awg&&!gaugeAllowed(wire.awg,wire.breakerAmps,protectionType(b.part.type,target.port)))return 'Wire gauge is too small for the protection at this output.';if(wire.breakerAmps&&b.cls.maxCurrent&&wire.breakerAmps>b.cls.maxCurrent)return 'The fuse exceeds this output rating.';
-  if(wire.fromClass?.class&&wire.fromClass.class!=='breaker-compatible'&&end==='from'&&b.cls.id!==wire.fromClass.class)return 'Keep this circuit in its assigned output class.';
-  if(wire.policy&&old.cls&&old.cls.id!==b.cls.id)return 'Keep the required power feed in its protected class.';
+  const required=end==='from'&&(wire.fromClass?.class||wire.policy&&old.cls?.id);
+  if(required&&required!=='breaker-compatible'){
+   const cls=connectionClasses(b.def).find(c=>c.id===required&&c.ports.includes(target.port));
+   if(!cls)return 'Keep this circuit in its assigned output class.';
+   if(cls.maxCurrent&&wire.breakerAmps>cls.maxCurrent)return 'The fuse exceeds this output class rating.';
+  }
  }else if(old.cls&&end==='from')return 'A protected source must remain on a distribution output.';
  return null;
 }
 // Move the elbow at the end of a parallel connector lead. The next run
 // keeps its axis, and all subsequent control points stay where they are.
 export function relocateWireEnd(project,library,wire,end,target){
- const points=wire.harness?(end==='from'?wire.harness.fromPoints:wire.harness.toPoints):wire.points;
- const breaks=wire.harness?(end==='from'?wire.harness.fromBreaks:wire.harness.toBreaks):wire.breaks;
- const index=end==='from'?0:(points?.length??0)-1;
- const first=points?.[index];
- if(first?.type==='waypoint'&&!breaks?.includes(end==='from'?0:points.length)&&wire[end]?.port&&project.boards?.length){
+ const routes=[{points:wire.points,breaks:wire.breaks}];
+ if(wire.harness)routes.push({points:wire.harness[end+'Points'],breaks:wire.harness[end+'Breaks']});
+ if(wire[end]?.port&&project.boards?.length){
   const old=endpoint(project,library,wire[end]),next=endpoint(project,library,target);
   const axis=Math.abs(old.direction[0])<1e-6?1:Math.abs(old.direction[1])<1e-6?0:-1;
   if(axis>=0&&Math.abs(old.direction[axis]-next.direction[axis])<1e-6){
-   const along=axis?'y':'x',across=axis?'x':'y';
-   if(Math.abs(first[across]-old.position[1-axis])<1e-6&&
-     (first[along]-old.position[axis])*old.direction[axis]>0&&
-     (first[along]-next.position[axis])*next.direction[axis]>0){
-    const step=end==='from'?1:-1;
+   const along=axis?'y':'x',across=axis?'x':'y',step=end==='from'?1:-1;
+   for(const {points,breaks} of routes){
+    const index=end==='from'?0:(points?.length??0)-1,first=points?.[index];
+    if(first?.type!=='waypoint'||breaks?.includes(end==='from'?0:points.length))continue;
+    if((first[along]-old.position[axis])*old.direction[axis]<=0||
+       (first[along]-next.position[axis])*next.direction[axis]<=0)continue;
+    if(Math.abs(first[across]-old.position[1-axis])>=1e-6){
+     if(points.length>=1000)continue;
+     // Materialize the generated normal elbow while keeping the first saved corner.
+     const nextElbow={type:'waypoint',[along]:first[along],[across]:next.position[1-axis]};
+     if(Math.abs(nextElbow[across]-first[across])<1e-6)continue;
+     if(end==='from'){
+      points.unshift(nextElbow);
+      breaks?.forEach((edge,i)=>{breaks[i]=edge+1;});
+     }else points.push(nextElbow);
+     continue;
+    }
     for(let i=index;i>=0&&i<points.length;i+=step){
      const point=points[i];
      if(point.type!=='waypoint'||Math.abs(point[across]-old.position[1-axis])>=1e-6)break;

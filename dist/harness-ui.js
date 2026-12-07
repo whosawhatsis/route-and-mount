@@ -1,4 +1,4 @@
-import {bankDefinition,createConnectorBank,createTrunk,detachTrunk,updateTrunkCircuits,validateHarnesses} from './harness.js?v=14';
+import {bankDefinition,createConnectorBank,createTrunk,detachTrunk,updateTrunkCircuits,validateHarnesses} from './harness.js?v=15';
 import {roundedRoute,wireSpec,resolveNode,offsetPolyline} from './routing.js?v=15';
 import {buildCornerRoute} from './corner-routing.js?v=14';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

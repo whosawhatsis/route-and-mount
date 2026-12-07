@@ -1,7 +1,7 @@
 import {directConnectorCorner,endpointEscape} from './corner-routing.js?v=14';
 import {rawDefinition} from './custom-parts.js?v=12';
-import {bankDefinition} from './harness.js?v=14';
-import {harnessWirePieces} from './harness-routing.js?v=12';
+import {bankDefinition} from './harness.js?v=15';
+import {harnessWirePieces} from './harness-routing.js?v=23';
 import {bounds,contains,rectangle,transform} from './geometry.js?v=12';
 import {roundedRoute,wireSpec} from './routing.js?v=15';
 const EPS=1e-7;
