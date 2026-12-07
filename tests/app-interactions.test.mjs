@@ -26,7 +26,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const changed=await window.FIRSTWiring.execute('wiring_get_project'),wire=(changed.project||changed).wires.find(w=>w.id===created.id);assert.equal(wire.awg,'14');assert.equal(wire.breakerAmps,30);
  assert.match(get('#inspector').innerHTML,/value="16"[^>]*disabled/);assert.match(get('#canvas').innerHTML,/30A/);
 
- const current=(changed.project||changed),network=current.wires.find(w=>w.kind==='ethernet'),radio=current.parts.find(p=>p.type==='radio'),{definition}=await import('../dist/library.js?v=11'),spare=definition(radio).ports.find(p=>p.kind==='ethernet'&&!current.wires.some(w=>[w.from,w.to].some(e=>e.part===radio.id&&e.port===p.id)));
+ const current=(changed.project||changed),network=current.wires.find(w=>w.kind==='ethernet'),radio=current.parts.find(p=>p.type==='radio'),{definition}=await import('../dist/library.js?v=12'),spare=definition(radio).ports.find(p=>p.kind==='ethernet'&&!current.wires.some(w=>[w.from,w.to].some(e=>e.part===radio.id&&e.port===p.id)));
  assert.ok(spare);const start=new Element();start.dataset={part:radio.id,port:spare.id};for(const fn of get('#canvas').listeners.pointerdown||[])fn({...event,target:start});
  const target=new Element();target.dataset={part:network.from.part,port:network.from.port};for(const fn of get('#canvas').listeners.pointerdown||[])fn({...event,target});
  assert.match(get('#canvas').innerHTML,/picked-up-wire/);const pending=await window.FIRSTWiring.execute('wiring_get_project');assert.equal((pending.project||pending).wires.length,current.wires.length+1);
