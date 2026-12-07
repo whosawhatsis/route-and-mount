@@ -26,3 +26,10 @@
 .port.valid-target{filter:drop-shadow(0 0 3px #b8ffd7)}.port.valid-target>circle{stroke:#aaffcd;stroke-width:2;fill:#88ffbb44}.port.invalid-target{opacity:.18}.port-fuse text{font-family:system-ui,sans-serif}select option:disabled{color:#8b929b}
 
 .component.opposite-face .port{pointer-events:none}
+
+.bank-grip-stem{stroke:#a9b8c8;stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}
+.bank-grip{cursor:grab;pointer-events:all}
+.bank-grip:active{cursor:grabbing}
+.bank-grip rect{fill:#233646;stroke:#a9b8c8;stroke-width:1}
+.bank-grip path{fill:none;stroke:#d6e1eb;stroke-linecap:round;stroke-width:1.5;pointer-events:none}
+.bank-grip:hover rect{stroke:#9be4bc}

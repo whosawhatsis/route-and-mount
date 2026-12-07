@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 class Element{
  constructor(id=''){this.id=id;this.dataset={};this.value='';this.innerHTML='';this.textContent='';this.checked=true;this.style={};this.listeners={};this.classList={toggle(){},add(){},remove(){},contains(){return false;}};}
- addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(){}getAttribute(){return null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='[data-handle]'&&this.dataset.handle!==undefined)return this;if(selector==='[data-midpoint]'&&this.dataset.midpoint!==undefined)return this;if(selector==='button'&&this.button)return this;return null;}
+ addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(){}getAttribute(){return null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='[data-bank-grip]'&&this.dataset.bankGrip)return this;if(selector==='[data-handle]'&&this.dataset.handle!==undefined)return this;if(selector==='[data-midpoint]'&&this.dataset.midpoint!==undefined)return this;if(selector==='button'&&this.button)return this;return null;}
 }
 test('app renders, highlights valid terminations, picks up occupied ports and selects fuse gauges',async()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
@@ -146,13 +146,16 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.match(get('#status').textContent,/Inline connector added/);
  const firstBankState=await window.FIRSTWiring.execute('wiring_get_project');
  const firstBank=(firstBankState.project||firstBankState).parts.find(p=>p.inlineConnector);
- const dragBankPort=(id,dx,dy)=>{
-  const part=new Element();part.dataset={part:id,port:'trunk'};
+ const dragBankPort=(id,dx,dy,grip=false)=>{
+  const part=new Element();part.dataset=grip?{bankGrip:id}:{part:id,port:'trunk'};
   for(const fn of get('#canvas').listeners.pointerdown||[])fn({...event,target:part,clientX:220,clientY:560});
   for(const fn of get('#canvas').listeners.pointermove||[])fn({...event,target:part,clientX:220+dx,clientY:560+dy});
   for(const fn of get('#canvas').listeners.pointerup||[])fn();
  };
- dragBankPort(firstBank.id,10,8);
+ const svgMarkup=get('#canvas').innerHTML;
+ const gripMarkup=svgMarkup.indexOf(`data-bank-grip="${firstBank.id}"`);
+ assert.ok(gripMarkup>svgMarkup.lastIndexOf('data-port='),'grips must render above all connector hit targets');
+ dragBankPort(firstBank.id,10,8,true);
  const slidState=await window.FIRSTWiring.execute('wiring_get_project');
  const slid=(slidState.project||slidState).parts.find(p=>p.id===firstBank.id);
  assert.equal(slid.x,firstBank.x+10);
@@ -165,7 +168,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.deepEqual(inline.wireIds,Object.values((ordered.project||ordered).bundleLaneOrder)[0]);
  assert.match(get('#canvas').innerHTML,/data-trunk=/);
  const oldBank=(joined.project||joined).parts.find(p=>p.id===inline.fromBank);
- dragBankPort(oldBank.id,0,30);
+ dragBankPort(oldBank.id,0,30,true);
  const movedBankState=await window.FIRSTWiring.execute('wiring_get_project'),movedBankProject=movedBankState.project||movedBankState;
  assert.notEqual(movedBankProject.parts.find(p=>p.id===oldBank.id).y,oldBank.y);
  assert.ok(inline.wireIds.every(id=>movedBankProject.wires.some(w=>w.id===id&&w.harness?.trunk===inline.id)));
@@ -179,6 +182,12 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  clickPort(oldBank.id,'trunk');
  for(const fn of get('#canvas').listeners.pointerup||[])fn();
  assert.match(get('#status').textContent,/route trunk corners/);
+ dragBankPort(oldBank.id,20,0,true);
+ const afterActiveDrag=await window.FIRSTWiring.execute('wiring_get_project');
+ assert.notEqual((afterActiveDrag.project||afterActiveDrag).parts.find(p=>p.id===oldBank.id).x,
+  movedBankProject.parts.find(p=>p.id===oldBank.id).x);
+ assert.match(get('#status').textContent,/route trunk corners/);
+
  for(const fn of get('document').listeners.keydown||[])fn({key:'Escape',target:new Element(),preventDefault(){}});
 
  const bankPart=new Element();bankPart.dataset.part=inline.fromBank;
