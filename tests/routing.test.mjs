@@ -70,3 +70,15 @@ test('saved normal/grid endpoint controls remain single editable controls after 
  const points=[[20,7],[20,30],[70,30],[80,30],[80,97]],w={kind:'can',awg:'22',points:points.map(([x,y])=>({type:'waypoint',x,y})),breaks:[]};
  const p=routePlan(w,[3,7],[103,97],[],'front','front',{fromDirection:[1,0],toDirection:[-1,0],grid:10}),run=p.runs[0];assert.deepEqual(run.controlPoints,[[3,7],...points,[103,97]]);assert.ok(!run.controls[1].locked&&!run.controls[2].locked&&!run.controls.at(-2).locked);assert.ok(!run.routingWarnings.some(m=>m.includes('reverses')));
 });
+
+test('Ethernet and CANnect use the 6 AWG jacket geometry regardless of legacy gauge metadata',()=>{
+ const thick=wireSpec({kind:'signal',awg:'6'});
+ for(const wire of [{kind:'ethernet',awg:'24'},{kind:'can',awg:'22',cable:{protocol:'cannect'}}]){
+  const spec=wireSpec(wire);
+  assert.equal(spec.count,1);
+  assert.equal(spec.od,thick.od);
+  assert.equal(spec.centerRadius,thick.centerRadius);
+  assert.equal(wireSpec({...wire,od:7,bendRadius:35}).centerRadius,35);
+ }
+ assert.equal(wireSpec({kind:'can',awg:'22'}).twisted,true);
+});

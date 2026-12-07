@@ -1,6 +1,6 @@
 import {rawDefinition} from './custom-parts.js?v=12';
 import {canCapabilities,validateCANSettings} from './can-devices.js?v=12';
-import {bankDefinition,circuitBreakouts} from './harness.js?v=12';
+import {bankDefinition,circuitBreakouts} from './harness.js?v=14';
 import {connectionClasses,portsCompatible,breakerRatings} from './connections.js?v=12';
 const clone=x=>structuredClone(x),fail=m=>{throw Error(m);};
 const text=(v,label)=>{if(typeof v!=='string'||!v.trim()||v.length>120)fail(`${label} must contain 1–120 characters.`);return v;};

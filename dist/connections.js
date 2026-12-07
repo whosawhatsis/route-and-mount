@@ -1,6 +1,6 @@
 import {minimumGauge,protectionType,gaugeAllowed} from './fuse-rules.js?v=12';
 import {rawDefinition} from './custom-parts.js?v=12';
-import {bankDefinition} from './harness.js?v=12';
+import {bankDefinition} from './harness.js?v=14';
 const KINDS=['power','can','ethernet','signal'];
 const GAUGES=['6','10','12','14','16','18','20','22','24'];
 const CONSTRUCTIONS=['single','pair','twisted','triple'];

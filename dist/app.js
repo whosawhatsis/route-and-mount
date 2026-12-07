@@ -15,14 +15,14 @@ import {findWireBundles} from './wire-bundles.js?v=12';
 import {installModuleUI,renderExternalList} from './module-ui.js?v=12';
 import {canCapabilities,validateCANSettings,canIdIssues} from './can-devices.js?v=12';
 import {makeHarnessExample} from './harness-example.js?v=12';
-import {circuitBreakouts,detachTrunk,validateHarnesses} from './harness.js?v=12';
+import {circuitBreakouts,createTrunk,updateTrunkCircuits,detachTrunk,validateHarnesses} from './harness.js?v=14';
 import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=12';
-import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute} from './harness-ui.js?v=12';
+import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute} from './harness-ui.js?v=14';
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
 import {prepopulatePower} from './power-policies.js?v=12';
 import {library,kinds,demo,definition} from './library.js?v=12';
 import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=12';
-import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=12';
+import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=13';
 import {nearestEdgeDirection,orthogonalRoute,autorouteProject} from './orthogonal.js?v=12';
 import {renderComponentArt} from './component-art.js?v=12';
 import {makeExample} from './examples.js?v=12';
@@ -128,6 +128,7 @@ function renderCanvas(){
  const partsInPaintOrder=layer==='both'?project.parts:[...project.parts].sort((a,b)=>Number((a.side||'front')===layer)-Number((b.side||'front')===layer));
  for(const p of partsInPaintOrder){const def=definition(p),g=globalPart(p),sel=selected?.id===p.id,side=p.side||'front',otherFace=layer!=='both'&&layer!==side,art=p.type==='connector-bank'?renderBankArt(def,p):$('#appearance').value==='illustrated'?renderComponentArt(def,p.type):'';
  out+=`<g data-part="${esc(p.id)}" transform="translate(${g.x} ${g.y}) rotate(${p.angle})" style="opacity:${sideOpacity(side)}" class="component ${otherFace?'opposite-face':''} ${sideClass(side)} ${sel?'selected':''} ${invalid.has(p.id)?'invalid':''}"><title>${esc(p.name)} · ${esc(def.accuracy)}</title><path class="part-body" d="${svgPath([def.outline||rectangle(def.w,def.h)])}" stroke="${def.color}"/>${art}${def.bodyOutline?`<path class="body-outline" d="${svgPath([def.bodyOutline])}"/>`:''}${(def.holes||[]).map(h=>`<circle class="mount-hole" cx="${h.x}" cy="${h.y}" r="${h.d/2}"/>`).join('')}<rect opacity="${art?0:1}" x="4" y="4" width="${Math.max(0,def.w-8)}" height="3" fill="${def.color}" opacity=".65" rx="1"/><text visibility="${art?'hidden':'visible'}" class="part-name" x="${def.w/2}" y="${def.h/2-1}" textLength="${Math.min(def.w-8,(def.short||def.name).length*5)}" lengthAdjust="spacingAndGlyphs">${esc(def.short||def.name)}</text><text visibility="${art?'hidden':'visible'}" class="part-meta" x="${def.w/2}" y="${def.h/2+11}">${esc(def.maker.toUpperCase())}${side==='back'?' · BACK':''}</text>`;
+ if(art&&/VH.?109/i.test(def.name))out+=`<text class="part-name" pointer-events="none" x="${def.w/2}" y="${def.h/2}" fill="#edf2f7">VH-109</text>`;
  if(canCapabilities(def,p.type).addressable)out+=`<g class="can-id-badge" pointer-events="none"><rect x="${Math.max(1,def.w/2-16)}" y="${Math.max(1,def.h/2+6)}" width="32" height="9" rx="2"/><text x="${def.w/2}" y="${Math.max(1,def.h/2+6)+6.5}" text-anchor="middle">CAN ${p.canId??'?'} </text></g>`;
  for(const port of def.ports){for(const pin of port.pins||[])out+=`<circle class="terminal-pin" cx="${pin.x}" cy="${pin.y}" r="1.2"><title>${esc(port.label)} · ${esc(pin.label||'terminal')}</title></circle>`;out+=`<g class="port ${portTargetState(p,port)} ${draft?.from.part===p.id&&draft?.from.port===port.id?'start':''}" data-port="${esc(port.id)}" data-part="${esc(p.id)}"><title>${esc(p.name)} · ${esc(port.label)} · ${kinds[port.kind].label}</title><circle cx="${port.x}" cy="${port.y}" r="${def.verifiedPorts?3.5:7}" fill="transparent" stroke="none"/>${connectorGlyphSVG(port,{size:7})}${portFuseLabel(p,port)}${['input','output'].includes(port.role)?`<text class="port-role" x="${port.x+5}" y="${port.y-4}">${port.role==='input'?'IN':'OUT'}</text>`:''}</g>`;}out+='</g>';
  }
@@ -190,7 +191,7 @@ function setTab(name){tab=name;for(const button of document.querySelectorAll('[d
 function setTool(name){if(pickupRollback){project=pickupRollback;pickupRollback=null;}tool=name;placing=null;draft=null;viaMode=false;reconnecting=null;for(const t of['select','wire','pan'])$('#'+t+'-tool').classList.toggle('active',name===t);renderLibrary();renderCanvas();}
 function choose(kind,id){selected={kind,id};wireSection='from';render();}
 function pointer(event){const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(svg.getScreenCTM().inverse());return[p.x,p.y];}
-function startPort(part,port){placing=null;const p=partBy(part),t=definition(p).ports.find(p=>p.id===port);if(t.protocol==='trunk'){const existing=(project.trunks||[]).find(t=>[t.fromBank,t.toBank].includes(part));if(existing)choose('trunk',existing.id);else harnessUI.openTrunk(undefined,{fromBank:part,fromBoard:p.board});return;}if(t.unresolved){toast('This is a retired schematic anchor. Reconnect the route to a real connector.');return;}if(reconnecting){try{const result=pickupRollback?movePendingEnd({part,port}):moveWireEnd(project,library,{wireId:reconnecting.wire,end:reconnecting.end,target:{part,port}});if(!pickupRollback)snapshot();project=result.project;reconnecting=result.pickedUp;if(!reconnecting)pickupRollback=null;selected={kind:'wire',id:reconnecting?.wire||selected?.id};if(!reconnecting)tool='select';update();status(reconnecting?'Connected. Displaced wire end picked up; choose another highlighted port.':'Wire end moved; fuse and route corners retained.');}catch(error){toast(error.message);}return;}if(!draft){tool='wire';$('#wire-tool').classList.add('active');$('#select-tool').classList.remove('active');draft={from:{part,port},kind:t.kind,construction:t.conductors===1?'single':t.conductors===3?'triple':undefined,awg:kinds[t.kind].awg,side:p.side||'front',posture:Math.abs(portDirection({part,port})[0])>.5?'vertical-first':'horizontal-first',points:[]};status(`Routing ${kinds[t.kind].label}: choose a destination port.`);}else{
+function startPort(part,port){placing=null;const p=partBy(part),t=definition(p).ports.find(p=>p.id===port);if(t.protocol==='trunk'){routeTrunkPort(part);return;}if(draft?.trunk){toast('Finish the trunk at another combined connector.');return;}if(t.unresolved){toast('This is a retired schematic anchor. Reconnect the route to a real connector.');return;}if(reconnecting){try{const result=pickupRollback?movePendingEnd({part,port}):moveWireEnd(project,library,{wireId:reconnecting.wire,end:reconnecting.end,target:{part,port}});if(!pickupRollback)snapshot();project=result.project;reconnecting=result.pickedUp;if(!reconnecting)pickupRollback=null;selected={kind:'wire',id:reconnecting?.wire||selected?.id};if(!reconnecting)tool='select';update();status(reconnecting?'Connected. Displaced wire end picked up; choose another highlighted port.':'Wire end moved; fuse and route corners retained.');}catch(error){toast(error.message);}return;}if(!draft){tool='wire';$('#wire-tool').classList.add('active');$('#select-tool').classList.remove('active');draft={from:{part,port},kind:t.kind,construction:t.conductors===1?'single':t.conductors===3?'triple':undefined,awg:kinds[t.kind].awg,side:p.side||'front',posture:Math.abs(portDirection({part,port})[0])>.5?'vertical-first':'horizontal-first',points:[]};status(`Routing ${kinds[t.kind].label}: choose a destination port.`);}else{
  if(draft.from.part===part&&draft.from.port===port)return;
  const sourcePort=definition(partBy(draft.from.part)).ports.find(p=>p.id===draft.from.port);if(terminationError(project,library,draft,'to',{part,port})){toast('Choose a compatible connector. CANnect RJ45 connects only to another CANnect port.');return;}
  const direct=!draft.points.length&&directConnectorCorner(portPosition(draft.from),portPosition({part,port}),portDirection(draft.from),portDirection({part,port}),wireSpec(draft).centerRadius);
@@ -206,7 +207,7 @@ svg.addEventListener('pointerdown',event=>{
  if(placing){const b=project.boards.findLast(b=>contains([pos[0]-b.x,pos[1]-b.y],b.outline)&&!b.holes.some(h=>contains([pos[0]-b.x,pos[1]-b.y],h)));if(!b){toast('Click inside a board to place the component.');return;}snapshot();const p={id:id(),type:placing,name:library[placing].name,board:b.id,x:snap(pos[0]-b.x),y:snap(pos[1]-b.y),angle:0,side:layer==='back'?'back':'front'};project.parts.push(p);selected={kind:'part',id:p.id};setTool('select');update();status(p.name+' placed.');return;}
  if(viaMode){addVia(pos);return;}if(external&&!draft){moduleUI.reviewExternal(undefined,external.dataset.external);return;}
  if(port&&(layer==='both'||layer===(partBy(port.dataset.part)?.side||'front'))){
-  const end={part:port.dataset.part,port:port.dataset.port},meta=definition(partBy(end.part)).ports.find(p=>p.id===end.port);if(meta?.protocol==='trunk'){const bank=partBy(end.part),existing=(project.trunks||[]).find(t=>[t.fromBank,t.toBank].includes(bank.id));if(existing)choose('trunk',existing.id);else harnessUI.openTrunk(undefined,{fromBank:bank.id,fromBoard:bank.board});return;}const linked=project.wires.filter(w=>[w.from,w.to].some(e=>e.part===end.part&&e.port===end.port)),bankTrunk=(project.trunks||[]).find(t=>[t.fromBank,t.toBank].includes(end.part));
+  const end={part:port.dataset.part,port:port.dataset.port},meta=definition(partBy(end.part)).ports.find(p=>p.id===end.port);if(meta?.protocol==='trunk'){routeTrunkPort(end.part);return;}if(meta?.bankRole==='internal'&&(reconnecting||draft&&!draft.trunk)&&(project.trunks||[]).some(t=>[t.fromBank,t.toBank].includes(end.part))){routeTrunkPort(end.part);return;}const linked=project.wires.filter(w=>[w.from,w.to].some(e=>e.part===end.part&&e.port===end.port)),bankTrunk=(project.trunks||[]).find(t=>[t.fromBank,t.toBank].includes(end.part));
   if(draft||reconnecting||(!linked.length&&!bankTrunk))startPort(end.part,end.port);
   else if(bankTrunk)choose('trunk',bankTrunk.id);else{const w=linked.find(w=>w.id===selected?.id)||linked[0];setTool('wire');selected={kind:'wire',id:w.id};reconnecting={wire:w.id,end:w.from.part===end.part&&w.from.port===end.port?'from':'to'};render();status('Wire end picked up. Click a highlighted port; Esc cancels.');}return;
  }
@@ -403,7 +404,7 @@ $('#connection-autoroute').addEventListener('click',async()=>{
 let manualCircuit=null;
 function finishManualWire(w){
  if(!w.points.some(p=>p.type==='via')&&!w.breaks?.length){const r=buildCornerRoute(portPosition(w.from),portPosition(w.to),w.points.map(p=>[p.x,p.y]),{fromDirection:portDirection(w.from),toDirection:portDirection(w.to),grid:Number($('#grid').value),minRadius:wireSpec(w).centerRadius});w.points=r.points.slice(1,-1).map(([x,y])=>({type:'waypoint',x,y}));}
- const branch=end=>connectionModel.connectionClasses(library[partBy(end.part).type]).some(c=>c.kind==='power'&&c.ports.includes(end.port));
+ const branch=end=>connectionModel.connectionClasses(definition(partBy(end.part))).some(c=>c.kind==='power'&&c.ports.includes(end.port));
  if(!branch(w.from)&&branch(w.to)){[w.from,w.to]=[w.to,w.from];w.points.reverse();}
  if(branch(w.from)){
   manualCircuit=w;$('#manual-breaker').innerHTML='<option value="">Choose breaker / fuse</option>'+connectionModel.breakerRatings.filter(a=>{const d=definition(partBy(w.from.part)),cls=connectionModel.connectionClasses(d).find(c=>c.ports.includes(w.from.port));return !cls?.maxCurrent||a<=cls.maxCurrent;}).map(a=>`<option value="${a}">${a} A</option>`).join('');
@@ -465,8 +466,8 @@ function breakerSettingsForm(part,def){return part.type==='breaker'?`<h2>Breaker
 
 function wireProtection(w){return protectionType(partBy(w.from.part)?.type||'',w.from.port||'');}
 function rowProtection(row){return protectionType(connectionPart(row.fromPart)?.type||'',row.fromChoice||'');}
-function wireGaugeField(w){return `<label class="field">Conductor gauge<select data-field="awg">${['6','10','12','14','16','18','20','22','24'].map(n=>`<option value="${n}" ${String(w.awg)===n?'selected':''} ${gaugeAllowed(n,w.breakerAmps,wireProtection(w))?'':'disabled'}>${n} AWG${gaugeAllowed(n,w.breakerAmps,wireProtection(w))?'':' · too small for protection'}</option>`).join('')}</select></label><p class="note">2026 R622 sizing · ${wireProtection(w)} circuit${w.breakerAmps?` · minimum ${minimumGauge(w.breakerAmps,wireProtection(w))} AWG`:''}. 2027 rules pending.</p>`;}
-function portTargetState(part,port){const target={part:part.id,port:port.id};if((reconnecting||draft)&&endpointOccupants(project,target,reconnecting?.wire).length>1)return 'invalid-target';if(reconnecting){const w=wireBy(reconnecting.wire);if(terminationError(project,library,w,reconnecting.end,target))return 'invalid-target';const occupant=endpointOccupants(project,target,w.id)[0];if(!pickupRollback&&occupant&&terminationError(project,library,wireBy(occupant.wire),occupant.end,w[reconnecting.end]))return 'invalid-target';return 'valid-target';}if(draft){const w={...draft,to:target};return terminationError(project,library,w,'to',target)?'invalid-target':'valid-target';}return '';}
+function wireGaugeField(w){if(w.kind==='ethernet'||w.cable?.protocol==='cannect')return '<p class="note">Single jacketed cable. Default diameter and bend radius use the 6 AWG wire model.</p>';return `<label class="field">Conductor gauge<select data-field="awg">${['6','10','12','14','16','18','20','22','24'].map(n=>`<option value="${n}" ${String(w.awg)===n?'selected':''} ${gaugeAllowed(n,w.breakerAmps,wireProtection(w))?'':'disabled'}>${n} AWG${gaugeAllowed(n,w.breakerAmps,wireProtection(w))?'':' · too small for protection'}</option>`).join('')}</select></label><p class="note">2026 R622 sizing · ${wireProtection(w)} circuit${w.breakerAmps?` · minimum ${minimumGauge(w.breakerAmps,wireProtection(w))} AWG`:''}. 2027 rules pending.</p>`;}
+function portTargetState(part,port){const target={part:part.id,port:port.id};if(draft?.trunk){const t=(project.trunks||[]).find(t=>[t.fromBank,t.toBank].includes(part.id));return port.protocol==='trunk'&&part.id!==draft.from.part&&t?.id===draft.trunkId?'valid-target':'invalid-target';}if((reconnecting||draft)&&endpointOccupants(project,target,reconnecting?.wire).length>1)return 'invalid-target';if(reconnecting){const w=wireBy(reconnecting.wire);if(terminationError(project,library,w,reconnecting.end,target))return 'invalid-target';const occupant=endpointOccupants(project,target,w.id)[0];if(!pickupRollback&&occupant&&terminationError(project,library,wireBy(occupant.wire),occupant.end,w[reconnecting.end]))return 'invalid-target';return 'valid-target';}if(draft){const w={...draft,to:target};return terminationError(project,library,w,'to',target)?'invalid-target':'valid-target';}return '';}
 function portFuseLabel(part,port){
  const def=definition(part);
  if(!connectionModel.connectionClasses(def).some(c=>c.kind==='power'&&c.ports.includes(port.id)))return '';
@@ -482,3 +483,43 @@ function portFuseLabel(part,port){
 function commitNewRoute(w){const occupants=[...endpointOccupants(project,w.from),...endpointOccupants(project,w.to)];if(occupants.length>1){toast('Choose a connector with at most one existing wire.');return;}snapshot();if(occupants.length)pickupRollback=structuredClone(project);project.wires.push(w);selected={kind:'wire',id:w.id};reconnecting=occupants[0]||null;tool=reconnecting?'wire':'select';update();status(reconnecting?'Connected. Existing wire end picked up; choose a highlighted free port. Esc cancels this new connection.':'Route added. Drag corners to adjust it.');}
 
 function movePendingEnd(target){const next=structuredClone(project),w=next.wires.find(w=>w.id===reconnecting.wire),error=terminationError(next,library,w,reconnecting.end,target);if(error)throw Error(error);const occupants=endpointOccupants(next,target,w.id);if(occupants.length>1)throw Error('Choose a single wire endpoint.');relocateWireEnd(next,library,w,reconnecting.end,target);return{project:next,pickedUp:occupants[0]||null};}
+
+function routeTrunkPort(bankId){
+ const joined=(project.trunks||[]).find(t=>[t.fromBank,t.toBank].includes(bankId));
+ try{
+  if(joined&&(reconnecting||draft&&!draft.trunk)){
+   const from=draft?.from;
+   const circuit=reconnecting?wireBy(reconnecting.wire):project.wires.find(w=>[w.from,w.to].some(e=>e.part===from?.part&&e.port===from?.port));
+   if(!circuit)throw Error('Create the circuit between its source and device first, then add it to the trunk.');
+   if(joined.wireIds.includes(circuit.id)){setTool('select');choose('trunk',joined.id);return;}
+   const result=updateTrunkCircuits(project,joined.id,[...joined.wireIds,circuit.id]);
+   const validated=validateProject(result.project,library);
+   snapshot();setTool('select');project=validated;selected={kind:'trunk',id:joined.id};update();
+   status('Circuit added to trunk. Both breakout legs retain its wire type and gauge.');return;
+  }
+  if(draft?.trunk){
+   const fromBank=draft.from.part;
+   if(fromBank===bankId)return;
+   const existing=draft.trunkId;
+   if((existing&&joined?.id!==existing)||(!existing&&joined))throw Error('Choose the other connector of this trunk, or an unused connector bank.');
+   const points=structuredClone(draft.points);
+   let next,result;
+   if(existing){
+    next=structuredClone(project);
+    result=next.trunks.find(t=>t.id===existing);
+    result.points=result.fromBank===fromBank?points:points.reverse();
+    result.breaks=[];
+   }else{
+    ({project:next,trunk:result}=createTrunk(project,{fromBank,toBank:bankId,points}));
+   }
+   const validated=validateProject(next,library);snapshot();setTool('select');project=validated;selected={kind:'trunk',id:result.id};update();
+   status(existing?'Trunk route updated.':'Trunk connected. Add circuits from its inspector or pick up a wire end and click the trunk connector.');return;
+  }
+  if(reconnecting||draft)throw Error('Connect the two banks before adding a circuit.');
+  setTool('wire');
+  const spec=joined?trunkRoute(project,joined).spec:null;
+  draft={trunk:true,trunkId:joined?.id,from:{part:bankId,port:'trunk'},kind:'signal',awg:'6',construction:'single',bendRadius:spec?.centerRadius||30,points:[],posture:'horizontal-first',side:partBy(bankId).side||'front'};
+  selected=joined?{kind:'trunk',id:joined.id}:null;
+  render();status('Click to route trunk corners, then click the other combined connector.');
+ }catch(error){toast(error.message);}
+}

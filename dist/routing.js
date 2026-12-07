@@ -7,11 +7,12 @@ const number=n=>Math.abs(n)<1e-9?'0':String(Number(n.toFixed(6)));
 const xy=p=>p.map(number).join(' ');
 
 export function wireSpec(w){
- const gauge=Number(w.awg??(w.kind==='power'?12:22));
+ const jacketed=w.kind==='ethernet'||w.cable?.protocol==='cannect';
+ const gauge=jacketed?6:Number(w.awg??(w.kind==='power'?12:22));
  const bare=0.127*92**((36-gauge)/39);
  // shortcut: 0.5 mm insulation wall and 4× OD are planning assumptions; use the actual wire datasheet for fabrication.
  const od=Number.isFinite(w.od)&&w.od>0?w.od:bare+1;
- const construction=w.construction??(w.kind==='power'?'pair':w.kind==='can'?'twisted':'single');
+ const construction=jacketed?'single':w.construction??(w.kind==='power'?'pair':w.kind==='can'?'twisted':'single');
  const count=construction==='triple'?3:construction==='pair'||construction==='twisted'?2:1,paired=count>1,twisted=construction==='twisted',gap=.3;
  const defaults=w.kind==='power'?['#ed625e','#18212b']:w.kind==='can'?['#f3d851','#4ebd79']:w.kind==='ethernet'?['#73b9f5']:['#b89cf5'];
  const fallback=count===3?['#ed625e','#d6dfeb','#27313d']:paired?[defaults[0],defaults[1]??defaults[0]]:[defaults[0]];
