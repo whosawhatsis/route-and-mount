@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {endpointEscape,buildCornerRoute,nextCornerPath} from '../dist/corner-routing.js';
+import {endpointEscape,buildCornerRoute,connectorLeadPreview,nextCornerPath} from '../dist/corner-routing.js';
 const close=(a,b)=>Math.abs(a-b)<1e-7;
 const onGrid=(p,g)=>p.every(x=>close(x/g,Math.round(x/g)));
 test('cardinal off-grid ports first leave perpendicular to a grid line without a sideways adapter',()=>{
@@ -44,4 +44,31 @@ test('a one-grid jog collapses to a straight run while preserving both endpoint 
  assert.deepEqual(r.points,[[0,0],[20,0],[20,20],[80,20],[80,60],[100,60]]);
  assert.deepEqual(r.sourceIndices,[null,0,1,4,5,null]);
  assert.deepEqual(r.controls.map(c=>c.point),r.points);
+});
+
+test('off-grid connector stays on its centerline through a short sideways step in either routing direction',()=>{
+ const source=[3,5],destination=[50,85],corners=[[3,20],[10,20],[10,60],[50,60]];
+ const forward=buildCornerRoute(source,destination,corners,{fromDirection:[0,1],toDirection:[0,-1],grid:10});
+ assert.deepEqual(forward.points,[source,[3,60],[50,60],destination]);
+ const reverse=buildCornerRoute(destination,source,[...corners].reverse(),{fromDirection:[0,-1],toDirection:[0,1],grid:10});
+ assert.deepEqual(reverse.points,[...forward.points].reverse());
+});
+test('first transverse segment can be exactly one grid spacing',()=>{
+ const r=buildCornerRoute([3,5],[50,85],[[3,20],[13,20],[13,60],[50,60]],{fromDirection:[0,1],toDirection:[0,-1],grid:10});
+ assert.deepEqual(r.points.slice(0,3),[[3,5],[3,20],[13,20]]);
+});
+test('nearly aligned opposing connectors each retain their fixed exit line',()=>{
+ const r=buildCornerRoute([3,0],[7,100],[[3,20],[7,20],[7,80]],{fromDirection:[0,1],toDirection:[0,-1],grid:10});
+ assert.deepEqual(r.points[0],[3,0]);
+ assert.equal(r.points[1][0],3);
+ assert.ok(Math.abs(r.points[2][0]-3)>=10);
+ assert.equal(r.points.at(-2)[0],7);
+ assert.ok(Math.abs([...r.points].reverse().find(p=>p[0]!==7)[0]-7)>=10);
+ assert.deepEqual(r.points.at(-1),[7,100]);
+});
+
+
+test('the interactive preview stays aligned until the pointer reaches a full sideways grid segment',()=>{
+ assert.deepEqual(connectorLeadPreview([[3,5],[3,20],[10,20]],[0,1],10),[[3,5],[3,20]]);
+ assert.deepEqual(connectorLeadPreview([[3,5],[3,20],[20,20]],[0,1],10),[[3,5],[3,20],[20,20]]);
 });
