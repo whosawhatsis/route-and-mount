@@ -1,9 +1,10 @@
-import {directConnectorCorner,endpointEscape} from './corner-routing.js?v=24';
+import {eraseRouteLoops} from './route-loops.js';
+import {directConnectorCorner,directConnectorStraight,endpointEscape} from './corner-routing.js?v=27';
 import {rawDefinition} from './custom-parts.js?v=12';
 import {bankDefinition} from './harness.js?v=15';
 import {harnessWirePieces} from './harness-routing.js?v=24';
 import {bounds,contains,rectangle,transform} from './geometry.js?v=12';
-import {roundedRoute,wireSpec} from './routing.js?v=24';
+import {routePlan,roundedRoute,wireSpec} from './routing.js?v=27';
 const EPS=1e-7;
 const equal=(a,b)=>Math.abs(a[0]-b[0])<EPS&&Math.abs(a[1]-b[1])<EPS;
 const norm=d=>{const l=Math.hypot(...(d||[0,0]));return l>EPS?d.map(n=>Math.abs(n/l)<EPS?0:n/l):[0,0];};
@@ -144,6 +145,61 @@ function routedGridCandidate(a,b,obstacles,settings){
  }
  return{points:[],blocked:true,warnings:[last+(blockers.size?' Blocking footprints: '+[...blockers].join(', ')+'.':'')]};
 }
+function routingObstacles(project,library,side){
+ const parts=project.parts.filter(p=>(p.side||'front')===side).map(p=>{
+  const board=project.boards.find(v=>v.id===p.board),d=placedDefinition(p,library);
+  const outline=d.outline.map(q=>transform(q,board.x+p.x,board.y+p.y,p.angle));
+  return{...bounds(outline),id:p.id,name:p.name};
+ });
+ const holes=project.boards.flatMap(board=>(board.holes||[]).map(hole=>({
+  ...bounds(hole.map(p=>[p[0]+board.x,p[1]+board.y])),id:board.id+'-hole',name:'a board cutout'
+ })));
+ return [...parts,...holes];
+}
+
+export function handRouteConflict(project,library,wire,grid){
+ const a=endpoint(project,library,wire.from),b=endpoint(project,library,wire.to);
+ const side=a.part.side||'front',endSide=b.part.side||'front';
+ const plan=routePlan(wire,a.position,b.position,project.boards,side,endSide,{fromDirection:a.direction,toDirection:b.direction,grid});
+ if(plan.sideMismatch)return 'Add a pass-through before routing to the other board face.';
+ const {od,count,gap}=plan.spec,padding=(od*count+gap*(count-1))/2;
+ for(const run of plan.runs){
+  const points=run.samples;
+  for(const part of routingObstacles(project,library,run.side)){
+   const obstacle=box(part,padding);
+   let start=0,end=points.length-1;
+   if(run.startIndex===0&&part.id===a.part.id)while(start<end&&inside(points[start],obstacle))start++;
+   if(run.endIndex===wire.points.length+1&&part.id===b.part.id)while(end>start&&inside(points[end],obstacle))end--;
+   for(let i=start;i<end;i++)if(collides(points[i],points[i+1],[obstacle]))return `Route around ${part.name} before finishing this wire.`;
+  }
+ }
+ return null;
+}
+
+// Try the clear routes with the fewest bends before building the routing graph.
+function simpleRoutes(a,b,obstacles,grid,radius,padding){
+ const {position:from,direction:f}=a,{position:to,direction:t}=b;
+ if(directConnectorStraight(from,to,f,t))return[[from,to]];
+ const corner=directConnectorCorner(from,to,f,t,radius);
+ if(corner)return[[from,corner,to]];
+ const axis=Math.abs(f[1])<EPS?0:Math.abs(f[0])<EPS?1:-1;
+ if(axis<0||Math.abs(t[axis])<1-EPS||Math.abs(from[1-axis]-to[1-axis])+EPS<Math.max(grid,2*radius))return[];
+ let low=-Infinity,high=Infinity;
+ for(const endpoint of [a,b]){
+  const sign=Math.sign(endpoint.direction[axis]);
+  const limit=endpoint.position[axis]+sign*Math.max(radius,endpoint.edgeDistance+padding);
+  if(sign>0)low=Math.max(low,limit);
+  else high=Math.min(high,limit);
+ }
+ if(low>high+EPS)return[];
+ const min=axis?'minY':'minX',max=axis?'maxY':'maxX';
+ const values=[low,high,...obstacles.flatMap(o=>[o[min],o[max]])];
+ if(Number.isFinite(low)&&Number.isFinite(high))values.push((low+high)/2);
+ const gridLines=new Set(values.filter(Number.isFinite).flatMap(n=>[Math.floor(n/grid+EPS)*grid,Math.ceil(n/grid-EPS)*grid]));
+ const candidates=[...gridLines].filter(n=>n>=low-EPS&&n<=high+EPS);
+ candidates.sort((x,y)=>Math.abs(x-from[axis])+Math.abs(x-to[axis])-Math.abs(y-from[axis])-Math.abs(y-to[axis]));
+ return candidates.map(n=>[from,from.map((v,i)=>i===axis?n:v),to.map((v,i)=>i===axis?n:v),to]);
+}
 export function autorouteProject(input,library,options={}){
  if(!options._breakoutsExpanded&&input.wires.some(w=>w.harness))return autorouteHarnesses(input,library,options);
  const project=structuredClone(input),report={routed:[],failed:[],assigned:[],warnings:[]},wanted=options.wireIds?new Set(options.wireIds):null,clearance=options.clearance??5;
@@ -157,18 +213,26 @@ export function autorouteProject(input,library,options={}){
    const a=endpoint(project,library,w.from),b=endpoint(project,library,w.to),side=a.part.side||'front';
    if(side!==(b.part.side||'front')){failRoute('Opposite-side connectors require an explicit pass-through.');continue;}
    const spec=wireSpec(w),halfWidth=(spec.od*spec.count+spec.gap*(spec.count-1))/2,padding=clearance+halfWidth+spec.centerRadius*.3;
-   const obstacles=[];
-   for(const p of project.parts){if((p.side||'front')!==side)continue;const board=project.boards.find(v=>v.id===p.board),d=placedDefinition(p,library),poly=d.outline.map(q=>transform(q,board.x+p.x,board.y+p.y,p.angle));obstacles.push({...bounds(poly),id:p.id});}
-   for(const board of project.boards)for(const hole of board.holes||[])obstacles.push({...bounds(hole.map(p=>[p[0]+board.x,p[1]+board.y])),id:board.id+'-hole'});
+   const obstacles=routingObstacles(project,library,side);
    const sameBoard=a.board.id===b.board.id,allowedPoint=sameBoard?p=>contains([p[0]-a.board.x,p[1]-a.board.y],a.board.outline)&&!(a.board.holes||[]).some(h=>contains([p[0]-a.board.x,p[1]-a.board.y],h)):null;
    const corridors=options.bundle===false?[]:occupied.slice(-24).flatMap(o=>{const spacing=o.halfWidth+halfWidth+1,p=o.a,q=o.b;return Math.abs(p[0]-q[0])<EPS?[[[p[0]-spacing,p[1]],[q[0]-spacing,q[1]]],[[p[0]+spacing,p[1]],[q[0]+spacing,q[1]]]]:[[[p[0],p[1]-spacing],[q[0],q[1]-spacing]],[[p[0],p[1]+spacing],[q[0],q[1]+spacing]]];});
    let result=null,lastReason='No feasible route.';
+   const grid=options.grid??12.7,expanded=obstacles.map(o=>box(o,padding));
+   const simple=options.direct?simpleRoutes(a,b,expanded,grid,spec.centerRadius,padding):[];
    const direct=directConnectorCorner(a.position,b.position,a.direction,b.direction,spec.centerRadius);
-   const directObstacles=obstacles.map(o=>box(o,padding));
-   const directClear=direct&&!collides(a.position,direct,directObstacles,[a.part.id])&&!collides(direct,b.position,directObstacles,[b.part.id]);
-   for(const attempt of[...(directClear?[null]:[]),{corridors,occupied:options.bundle===false?[]:occupied,bendPenalty:18},{corridors:[],occupied:[],bendPenalty:55},{corridors:[],occupied:[],bendPenalty:150}]){
-    const candidate=attempt===null?{points:[a.position,direct,b.position],warnings:[],blocked:false}:routedGridCandidate(a,b,obstacles,{clearance:padding,grid:options.grid??12.7,...attempt,halfWidth,allowedPoint,minRadius:spec.centerRadius});
+   if(!options.direct&&direct)simple.push([a.position,direct,b.position]);
+   const clear=points=>points.slice(1).every((p,i)=>!collides(points[i],p,expanded,
+    [...(i===0?[a.part.id]:[]),...(i===points.length-2?[b.part.id]:[])]));
+   const attempts=[...simple.filter(clear).map(points=>({points,warnings:[],blocked:false})),
+    {corridors,occupied:options.bundle===false?[]:occupied,bendPenalty:18},{corridors:[],occupied:[],bendPenalty:55},{corridors:[],occupied:[],bendPenalty:150}];
+   for(const attempt of attempts){
+    const candidate=attempt.points?attempt:routedGridCandidate(a,b,obstacles,{clearance:padding,grid,...attempt,halfWidth,allowedPoint,minRadius:spec.centerRadius});
     if(candidate.blocked){lastReason=candidate.warnings.join(' ');continue;}
+    if(options.direct){
+     const entries=candidate.points.map(point=>({point}));
+     candidate.points=eraseRouteLoops(entries,{preserveStart:true,preserveEnd:true}).entries.map(e=>e.point);
+     if(eraseRouteLoops(candidate.points.map(point=>({point}))).cuts){lastReason='No clear route without a loop.';continue;}
+    }
     const rounded=roundedRoute(candidate.points,spec.centerRadius);
     if(rounded.violations.length){lastReason='Insufficient room for the selected minimum bend radius.';continue;}
     if(allowedPoint&&rounded.samples.some(p=>!allowedPoint(p))){lastReason='Rounded route would leave the board outline or enter a cutout.';continue;}

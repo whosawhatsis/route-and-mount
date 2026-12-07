@@ -191,4 +191,37 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
   for(const fn of get('document').listeners.keydown||[])fn({key:'z',metaKey:true,target:new Element(),preventDefault(){}});
  }
 
+ // The normal two-click entry point takes a straight path when clear and goes around a part when blocked.
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[
+  {op:'add_board',id:'route-check-board',x:900,y:100,width:600,height:400},
+  {op:'add_part',id:'route-check-a',type:'ethernet-switch',board:'route-check-board',x:90,y:150,angle:90},
+  {op:'add_part',id:'route-check-b',type:'ethernet-switch',board:'route-check-board',x:370,y:250,angle:270}
+ ]});
+ const routePair=async()=>{
+  clickPort('route-check-a','eth3');clickPort('route-check-b','eth3');
+  const result=await window.FIRSTWiring.execute('wiring_get_project');
+  return (result.project||result).wires.find(w=>w.from.part==='route-check-a'&&w.to.part==='route-check-b');
+ };
+ const clear=await routePair();
+ assert.ok(clear, JSON.stringify({status:get("#status").textContent,toast:get("#toast").textContent}));
+
+ assert.equal(clear.routing,'orthogonal');
+ assert.deepEqual(clear.points,[]);
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[
+  {op:'remove_wire',id:clear.id},
+  {op:'add_part',id:'route-check-obstacle',type:'ethernet-switch',board:'route-check-board',x:175,y:170}
+ ]});
+ const detour=await routePair();
+ assert.equal(detour.routing,'orthogonal');
+ assert.ok(detour.points.length>0);
+ const path=[[990,300],...detour.points.map(p=>[p.x,p.y]),[1270,300]];
+ for(const [i,b] of path.slice(1).entries()){
+  const a=path[i],vertical=Math.abs(a[0]-b[0])<1e-6;
+  assert.ok(vertical||Math.abs(a[1]-b[1])<1e-6);
+  assert.ok(vertical?!(a[0]>1075&&a[0]<1175&&Math.max(a[1],b[1])>270&&Math.min(a[1],b[1])<330):
+   !(a[1]>270&&a[1]<330&&Math.max(a[0],b[0])>1075&&Math.min(a[0],b[0])<1175));
+ }
+ const {eraseRouteLoops}=await import('../dist/route-loops.js');
+ assert.equal(eraseRouteLoops(path.map(point=>({point}))).cuts,0);
+
 });
