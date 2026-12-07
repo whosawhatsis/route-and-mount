@@ -4,7 +4,7 @@ Interactive, browser-local FRC electronics layout prototype. No dependencies or 
 
 ## Run
 
-From this directory, run `npm start` and open http://127.0.0.1:4173. Run `npm test` for geometry, DXF, project validation and inventory checks.
+For local use, run `npm start` from this directory, keep the server running, and open http://127.0.0.1:4173. The local app runs without an account or sign-in. Run `npm test` for geometry, DXF, project validation and inventory checks.
 
 ## Features
 

@@ -29,3 +29,11 @@ test('generated first corner reserves bend space without a tiny sideways grid ad
 test('saved first corner can be arbitrarily far along a connector normal',()=>{const r=buildCornerRoute([3,97],[203,197],[[3,-100],[150,-100],[150,170],[203,170]],{fromDirection:[0,-1],toDirection:[0,-1],grid:10,minRadius:12});assert.deepEqual(r.points[1],[3,-100]);assert.equal(r.controls[1].locked,false);assert.ok(r.points.slice(1).every((p,i)=>p[0]===r.points[i][0]||p[1]===r.points[i][1]));});
 
 test('automatic elbows prevent a reversal when a destination lies behind the exit normal',()=>{const r=buildCornerRoute([3,47],[103,-53],[],{fromDirection:[0,1],toDirection:[0,1],grid:10,minRadius:12});for(let i=1;i<r.points.length-1;i++){const a=r.points[i-1],b=r.points[i],c=r.points[i+1],u=b.map((n,j)=>n-a[j]),v=c.map((n,j)=>n-b[j]);assert.ok(Math.abs(u[0]*v[1]-u[1]*v[0])>1e-7||u[0]*v[0]+u[1]*v[1]>=0);}});
+
+test('direct perpendicular connectors use their off-grid intersection when the bend fits',()=>{
+ const from=[13,77],to=[83,23],options={fromDirection:[0,-1],toDirection:[-1,0],grid:10,minRadius:12};
+ assert.deepEqual(buildCornerRoute(from,to,[],options).points,[from,[13,23],to]);
+ assert.deepEqual(buildCornerRoute(from,to,[[13,23]],options).sourceIndices,[null,0,null]);
+ assert.ok(buildCornerRoute(from,to,[],{...options,minRadius:60}).points.length>3);
+ assert.ok(buildCornerRoute(from,to,[],{...options,toDirection:[1,0]}).points.length>3);
+});

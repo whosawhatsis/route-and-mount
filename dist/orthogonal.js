@@ -1,4 +1,4 @@
-import {endpointEscape} from './corner-routing.js?v=11';
+import {directConnectorCorner,endpointEscape} from './corner-routing.js?v=11';
 import {rawDefinition} from './custom-parts.js?v=11';
 import {bankDefinition} from './harness.js?v=11';
 import {harnessWirePieces} from './harness-routing.js?v=11';
@@ -159,8 +159,11 @@ export function autorouteProject(input,library,options={}){
    const sameBoard=a.board.id===b.board.id,allowedPoint=sameBoard?p=>contains([p[0]-a.board.x,p[1]-a.board.y],a.board.outline)&&!(a.board.holes||[]).some(h=>contains([p[0]-a.board.x,p[1]-a.board.y],h)):null;
    const corridors=options.bundle===false?[]:occupied.slice(-24).flatMap(o=>{const spacing=o.halfWidth+halfWidth+1,p=o.a,q=o.b;return Math.abs(p[0]-q[0])<EPS?[[[p[0]-spacing,p[1]],[q[0]-spacing,q[1]]],[[p[0]+spacing,p[1]],[q[0]+spacing,q[1]]]]:[[[p[0],p[1]-spacing],[q[0],q[1]-spacing]],[[p[0],p[1]+spacing],[q[0],q[1]+spacing]]];});
    let result=null,lastReason='No feasible route.';
-   for(const attempt of[{corridors,occupied:options.bundle===false?[]:occupied,bendPenalty:18},{corridors:[],occupied:[],bendPenalty:55},{corridors:[],occupied:[],bendPenalty:150}]){
-    const candidate=routedGridCandidate(a,b,obstacles,{clearance:padding,grid:options.grid??12.7,...attempt,halfWidth,allowedPoint,minRadius:spec.centerRadius});
+   const direct=directConnectorCorner(a.position,b.position,a.direction,b.direction,spec.centerRadius);
+   const directObstacles=obstacles.map(o=>box(o,padding));
+   const directClear=direct&&!collides(a.position,direct,directObstacles,[a.part.id])&&!collides(direct,b.position,directObstacles,[b.part.id]);
+   for(const attempt of[...(directClear?[null]:[]),{corridors,occupied:options.bundle===false?[]:occupied,bendPenalty:18},{corridors:[],occupied:[],bendPenalty:55},{corridors:[],occupied:[],bendPenalty:150}]){
+    const candidate=attempt===null?{points:[a.position,direct,b.position],warnings:[],blocked:false}:routedGridCandidate(a,b,obstacles,{clearance:padding,grid:options.grid??12.7,...attempt,halfWidth,allowedPoint,minRadius:spec.centerRadius});
     if(candidate.blocked){lastReason=candidate.warnings.join(' ');continue;}
     const rounded=roundedRoute(candidate.points,spec.centerRadius);
     if(rounded.violations.length){lastReason='Insufficient room for the selected minimum bend radius.';continue;}
