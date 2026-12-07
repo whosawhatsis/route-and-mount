@@ -194,6 +194,7 @@ function pointer(event){const p=new DOMPoint(event.clientX,event.clientY).matrix
 function startPort(part,port){placing=null;const p=partBy(part),t=definition(p).ports.find(p=>p.id===port);if(t.protocol==='trunk'){routeTrunkPort(part);return;}if(draft?.trunk){toast('Finish the trunk at another combined connector.');return;}if(t.unresolved){toast('This is a retired schematic anchor. Reconnect the route to a real connector.');return;}if(reconnecting){try{const result=pickupRollback?movePendingEnd({part,port}):moveWireEnd(project,library,{wireId:reconnecting.wire,end:reconnecting.end,target:{part,port}});if(!pickupRollback)snapshot();project=result.project;reconnecting=result.pickedUp;if(!reconnecting)pickupRollback=null;selected={kind:'wire',id:reconnecting?.wire||selected?.id};if(!reconnecting)tool='select';update();status(reconnecting?'Connected. Displaced wire end picked up; choose another highlighted port.':'Wire end moved; fuse and route corners retained.');}catch(error){toast(error.message);}return;}if(!draft){draft={from:{part,port},kind:t.kind,construction:t.conductors===1?'single':t.conductors===3?'triple':undefined,awg:kinds[t.kind].awg,...(t.protocol==='cannect'?{cable:{protocol:'cannect'}}:{}),side:p.side||'front',posture:Math.abs(portDirection({part,port})[0])>.5?'vertical-first':'horizontal-first',points:[]};status(`Routing ${kinds[t.kind].label}: choose a destination port.`);}else{
  if(draft.from.part===part&&draft.from.port===port)return;
  const sourcePort=definition(partBy(draft.from.part)).ports.find(p=>p.id===draft.from.port);if(terminationError(project,library,draft,'to',{part,port})){toast('Choose a compatible connector. CANnect RJ45 connects only to another CANnect port.');return;}
+ const protectionError=manualFeedOutputError(draft.from,{part,port});if(protectionError){toast(protectionError);return;}
  const direct=!draft.points.length&&directConnectorCorner(portPosition(draft.from),portPosition({part,port}),portDirection(draft.from),portDirection({part,port}),wireSpec(draft).centerRadius);
  if(direct)draft.points.push({type:'waypoint',x:direct[0],y:direct[1]});
  else{if(!draft.points.length){const first=draftFirstCorner(portPosition({part,port}));draft.points.push({type:'waypoint',x:first[0],y:first[1]});}
@@ -401,6 +402,22 @@ $('#connection-autoroute').addEventListener('click',async()=>{
 
 // Require branch protection before committing a hand-routed distribution circuit.
 let manualCircuit=null;
+function pendingManualFeed(a,b){
+ return project.wires.find(w=>w.policy&&!w.from.port&&!w.harness&&w.kind==='power'&&
+  [[a,b],[b,a]].some(([source,target])=>w.from.part===source.part&&w.to.part===target.part&&w.to.port===target.port));
+}
+function manualFeedClass(feed){
+ return connectionModel.connectionClasses(definition(partBy(feed.from.part))).find(c=>c.id===feed.fromClass?.class);
+}
+function manualFeedOutputError(a,b){
+ const feed=pendingManualFeed(a,b);
+ if(!feed?.fromClass?.class)return;
+ const source=a.part===feed.from.part?a:b;
+ const required=manualFeedClass(feed);
+ if(required?.ports.includes(source.port))return;
+ const part=partBy(source.part),port=definition(part).ports.find(p=>p.id===source.port);
+ return `${part.name} ${port?.label||source.port} cannot supply this feed. Choose a protected, unswitched output.`;
+}
 function finishManualWire(w){
  if(!w.points.some(p=>p.type==='via')&&!w.breaks?.length){const r=buildCornerRoute(portPosition(w.from),portPosition(w.to),w.points.map(p=>[p.x,p.y]),{fromDirection:portDirection(w.from),toDirection:portDirection(w.to),grid:Number($('#grid').value),minRadius:wireSpec(w).centerRadius});w.points=r.points.slice(1,-1).map(([x,y])=>({type:'waypoint',x,y}));}
  const definitionAt=end=>definition(partBy(end.part));
@@ -413,9 +430,12 @@ function finishManualWire(w){
   w.name=`${partBy(w.from.part).name} to ${partBy(w.to.part).name}`;
  }
  if(branch(w.from)){
-  manualCircuit=w;$('#manual-breaker').innerHTML='<option value="">Choose breaker / fuse</option>'+connectionModel.breakerRatings.filter(a=>{const d=definition(partBy(w.from.part)),cls=connectionModel.connectionClasses(d).find(c=>c.ports.includes(w.from.port));return !cls?.maxCurrent||a<=cls.maxCurrent;}).map(a=>`<option value="${a}">${a} A</option>`).join('');
-  const pendingFeed=project.wires.find(v=>v.policy&&!v.from.port&&v.from.part===w.from.part&&v.to.part===w.to.part&&v.to.port===w.to.port);
-  if(pendingFeed)$('#manual-breaker').value=String(pendingFeed.breakerAmps);
+  const pendingFeed=pendingManualFeed(w.from,w.to);
+  const portClass=connectionModel.connectionClasses(definitionAt(w.from)).find(c=>c.ports.includes(w.from.port));
+  const max=Math.min(portClass?.maxCurrent??40,pendingFeed?manualFeedClass(pendingFeed)?.maxCurrent??40:40);
+  const ratings=connectionModel.breakerRatings.filter(a=>a<=max);
+  manualCircuit=w;$('#manual-breaker').innerHTML='<option value="">Choose breaker / fuse</option>'+ratings.map(a=>`<option value="${a}">${a} A</option>`).join('');
+  if(ratings.includes(pendingFeed?.breakerAmps))$('#manual-breaker').value=String(pendingFeed.breakerAmps);
   $('#manual-breaker-error').textContent='';$('#manual-breaker-dialog').showModal();return;
  }
  commitNewRoute(w);
@@ -423,8 +443,10 @@ function finishManualWire(w){
 $('#manual-breaker-form').addEventListener('submit',event=>{
  event.preventDefault();try{
   const w=manualCircuit;if(!w)return;selectFuse(w,Number($('#manual-breaker').value),wireProtection(w));
-  const feed=project.wires.find(v=>v.policy&&!v.from.port&&!v.harness&&v.kind===w.kind&&v.from.part===w.from.part&&v.to.part===w.to.part&&v.to.port===w.to.port);
-  if(feed?.fromClass?.class&&!connectionModel.connectionClasses(definition(partBy(w.from.part))).some(c=>c.id===feed.fromClass.class&&c.ports.includes(w.from.port)&&w.breakerAmps<=c.maxCurrent))throw Error('Choose a protected, unswitched output and the feed’s specified protection rating.');
+  const feed=pendingManualFeed(w.from,w.to),outputError=manualFeedOutputError(w.from,w.to);
+  if(outputError)throw Error(outputError);
+  const max=feed&&manualFeedClass(feed)?.maxCurrent;
+  if(max&&w.breakerAmps>max)throw Error(`Choose a protection rating of ${max} A or less for this feed.`);
   const occupied=[...endpointOccupants(project,w.from),...endpointOccupants(project,w.to)],base=occupied.length?{...project,wires:project.wires.filter(x=>x.id!==occupied[0].wire)}:project;
   const checked=connectionModel.buildConnections(base,library,[w],{assign:false});
   const fresh=checked.project.wires.at(-1);Object.assign(fresh,{points:w.points,breaks:w.breaks,...(w.cable?{cable:w.cable}:{})});
@@ -484,7 +506,7 @@ function breakerSettingsForm(part,def){return part.type==='breaker'?`<h2>Breaker
 function wireProtection(w){return protectionType(partBy(w.from.part)?.type||'',w.from.port||'');}
 function rowProtection(row){return protectionType(connectionPart(row.fromPart)?.type||'',row.fromChoice||'');}
 function wireGaugeField(w){if(w.kind==='ethernet'||w.cable?.protocol==='cannect')return '<p class="note">Single jacketed cable. Default diameter and bend radius use the 6 AWG wire model.</p>';return `<label class="field">Conductor gauge<select data-field="awg">${['6','10','12','14','16','18','20','22','24'].map(n=>`<option value="${n}" ${String(w.awg)===n?'selected':''} ${gaugeAllowed(n,w.breakerAmps,wireProtection(w))?'':'disabled'}>${n} AWG${gaugeAllowed(n,w.breakerAmps,wireProtection(w))?'':' · too small for protection'}</option>`).join('')}</select></label><p class="note">2026 R622 sizing · ${wireProtection(w)} circuit${w.breakerAmps?` · minimum ${minimumGauge(w.breakerAmps,wireProtection(w))} AWG`:''}. 2027 rules pending.</p>`;}
-function portTargetState(part,port){const target={part:part.id,port:port.id};if(draft?.trunk){const t=(project.trunks||[]).find(t=>[t.fromBank,t.toBank].includes(part.id));return port.protocol==='trunk'&&part.id!==draft.from.part&&t?.id===draft.trunkId?'valid-target':'invalid-target';}if((reconnecting||draft)&&endpointOccupants(project,target,reconnecting?.wire).length>1)return 'invalid-target';if(reconnecting){const w=wireBy(reconnecting.wire);if(terminationError(project,library,w,reconnecting.end,target))return 'invalid-target';const occupant=endpointOccupants(project,target,w.id)[0];if(!pickupRollback&&occupant&&terminationError(project,library,wireBy(occupant.wire),occupant.end,w[reconnecting.end]))return 'invalid-target';return 'valid-target';}if(draft){const w={...draft,to:target};return terminationError(project,library,w,'to',target)?'invalid-target':'valid-target';}return '';}
+function portTargetState(part,port){const target={part:part.id,port:port.id};if(draft?.trunk){const t=(project.trunks||[]).find(t=>[t.fromBank,t.toBank].includes(part.id));return port.protocol==='trunk'&&part.id!==draft.from.part&&t?.id===draft.trunkId?'valid-target':'invalid-target';}if((reconnecting||draft)&&endpointOccupants(project,target,reconnecting?.wire).length>1)return 'invalid-target';if(reconnecting){const w=wireBy(reconnecting.wire);if(terminationError(project,library,w,reconnecting.end,target))return 'invalid-target';const occupant=endpointOccupants(project,target,w.id)[0];if(!pickupRollback&&occupant&&terminationError(project,library,wireBy(occupant.wire),occupant.end,w[reconnecting.end]))return 'invalid-target';return 'valid-target';}if(draft){const w={...draft,to:target};return terminationError(project,library,w,'to',target)||manualFeedOutputError(w.from,target)?'invalid-target':'valid-target';}return '';}
 function portFuseLabel(part,port){
  const def=definition(part);
  if(!connectionModel.connectionClasses(def).some(c=>c.kind==='power'&&c.ports.includes(port.id)))return '';

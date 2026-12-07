@@ -65,9 +65,17 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const pendingState=await window.FIRSTWiring.execute('wiring_get_project');
  const originalFeed=(pendingState.project||pendingState).wires.find(w=>w.to.part==='pending-core');
  assert.ok(originalFeed.policy&&!originalFeed.from.port);
- clickPort(source.id,'ch3');
+ clickPort(source.id,'ch23');
  clickPort('pending-core','bridge');
+ assert.match(get('#toast').textContent,/cannot supply this feed.*unswitched/);
+ assert.equal(get('#manual-breaker-dialog').open,false);
+ for(const fn of get('document').listeners.keydown||[])fn({key:'Escape',target:new Element(),preventDefault(){}});
+ clickPort('pending-core','bridge');
+ clickPort(source.id,'ch23');
+ assert.equal(get('#manual-breaker-dialog').open,false);
+ clickPort(source.id,'ch3');
  assert.equal(get('#manual-breaker').value,'10');
+ assert.doesNotMatch(get('#manual-breaker').innerHTML,/15 A|40 A/);
  for(const fn of get('#manual-breaker-form').listeners.submit||[])fn({preventDefault(){}});
  for(const fn of get('document').listeners.keydown||[])fn({key:'Escape',target:new Element(),preventDefault(){}});
  const completed=await window.FIRSTWiring.execute('wiring_get_project');
@@ -75,6 +83,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.equal(feeds.length,1);
  assert.equal(feeds[0].id,originalFeed.id);
  assert.equal(feeds[0].from.port,'ch3');
+ assert.equal(feeds[0].breakerAmps,10);
  assert.ok(feeds[0].points.length);
 
 });
