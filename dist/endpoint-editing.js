@@ -4,7 +4,7 @@ import {rawDefinition} from './custom-parts.js?v=12';
 import {bankDefinition} from './harness.js?v=15';
 import {connectionClasses,portsCompatible} from './connections.js?v=12';
 const same=(a,b)=>a?.part===b?.part&&a?.port===b?.port;
-function info(project,library,end){const part=project.parts.find(p=>p.id===end?.part);if(!part)return{};const def=part.type==='connector-bank'?bankDefinition(part):rawDefinition(part,library),port=def.ports.find(p=>p.id===end.port);return{part,def,port,cls:connectionClasses(def).find(c=>c.ports.includes(end.port))};}
+function info(project,library,end){const part=project.parts.find(p=>p.id===end?.part);if(!part)return{};const def=part.type==='connector-bank'?bankDefinition(part):rawDefinition(part,library),port=def.ports.find(p=>p.id===end.port);return{part,def,port,cls:connectionClasses(def).find(c=>c.kind==='power'&&c.ports.includes(end.port))};}
 export function endpointOccupants(project,end,exclude){return project.wires.flatMap(w=>w.id===exclude?[]:['from','to'].filter(k=>same(w[k],end)).map(k=>({wire:w.id,end:k})));}
 export function terminationError(project,library,wire,end,target){
  const other=wire[end==='from'?'to':'from'],a=info(project,library,other),b=info(project,library,target),old=info(project,library,wire[end]);
@@ -12,7 +12,7 @@ export function terminationError(project,library,wire,end,target){
  if(same(other,target)||other?.part===target.part)return 'Choose a different component.';
  if(!portsCompatible(a.port,b.port))return 'Connector signal types or protocols do not match.';
  if(a.cls&&b.cls)return 'Two distribution outputs cannot terminate the same circuit.';
- if(a.port.role&&a.port.role===b.port.role)return 'Choose an input and output, not matching directions.';
+ if(['input','output'].includes(a.port.role)&&a.port.role===b.port.role)return 'Choose an input and output, not matching directions.';
  if(wire.harness&&old.part?.board!==b.part.board)return 'Detach the trunk before moving its endpoint to another board.';
  if(b.cls){if(wire.awg&&!gaugeAllowed(wire.awg,wire.breakerAmps,protectionType(b.part.type,target.port)))return 'Wire gauge is too small for the protection at this output.';if(wire.breakerAmps&&b.cls.maxCurrent&&wire.breakerAmps>b.cls.maxCurrent)return 'The fuse exceeds this output rating.';
   const required=end==='from'&&(wire.fromClass?.class||wire.policy&&old.cls?.id);

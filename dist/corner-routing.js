@@ -16,6 +16,12 @@ export function endpointEscape(position,direction,grid=12.7,{lead,minRadius=0}={
  if(Math.abs(dir[0])>EPS&&Math.abs(dir[1])>EPS){const adapter=escape.map(n=>Math.round(n/g)*g);if(!same(escape,adapter)){points.push(adapter);join.splice(0,2,...adapter);}warnings.push('Rotated connector exit follows its exact normal to a grid line before joining global X/Y routing.');}
  return{points,escape:[...escape],gridJoin:[...join],warnings};
 }
+export function directConnectorStraight(from,to,fromDirection,toDirection){
+ const a=normal(fromDirection),b=normal(toDirection),delta=to.map((n,i)=>n-from[i]);
+ return !!(a&&b&&Math.abs(delta[0]*a[1]-delta[1]*a[0])<EPS&&
+  Math.abs(delta[0]*b[1]-delta[1]*b[0])<EPS&&
+  delta[0]*a[0]+delta[1]*a[1]>EPS&&delta[0]*b[0]+delta[1]*b[1]<-EPS);
+}
 // A perpendicular pair of cardinal connector rays determines both coordinates.
 export function directConnectorCorner(from,to,fromDirection,toDirection,minRadius=0){
  const a=normal(fromDirection),b=normal(toDirection);
@@ -102,6 +108,10 @@ export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirecti
  if(!Array.isArray(corners)||corners.length>1000)throw Error('Use at most 1,000 explicit routing corners.');
  const explicit=corners.map((p,i)=>({point:xy(p,`Corner ${i+1}`),index:i})),from=endpointEscape(fromXY,fromDirection,grid,{lead,minRadius}),to=endpointEscape(toXY,toDirection,grid,{lead,minRadius}),points=[],controls=[],sourceIndices=[];
  const add=(p,kind,index=null,endpoint=null)=>{if(points.length&&same(points.at(-1),p))return;points.push([...p]);sourceIndices.push(index);controls.push({point:[...p],kind,generated:index===null,locked:kind==='endpoint',sourceIndex:index,...(endpoint?{endpoint}:{})});};
+ if(!explicit.length&&directConnectorStraight(fromXY,toXY,fromDirection,toDirection)){
+  add(fromXY,'endpoint',null,'from');add(toXY,'endpoint',null,'to');
+  return{points,controlPoints:points.map(p=>[...p]),controls,sourceIndices,fromEscape:from,toEscape:to,invalidSegments:[],warnings:[]};
+ }
  const direct=directConnectorCorner(fromXY,toXY,fromDirection,toDirection,minRadius);
  if(direct&&(!explicit.length||explicit.length===1&&same(explicit[0].point,direct))){
   add(fromXY,'endpoint',null,'from');

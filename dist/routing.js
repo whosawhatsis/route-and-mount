@@ -1,4 +1,4 @@
-import {buildCornerRoute} from './corner-routing.js?v=24';
+import {buildCornerRoute} from './corner-routing.js?v=27';
 const EPS=1e-8;
 const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
 const add=(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s];
