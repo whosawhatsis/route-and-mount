@@ -1,7 +1,4 @@
-# Vendor CAD stays local; retain extraction evidence and canonical download links.
-references/vendor-cad/*.STEP
-references/vendor-cad/*.step
-references/vendor-cad/*.stp
+# Keep downloaded archives and temporary renderings out of Git; source STEP models are versioned.
 references/vendor-cad/*.zip
 references/vendor-cad/*.pdf
 references/vendor-cad/*.png

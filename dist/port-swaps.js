@@ -1,6 +1,6 @@
-import {rawDefinition} from './custom-parts.js?v=9';
-import {bankDefinition} from './harness.js?v=9';
-import {connectionClasses,portsCompatible} from './connections.js?v=9';
+import {rawDefinition} from './custom-parts.js?v=10';
+import {bankDefinition} from './harness.js?v=10';
+import {connectionClasses,portsCompatible} from './connections.js?v=10';
 const definition=(p,library)=>p.type==='connector-bank'?bankDefinition(p):rawDefinition(p,library);
 const partFor=(project,id)=>{const p=project.parts.find(p=>p.id===id);if(!p)throw Error('Unknown component: '+id);return p;};
 const primaryClass=(d,id)=>connectionClasses(d).find(c=>c.ports.includes(id)&&!['protected-unswitched','breaker-compatible'].includes(c.id));

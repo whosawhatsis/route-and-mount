@@ -44,3 +44,8 @@ test('different route prefixes and suffixes share one curved bundle, including r
  const laneA=applyBundleLanes('a',a,bundles,{minRadius:10}),laneB=applyBundleLanes('b',b,bundles,{minRadius:10}),laneC=applyBundleLanes('c',c,bundles,{minRadius:10});for(const [result,original] of[[laneA,a],[laneB,b],[laneC,c]]){assert.deepEqual(result.points[0],original[0]);assert.deepEqual(result.points.at(-1),original.at(-1));assert.deepEqual(result.violations,[]);}assert.ok(laneA.points.some(p=>p[0]>90&&p[0]<98&&p[1]>2&&p[1]<15&&Math.abs(Math.hypot(p[0]-80,p[1]-20)-22.6)<.15));assert.ok(laneC.points.some(p=>Math.abs(p[0]-97.4)<1e-6&&p[1]>55&&p[1]<75));assert.ok(pathLength(laneA.points)>0);assert.ok(pathLength(laneB.points)>0);assert.deepEqual(findWireBundles(routes),bundles);
  const crossing=findWireBundles([...routes,r('cross',[[80,60],[120,60]])]);assert.equal(crossing.length,1);assert.deepEqual(crossing[0].wireIds,['a','b','c']);
 });
+test('a wire follows both of its disjoint curved bundles',()=>{
+ const first=roundedL(),second=roundedL().map(([x,y])=>[x+200,y+100]),whole=[...first,...second],routes=[r('through',whole),r('left',first),r('right',second)],bundles=findWireBundles(routes),lane=applyBundleLanes('through',whole,bundles,{minRadius:10});
+ assert.ok(lane.points.some(p=>p[0]>90&&p[0]<98&&p[1]>2&&p[1]<15&&Math.abs(Math.hypot(p[0]-80,p[1]-20)-20)>1));
+ assert.ok(lane.points.some(p=>p[0]>290&&p[0]<298&&p[1]>102&&p[1]<115&&Math.abs(Math.hypot(p[0]-280,p[1]-120)-20)>1));
+});

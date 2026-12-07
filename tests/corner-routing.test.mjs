@@ -20,3 +20,8 @@ test('posture previews snap and expose their single elbow for explicit commit',(
  const x=nextCornerPath([10,20],[47,63],'horizontal-first',10),y=nextCornerPath([10,20],[47,63],'vertical-first',10);assert.deepEqual(x.points,[[10,20],[50,20],[50,60]]);assert.deepEqual(y.points,[[10,20],[10,60],[50,60]]);assert.deepEqual(x.corner,[50,20]);assert.deepEqual(nextCornerPath([10,20],[10,60],'x',10).points,[[10,20],[10,60]]);
 });
 test('invalid endpoints, directions and grid values fail clearly',()=>{assert.throws(()=>endpointEscape([NaN,0],[1,0],10),/finite/);assert.throws(()=>endpointEscape([0,0],[1,0],0),/Grid/);assert.throws(()=>buildCornerRoute([0,0],[10,10],[[Infinity,0]]),/finite/);assert.throws(()=>nextCornerPath([0,0],[1,2],'diagonal'),/posture/);});
+
+test('generated hand-route adapters reserve bend space and a straight connector lead',()=>{
+ const r=endpointEscape([3,7],[1,0],10,{minRadius:12});
+ assert.ok(r.escape[0]-3>=17);assert.ok(Math.abs(r.gridJoin[1]-7)>=29);
+});

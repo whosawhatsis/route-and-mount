@@ -1,4 +1,4 @@
-import {buildCornerRoute} from './corner-routing.js?v=9';
+import {buildCornerRoute} from './corner-routing.js?v=10';
 const EPS=1e-8;
 const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
 const add=(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s];
@@ -20,7 +20,7 @@ export function wireSpec(w){
  return{bare,od,colors,count,paired,twisted,gap,minRadius,centerRadius:minRadius+(count-1)*(od+gap)/2,assumedOD:!(Number.isFinite(w.od)&&w.od>0),assumedRadius:!(Number.isFinite(w.bendRadius)&&w.bendRadius>0)};
 }
 
-export function roundedRoute(input,radius){
+export function roundedRoute(input,radius,{cornerRadii,side='front'}={}){
  if(!Array.isArray(input)||input.length>1008||input.some(p=>!Array.isArray(p)||p.length!==2||p.some(v=>!Number.isFinite(v))))throw Error('Route points must be finite XY coordinates (maximum 1,008).');
  if(!Number.isFinite(radius)||radius<0)throw Error('Bend radius must be finite and non-negative.');
  const points=[],indices=[];
@@ -32,8 +32,8 @@ export function roundedRoute(input,radius){
   const a=points[i-1],b=points[i],c=points[i+1],u=unit(a,b),v=unit(b,c),dot=Math.max(-1,Math.min(1,u[0]*v[0]+u[1]*v[1])),turn=Math.acos(dot),cross=u[0]*v[1]-u[1]*v[0];
   if(turn<EPS)continue;
   if(Math.PI-turn<1e-6){violations.push({index:indices[i],radius:0,required:radius,reason:'u-turn'});continue;}
-  const tangent=Math.tan(turn/2);
-  corners[i]={index:indices[i],vertex:b,u,v,turn,sign:Math.sign(cross),tangent,trim:radius*tangent};
+  const tangent=Math.tan(turn/2),override=cornerRadii?.get(side+':'+b.map(n=>Number(n.toFixed(6))).join(',')),requested=override?.radius??radius,required=override?.required??radius;
+  corners[i]={index:indices[i],vertex:b,u,v,turn,sign:Math.sign(cross),tangent,required,trim:requested*tangent};
  }
  // Each reduction can only free space on neighboring legs, so a single pass cannot introduce an overlap.
  for(let i=0;i<points.length-1;i++){
@@ -51,7 +51,7 @@ export function roundedRoute(input,radius){
   const angle=Math.atan2(start[1]-center[1],start[0]-center[0]),step=Math.max(.25,Math.min(2,r/8)),count=Math.min(720,Math.max(3,Math.ceil(r*c.turn/step)));
   for(let j=1;j<=count;j++)samples.push(j===count?[...end]:[center[0]+r*Math.cos(angle+c.sign*c.turn*j/count),center[1]+r*Math.sin(angle+c.sign*c.turn*j/count)]);
   last=end;rendered.push({...c,radius:r,start,end,center});
-  if(r+1e-6<radius)violations.push({index:c.index,radius:r,required:radius,reason:'insufficient-space'});
+  if(r+1e-6<c.required)violations.push({index:c.index,radius:r,required:c.required,reason:'insufficient-space'});
  }
  line(points.at(-1));
  return{path,samples,length:total,violations,corners:rendered};
@@ -88,7 +88,7 @@ export function routePlan(w,fromXY,toXY,boards,fromSide='front',toSide='front',e
  const sourceIndices=routed.sourceIndices.map((i,j)=>j===0?active.startIndex:j===routed.points.length-1?active.endIndex:i===null?null:active.startIndex+i+1),controls=routed.controls.map((c,i)=>{const index=sourceIndices[i],sourceOffset=index===null?null:index-active.startIndex,from=sourceOffset>0&&sourceOffset<=fromCount,to=sourceOffset!==null&&sourceOffset>=active.points.length-1-toCount&&sourceOffset<active.points.length-1;return{...c,sourceIndex:index,...(from||to?{generated:true,locked:true,kind:from?(sourceOffset===1?'escape':'grid-join'):(sourceOffset===active.points.length-2?'escape':'grid-join'),endpoint:from?'from':'to'}:{})};}),warnings=routed.warnings.filter(m=>!m.includes('unspecified')&&(!m.includes('diagonal')||routed.invalidSegments.some(s=>!(fromCount&&s.index===0)&&!(toCount&&s.index===routed.points.length-2))));
  if(fromCount&&fromDirection?.every(n=>Math.abs(n)>EPS)||toCount&&toDirection?.every(n=>Math.abs(n)>EPS))warnings.push('Rotated connector exits preserve an exact-normal segment before the global X/Y grid.');
  if(w.routing==='orthogonal'&&active.points.slice(fromCount+1,active.points.length-toCount-1).some(p=>!onGrid(p)))warnings.push('Existing routed controls are off the selected grid; autoroute again to use grid-aligned escapes.');
- const rounded=roundedRoute(routed.points,spec.centerRadius),checks=rounded.violations.map(v=>({...v,index:sourceIndices[v.index]??active.startIndex,controlIndex:v.index,point:routed.points[v.index]}));runs.push({...active,...rounded,controlPoints:routed.points.map(p=>[...p]),controls,sourceIndices,routingWarnings:warnings,violations:checks});violations.push(...checks);active=null;};
+ const rounded=roundedRoute(routed.points,spec.centerRadius,{cornerRadii:entry.cornerRadii,side:active.side}),checks=rounded.violations.map(v=>({...v,index:sourceIndices[v.index]??active.startIndex,controlIndex:v.index,point:routed.points[v.index]}));runs.push({...active,...rounded,controlPoints:routed.points.map(p=>[...p]),controls,sourceIndices,routingWarnings:warnings,violations:checks});violations.push(...checks);active=null;};
  for(let i=0;i<points.length-1;i++){
   const isBroken=broken.has(i);segments.push({index:i,from:points[i],to:points[i+1],side,broken:isBroken});
   if(isBroken)flush();

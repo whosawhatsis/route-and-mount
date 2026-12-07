@@ -47,3 +47,7 @@ test('bundling prefers a separate parallel lane to an occupied centerline',()=>{
 test('autorouted control corners use perpendicular exits and grid intersections after their adapters',()=>{
  const p=project(),r=autorouteProject(p,lib,{clearance:2,grid:10});assert.deepEqual(r.report.routed,['w']);const points=[[50,60],...r.project.wires[0].points.map(n=>[n.x,n.y]),[200,110]];assert.equal(points[1][1],60);assert.ok(points[1][0]>50);assert.equal(points.at(-2)[1],110);assert.ok(points.at(-2)[0]<200);assert.ok(points.slice(2,-2).every(p=>p.every(n=>Math.abs(n/10-Math.round(n/10))<1e-5)));assert.equal(cardinal(points),true);
 });
+test('rounding preserves a visible perpendicular connector lead outside the component body',async()=>{
+ const {roundedRoute,wireSpec}=await import('../dist/routing.js');const p=project(),r=autorouteProject(p,lib,{clearance:2,grid:10});assert.deepEqual(r.report.routed,['w']);const w=r.project.wires[0],rr=roundedRoute([[50,60],...w.points.map(n=>[n.x,n.y]),[200,110]],wireSpec(w).centerRadius);
+ assert.equal(rr.violations.length,0);assert.ok(rr.corners[0].start[0]-50>=5);assert.equal(rr.corners[0].start[1],60);assert.ok(200-rr.corners.at(-1).end[0]>=5);
+});
