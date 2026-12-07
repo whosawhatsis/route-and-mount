@@ -1,8 +1,8 @@
-import {rawDefinition} from './custom-parts.js?v=10';
-import {bankDefinition,circuitBreakouts} from './harness.js?v=10';
-import {transform} from './geometry.js?v=10';
-import {routePlan,wireSpec} from './routing.js?v=10';
-import {nearestEdgeDirection} from './orthogonal.js?v=10';
+import {rawDefinition} from './custom-parts.js?v=11';
+import {bankDefinition,circuitBreakouts} from './harness.js?v=11';
+import {transform} from './geometry.js?v=11';
+import {routePlan,wireSpec} from './routing.js?v=11';
+import {nearestEdgeDirection} from './orthogonal.js?v=11';
 
 // A trunk is one removable assembly. Only its board-side breakouts are physical
 // XY routes; the gap between board drawings never supplies a cable measurement.

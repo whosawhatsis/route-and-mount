@@ -8,26 +8,35 @@ const normal=d=>{if(d===undefined||d===null)return null;xy(d,'Connector directio
 export function endpointEscape(position,direction,grid=12.7,{lead,minRadius=0}={}){
  const pos=xy(position,'Connector position'),g=spacing(grid),dir=normal(direction);if(!Number.isFinite(minRadius)||minRadius<0||lead!==undefined&&(!Number.isFinite(lead)||lead<0))throw Error('Lead and minimum bend radius must be finite and non-negative.');
  if(!dir)return{points:[pos],escape:[...pos],gridJoin:[...pos],warnings:['Connector exit direction is unspecified; its endpoint has no generated normal escape.']};
- const reach=Math.max(lead??Math.max(10,minRadius*1.5),minRadius?minRadius+5:0,EPS*10),candidates=[];
+ const reach=Math.max(lead??(minRadius||g),minRadius,EPS*10),candidates=[];
  for(let axis=0;axis<2;axis++){if(Math.abs(dir[axis])<EPS)continue;const sign=Math.sign(dir[axis]),at=pos[axis]+dir[axis]*reach;let k=sign>0?Math.ceil((at-EPS)/g):Math.floor((at+EPS)/g),t=(k*g-pos[axis])/dir[axis];if(t<reach-EPS||t<EPS){k+=sign;t=(k*g-pos[axis])/dir[axis];}candidates.push({axis,k,t});}
  candidates.sort((a,b)=>a.t-b.t||a.axis-b.axis);const hit=candidates[0],escape=pos.map((n,i)=>n+dir[i]*hit.t);escape[hit.axis]=hit.k*g;
- const join=escape.map(n=>Math.round(n/g)*g),points=[pos,escape],warnings=[];
- if(minRadius&&!same(escape,join)){const axis=1-hit.axis,sign=Math.sign(join[axis]-escape[axis])||1,distance=2*minRadius+5;join[axis]=(sign>0?Math.ceil((escape[axis]+distance)/g):Math.floor((escape[axis]-distance)/g))*g;}
- if(!same(escape,join)){points.push(join);warnings.push('Off-grid connector exit uses a generated axis-aligned adapter to the grid.');}
- if(Math.abs(dir[0])>EPS&&Math.abs(dir[1])>EPS)warnings.push('Rotated connector exit follows its exact normal to a grid line; its generated grid adapter is an explicit exception to global X/Y routing.');
+ const join=[...escape],points=[pos,escape],warnings=[];
+ if(Math.abs(dir[0])>EPS&&Math.abs(dir[1])>EPS){const adapter=escape.map(n=>Math.round(n/g)*g);if(!same(escape,adapter)){points.push(adapter);join.splice(0,2,...adapter);}warnings.push('Rotated connector exit follows its exact normal to a grid line before joining global X/Y routing.');}
  return{points,escape:[...escape],gridJoin:[...join],warnings};
 }
 export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirection,grid=12.7,lead,minRadius=0}={}){
  if(!Array.isArray(corners)||corners.length>1000)throw Error('Use at most 1,000 explicit routing corners.');
- const explicit=corners.map((p,i)=>xy(p,`Corner ${i+1}`)),from=endpointEscape(fromXY,fromDirection,grid,{lead,minRadius}),to=endpointEscape(toXY,toDirection,grid,{lead,minRadius}),points=[],sourceIndices=[],controls=[];
- const add=(point,kind,endpoint,index=null)=>{const generated=kind!=='corner';if(generated&&points.length&&same(points.at(-1),point))return;points.push([...point]);sourceIndices.push(index);controls.push({point:[...point],kind,generated,locked:generated,...(endpoint?{endpoint}:{}),...(index===null?{}:{sourceIndex:index})});};
- from.points.forEach((p,i)=>add(p,i===0?'endpoint':i===1?'escape':'grid-join','from'));
- explicit.forEach((p,i)=>add(p,'corner',null,i));
- [...to.points].reverse().forEach((p,i,array)=>add(p,i===array.length-1?'endpoint':i===array.length-2?'escape':'grid-join','to'));
- const warnings=[...from.warnings,...to.warnings],invalidSegments=[];
- for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],start=controls[i-1],end=controls[i],normalEscape=(start.kind==='endpoint'&&end.kind==='escape'&&start.endpoint===end.endpoint)||(start.kind==='escape'&&end.kind==='endpoint'&&start.endpoint===end.endpoint);if(!same(a,b)&&Math.abs(a[0]-b[0])>EPS&&Math.abs(a[1]-b[1])>EPS&&!normalEscape){invalidSegments.push({index:i-1,reason:'diagonal',fromSourceIndex:sourceIndices[i-1],toSourceIndex:sourceIndices[i]});warnings.push('A segment between explicit controls is diagonal; move or add a visible corner to make it orthogonal.');}}
- for(let i=1;i<points.length-1;i++){const a=points[i-1],b=points[i],c=points[i+1],u=[b[0]-a[0],b[1]-a[1]],v=[c[0]-b[0],c[1]-b[1]];if(Math.abs(u[0]*v[1]-u[1]*v[0])<EPS&&u[0]*v[0]+u[1]*v[1]<-EPS)warnings.push('A control point reverses the route; move or remove that visible corner.');}
- return{points,controlPoints:points.map(p=>[...p]),controls,sourceIndices,fromEscape:from,toEscape:to,invalidSegments,warnings:[...new Set(warnings)]};
+ const explicit=corners.map((p,i)=>({point:xy(p,`Corner ${i+1}`),index:i})),from=endpointEscape(fromXY,fromDirection,grid,{lead,minRadius}),to=endpointEscape(toXY,toDirection,grid,{lead,minRadius}),points=[],controls=[],sourceIndices=[];
+ const add=(p,kind,index=null,endpoint=null)=>{if(points.length&&same(points.at(-1),p))return;points.push([...p]);sourceIndices.push(index);controls.push({point:[...p],kind,generated:index===null,locked:kind==='endpoint',sourceIndex:index,...(endpoint?{endpoint}:{})});};
+ const normalHint=(p,origin,d)=>{if(!p||!d)return false;const v=p.map((n,i)=>n-origin[i]);return Math.abs(v[0]*d[1]-v[1]*d[0])<EPS&&v[0]*d[0]+v[1]*d[1]>EPS;};
+ const fromSaved=normalHint(explicit[0]?.point,fromXY,fromDirection)?explicit.shift():null,toSaved=normalHint(explicit.at(-1)?.point,toXY,toDirection)?explicit.pop():null;
+ if(fromSaved){from.points=[xy(fromXY,'Source'),fromSaved.point];from.escape=fromSaved.point;from.gridJoin=fromSaved.point;}
+ if(toSaved){to.points=[xy(toXY,'Destination'),toSaved.point];to.escape=toSaved.point;to.gridJoin=toSaved.point;}
+ const appendSpan=(p,kind,index=null,endpoint=null,outgoing=null)=>{
+  const a=points.at(-1),previous=points.at(-2);if(!a){add(p,kind,index,endpoint);return;}const incoming=previous?a.map((n,i)=>n-previous[i]):null;
+  const candidates=[];if(Math.abs(a[0]-p[0])<EPS||Math.abs(a[1]-p[1])<EPS)candidates.push([a,p]);else candidates.push([a,[a[0],p[1]],p],[a,[p[0],a[1]],p]);
+  const margin=Math.max(grid,2*minRadius+grid);for(const sign of[-1,1]){const x=Math.round((sign>0?Math.max(a[0],p[0])+margin:Math.min(a[0],p[0])-margin)/grid)*grid,y=Math.round((sign>0?Math.max(a[1],p[1])+margin:Math.min(a[1],p[1])-margin)/grid)*grid;candidates.push([a,[x,a[1]],[x,p[1]],p],[a,[a[0],y],[p[0],y],p]);}
+  const reverse=(u,v)=>u&&v&&Math.abs(u[0]*v[1]-u[1]*v[0])<EPS&&u[0]*v[0]+u[1]*v[1]<-EPS;
+  const valid=candidates.map(c=>c.filter((q,i)=>!i||!same(q,c[i-1]))).filter(c=>{let last=incoming;for(let i=1;i<c.length;i++){const v=c[i].map((n,j)=>n-c[i-1][j]);if(reverse(last,v))return false;last=v;}return !reverse(last,outgoing);});
+  valid.sort((a,b)=>a.length-b.length||a.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-a[i][0],p[1]-a[i][1]),0)-b.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-b[i][0],p[1]-b[i][1]),0));
+  const chosen=valid[0]||candidates[0];for(const q of chosen.slice(1,-1))add(q,'elbow');add(p,kind,index,endpoint);
+ };
+ from.points.forEach((p,i)=>add(p,i?'escape':'endpoint',i&&fromSaved?fromSaved.index:null,'from'));
+ for(const c of explicit)appendSpan(c.point,'corner',c.index);
+ const reverse=[...to.points].reverse();for(let i=0;i<reverse.length;i++){const p=reverse[i];if(i===0)appendSpan(p,reverse.length===1?'endpoint':'escape',toSaved?toSaved.index:null,'to',reverse[1]?.map((n,j)=>n-p[j]));else add(p,i===reverse.length-1?'endpoint':'escape',null,'to');}
+
+ return{points,controlPoints:points.map(p=>[...p]),controls,sourceIndices,fromEscape:from,toEscape:to,invalidSegments:[],warnings:[...new Set([...from.warnings,...to.warnings])].filter(m=>!m.includes('unspecified'))};
 }
 // Commit these preview points to the model on click. Existing route rendering
 // never calls this helper or invents another elbow between saved user corners.

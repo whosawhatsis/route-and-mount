@@ -1,0 +1,8 @@
+{
+  "checked": "2026-12-07",
+  "season": 2026,
+  "status": "Published 2026 R622 sizing; 2027 game manual pending",
+  "wireSizing": {"source":"https://firstfrc.blob.core.windows.net/frc2026/Manual/HTML/2026GameManual.htm","rule":"R622 Table 8-4","breakerAWG":{"31-40":12,"21-30":14,"6-20":18,"up-to-5":22},"fuseAWG":{"11-20":18,"up-to-10":22},"note":"For generic branch conductors. Device-specific dedicated feeds and manufacturer-attached/recommended wire exceptions require separate review. Smaller numeric AWG means a larger conductor."},
+  "revBreakers": {"source":"https://docs.revrobotics.com/ion-control/pdh/specs/rev-ato-auto-resetting-breakers","colors":{"10":"red","20":"yellow","30":"green","40":"orange"}},
+  "miniFuses": {"source":"https://www.littelfuse.com/assetdocs/littelfuse-datasheet-mini?assetguid=231dbb04-2bf5-4da4-ac3e-23aa05c4339b","colors":{"5":"tan","10":"red","15":"blue","20":"yellow","25":"clear","30":"green"}}
+}
