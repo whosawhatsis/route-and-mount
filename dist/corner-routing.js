@@ -25,6 +25,57 @@ export function directConnectorCorner(from,to,fromDirection,toDirection,minRadiu
  const legs=[(corner[x]-from[x])*a[x],(corner[y]-to[y])*b[y]];
  return legs.every(length=>length>EPS&&length+EPS>=minRadius)?corner:null;
 }
+// Extend a cardinal connector's straight lead past any sub-grid sideways step.
+function alignConnectorLead(points,controls,indices,direction,grid,{open=false}={}){
+ const dir=normal(direction);
+ if(points.length<2||!dir||dir.every(n=>Math.abs(n)>EPS))return;
+ const axis=Math.abs(dir[0])>EPS?0:1,transverse=1-axis,origin=points[0][transverse];
+ let turn=1;
+ while(turn+1<points.length&&Math.abs(points[turn+1][transverse]-origin)<EPS)turn++;
+ while(turn+1<points.length){
+  const corner=points[turn];
+  let cross=turn+1;
+  while(cross+1<points.length&&Math.abs(points[cross+1][axis]-corner[axis])<EPS)cross++;
+  const offset=points[cross][transverse]-origin;
+  if(Math.abs(offset)+EPS>=grid)break;
+  if(cross+1===points.length){
+   if(open){points.splice(turn+1);controls.splice(turn+1);indices.splice(turn+1);}
+   break;
+  }
+  if(Math.abs(points[cross+1][transverse]-points[cross][transverse])>=EPS)break;
+  let resume=cross+1;
+  while(resume+1<points.length&&Math.abs(points[resume+1][transverse]-points[cross][transverse])<EPS)resume++;
+  const ahead=(points[resume][axis]-corner[axis])*dir[axis]>EPS;
+  if(!controls[resume].endpoint&&ahead){
+   // Keep the next turn, moving only its coordinate across the connector's normal.
+   points[resume][transverse]=origin;
+   controls[resume].point[transverse]=origin;
+   const count=resume-turn;
+   points.splice(turn,count);controls.splice(turn,count);indices.splice(turn,count);
+   continue;
+  }
+  // Both connector alignments are fixed, or the route doubles back. Use a full
+  // grid offset and return to the original lane along the next straight leg.
+  const sign=Math.sign(offset)||1;
+  const outside=points[cross][transverse]+sign*grid;
+  const lane=(sign>0?Math.ceil(outside/grid-EPS):Math.floor(outside/grid+EPS))*grid;
+  const midpoint=(corner[axis]+points[resume][axis])/2,gridMidpoint=Math.round(midpoint/grid)*grid;
+  const middle=Math.abs(gridMidpoint-midpoint)<Math.abs(midpoint-corner[axis])-EPS?gridMidpoint:midpoint;
+  const elbow=(along,across)=>axis===0?[along,across]:[across,along];
+  const detour=[elbow(corner[axis],lane),elbow(middle,lane),elbow(middle,points[cross][transverse])];
+  points.splice(turn+1,cross-turn,...detour);
+  controls.splice(turn+1,cross-turn,...detour.map(point=>({point:[...point],kind:'elbow',generated:true,locked:false,sourceIndex:null})));
+  indices.splice(turn+1,cross-turn,null,null,null);
+  break;
+ }
+}
+
+export function connectorLeadPreview(input,direction,grid){
+ const points=input.map(p=>[...p]),controls=points.map(point=>({point:[...point]}));
+ alignConnectorLead(points,controls,[],direction,grid,{open:true});
+ return points;
+}
+
 // Collapse a short perpendicular jog between two forward-running parallel legs.
 function collapseShortJogs(points,controls,indices,grid){
  const axis=(a,b)=>Math.abs(a[0]-b[0])<EPS&&Math.abs(a[1]-b[1])>EPS?1:
@@ -75,6 +126,10 @@ export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirecti
  const reverse=[...to.points].reverse();for(let i=0;i<reverse.length;i++){const p=reverse[i];if(i===0)appendSpan(p,reverse.length===1?'endpoint':'escape',toSaved?toSaved.index:null,'to',reverse[1]?.map((n,j)=>n-p[j]));else add(p,i===reverse.length-1?'endpoint':'escape',null,'to');}
 
  collapseShortJogs(points,controls,sourceIndices,grid);
+ alignConnectorLead(points,controls,sourceIndices,fromDirection,grid);
+ points.reverse();controls.reverse();sourceIndices.reverse();
+ alignConnectorLead(points,controls,sourceIndices,toDirection,grid);
+ points.reverse();controls.reverse();sourceIndices.reverse();
  return{points,controlPoints:points.map(p=>[...p]),controls,sourceIndices,fromEscape:from,toEscape:to,invalidSegments:[],warnings:[...new Set([...from.warnings,...to.warnings])].filter(m=>!m.includes('unspecified'))};
 }
 // Commit these preview points to the model on click. Existing route rendering
