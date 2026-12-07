@@ -37,3 +37,11 @@ test('direct perpendicular connectors use their off-grid intersection when the b
  assert.ok(buildCornerRoute(from,to,[],{...options,minRadius:60}).points.length>3);
  assert.ok(buildCornerRoute(from,to,[],{...options,toDirection:[1,0]}).points.length>3);
 });
+
+test('a one-grid jog collapses to a straight run while preserving both endpoint leads',()=>{
+ const corners=[[20,0],[20,20],[50,20],[50,30],[80,30],[80,60]];
+ const r=buildCornerRoute([0,0],[100,60],corners,{fromDirection:[1,0],toDirection:[-1,0],grid:10});
+ assert.deepEqual(r.points,[[0,0],[20,0],[20,20],[80,20],[80,60],[100,60]]);
+ assert.deepEqual(r.sourceIndices,[null,0,1,4,5,null]);
+ assert.deepEqual(r.controls.map(c=>c.point),r.points);
+});
