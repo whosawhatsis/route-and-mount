@@ -1,4 +1,4 @@
-import {rectilinearLanes,fitRectilinearBundles,snapBundleCoordinate} from './rectilinear-lanes.js?v=17';
+import {rectilinearLanes,snapBundleCoordinate} from './rectilinear-lanes.js?v=18';
 import {minimumGauge,gaugeAllowed,selectFuse,protectionType,fuseAppearance} from './fuse-rules.js?v=12';
 import {moveWireEnd,relocateWireEnd,terminationError,endpointOccupants} from './endpoint-editing.js?v=12';
 import {conductorTrace} from './conductor-geometry.js?v=12';
@@ -110,8 +110,8 @@ function renderWire(w){
 function renderCanvas(){
  const sharpRoutes=[];for(const w of project.wires){const p=unbundledPlan(w);for(const run of p.runs)if((run.controlPoints||run.points).length<=20000)sharpRoutes.push({wireId:w.id,side:run.side,points:run.controlPoints||run.points,width:p.spec.od*p.spec.count+p.spec.gap*(p.spec.count-1),radius:p.spec.centerRadius});}routingReferences=sharpRoutes;
  const gridSpacing=Number($('#grid').value);
- const candidates=findWireBundles(sharpRoutes.map(r=>({...r,points:r.points.length>3?r.points.slice(1,-1):[]})),{grid:gridSpacing});
- routingBundles=fitRectilinearBundles(sharpRoutes,candidates,roundedRoute);
+ // A tight lane transition is a layout warning, not a reason to hide a shared route.
+ routingBundles=findWireBundles(sharpRoutes.map(r=>({...r,points:r.points.slice(1,-1)})),{grid:gridSpacing});
  const oldBundle=selected?.kind==='bundle'?wireBundles.find(b=>b.id===selected.id):null;
  wireBundles=routingBundles;if(oldBundle&&!wireBundles.some(b=>b.id===selected.id)){const candidates=wireBundles.filter(b=>b.side===oldBundle.side&&b.axis===oldBundle.axis&&b.wireIds.some(id=>oldBundle.wireIds.includes(id))&&(b.axis==='polyline'?b.points.some(p=>oldBundle.points.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<.05)):Math.abs(b.coordinate-oldBundle.coordinate)<.05&&Math.min(b.end,oldBundle.end)>Math.max(b.start,oldBundle.start)));candidates.sort((a,b)=>b.wireIds.filter(id=>oldBundle.wireIds.includes(id)).length-a.wireIds.filter(id=>oldBundle.wireIds.includes(id)).length);if(candidates[0])selected.id=candidates[0].id;}
  const problems=issues(),invalid=new Set(problems.flatMap(x=>x.ids));const grid=Number($('#grid').value);
