@@ -18,7 +18,7 @@ export function bundleHit(bundle,p){
  for(const span of bundle.sections||[bundle]){
   for(let i=1;i<span.points.length;i++){
    const a=span.points[i-1],b=span.points[i],{point}=projectPoint(a,b,p),d=distance(point,p);
-   if(!best||d<best.distance)best={span,point,distance:d};
+   if(!best||d<best.distance)best={span,point,distance:d,direction:b.map((n,j)=>n-a[j])};
   }
  }
  return best;
@@ -92,6 +92,24 @@ function placeBank(bank,board,point,worldFace,paired){
  const x=bank.side==='back'?def.w-port.x:port.x;
  bank.x=point[0]-board.x-(paired?x:def.w/2);
  bank.y=point[1]-board.y-(paired?port.y:def.h/2);
+}
+
+// An unpaired inline connector is anchored to the shared circuit centerline.
+export function slideInlineConnector(bank,board,bundles,point,allowed){
+ let closest=null;
+ for(const bundle of bundles){
+  if(bundle.side!==bank.side)continue;
+  for(const span of bundle.sections||[bundle]){
+   if(!bank.inlineConnector.wireIds.every(id=>span.wireIds.includes(id)))continue;
+   const hit=bundleHit(span,point);
+   if(hit&&allowed(hit.point)&&(!closest||hit.distance<closest.distance))closest=hit;
+  }
+ }
+ if(!closest)return false;
+ const span=closest.direction,direction=Math.abs(span[0])>=Math.abs(span[1])?[1,0]:[0,1];
+ bank.angle=0;
+ placeBank(bank,board,closest.point,face(direction),false);
+ return true;
 }
 
 export function addInlineConnector(source,{boardId,side,point,direction,wireIds,routes}){
