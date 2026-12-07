@@ -16,3 +16,19 @@ export function rectilinearLanes(wireId,input,bundles,{side='front',referenceRou
  for(let i=0;i<segments.length;i++){const s=segments[i],prior=segments[i-1];if(prior&&prior.axis&&s.axis&&prior.axis!==s.axis){const corner=prior.axis==='x'?[s.a[0],prior.b[1]]:[prior.b[0],s.a[1]];if(out.length&&near(out.at(-1),prior.b))out.pop();add(corner);}else add(s.a);add(s.b);}
  add(input.at(-1));return out;
 }
+
+// Admit a bundle only if all its members can enter, turn and leave it at
+// their required radii. A rejected coincidence stays an individual route.
+export function fitRectilinearBundles(routes,bundles,round){
+ const accepted=[];
+ const spanLength=b=>b.points.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-b.points[i][0],p[1]-b.points[i][1]),0);
+ for(const bundle of [...bundles].sort((a,b)=>spanLength(b)-spanLength(a))){
+  const trial=[...accepted,bundle];
+  const fits=routes.filter(r=>r.side===bundle.side&&bundle.wireIds.includes(r.wireId)).every(r=>{
+   const points=rectilinearLanes(r.wireId,r.points,trial,{side:r.side,referenceRoutes:routes});
+   return points.length<=1008&&round(points,r.radius).violations.length===0;
+  });
+  if(fits)accepted.push(bundle);
+ }
+ return accepted;
+}

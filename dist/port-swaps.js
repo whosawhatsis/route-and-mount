@@ -1,3 +1,4 @@
+import {relocateWireEnd} from './endpoint-editing.js?v=11';
 import {rawDefinition} from './custom-parts.js?v=11';
 import {bankDefinition} from './harness.js?v=11';
 import {connectionClasses,portsCompatible} from './connections.js?v=11';
@@ -25,6 +26,6 @@ export function swapEquivalentPort(source,library,{wireId,end,port}){
  validateMove(project,library,wire,end,target,d);
  const occupants=project.wires.flatMap(w=>['from','to'].filter(e=>w[e]?.part===part.id&&w[e].port===port).map(e=>({wire:w,end:e})));
  if(occupants.length>1)throw Error('Multiple connections occupy the replacement port; resolve them before swapping.');
- if(occupants.length){const occupied=occupants[0];if(occupied.wire.id===wire.id)throw Error('Cannot swap two endpoints of the same connection.');const original=d.ports.find(p=>p.id===old);validateMove(project,library,occupied.wire,occupied.end,original,d);occupied.wire[occupied.end].port=old;report.swapped.push({wireId:occupied.wire.id,end:occupied.end,from:port,to:old});}
- endpoint.port=port;return{project,report};
+ if(occupants.length){const occupied=occupants[0];if(occupied.wire.id===wire.id)throw Error('Cannot swap two endpoints of the same connection.');const original=d.ports.find(p=>p.id===old);validateMove(project,library,occupied.wire,occupied.end,original,d);relocateWireEnd(project,library,occupied.wire,occupied.end,{part:part.id,port:old});report.swapped.push({wireId:occupied.wire.id,end:occupied.end,from:port,to:old});}
+ relocateWireEnd(project,library,wire,end,{part:part.id,port});return{project,report};
 }

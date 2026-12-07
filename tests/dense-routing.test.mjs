@@ -4,7 +4,9 @@ import {makeExample} from '../dist/examples.js';
 import {library} from '../dist/library.js';
 import {nearestEdgeDirection} from '../dist/orthogonal.js';
 import {transform} from '../dist/geometry.js';
-import {routePlan} from '../dist/routing.js';
+import {findWireBundles} from "../dist/wire-bundles.js";
+import {fitRectilinearBundles,rectilinearLanes} from "../dist/rectilinear-lanes.js";
+import {routePlan,roundedRoute} from '../dist/routing.js';
 import {bundleRadiusOverrides} from '../dist/bundle-radius.js';
 
 function pose(project,end){
@@ -13,7 +15,7 @@ function pose(project,end){
 }
 test('dense autoroutes retain straight normal leads, explicit grid controls and valid physical radii',()=>{
  const {project,report}=makeExample('dense'),routed=new Set(report.routed),routes=[];
- assert.ok(routed.size>=20);assert.equal(routed.size+report.failed.length,project.wires.length);
+ assert.deepEqual(report.failed,[]);assert.equal(routed.size,31);assert.equal(routed.size+report.failed.length,project.wires.length);
  for(const w of project.wires){
   if(!routed.has(w.id)){assert.equal(w.routeFailed,true);assert.ok(w.routeDiagnostic);continue;}
   const a=pose(project,w.from),b=pose(project,w.to),plan=routePlan(w,a.point,b.point,project.boards,'front','front',{fromDirection:a.direction,toDirection:b.direction,grid:12.7});
@@ -25,6 +27,14 @@ test('dense autoroutes retain straight normal leads, explicit grid controls and 
    if(last){const v=last.end.map((n,i)=>n-b.point[i]);assert.ok(v[0]*b.direction[0]+v[1]*b.direction[1]>=5,w.name+' destination straight lead');assert.ok(Math.abs(v[0]*b.direction[1]-v[1]*b.direction[0])<1e-5);}
    routes.push({wireId:w.id,side:run.side,points:run.controlPoints,width:plan.spec.od*plan.spec.count+plan.spec.gap*(plan.spec.count-1),radius:plan.spec.centerRadius});
   }
+ }
+ const candidates=findWireBundles(routes.map(r=>({...r,points:r.points.slice(1,-1)})),{grid:12.7});
+ const bundles=fitRectilinearBundles(routes,candidates,roundedRoute);
+ assert.ok(bundles.length>0,'Dense board should still have usable shared bundles');
+ for(const r of routes){
+  const lane=rectilinearLanes(r.wireId,r.points,bundles,{referenceRoutes:routes,side:r.side});
+  assert.deepEqual(roundedRoute(lane,r.radius).violations,[],r.wireId);
+  assert.ok(lane.slice(1).every((p,i)=>Math.abs(p[0]-lane[i][0])<1e-6||Math.abs(p[1]-lane[i][1])<1e-6),r.wireId);
  }
  const radii=bundleRadiusOverrides(routes,{grid:12.7});
  for(const w of project.wires.filter(w=>routed.has(w.id))){const a=pose(project,w.from),b=pose(project,w.to),base=routePlan(w,a.point,b.point,project.boards,'front','front',{fromDirection:a.direction,toDirection:b.direction}),bundled=routePlan(w,a.point,b.point,project.boards,'front','front',{fromDirection:a.direction,toDirection:b.direction,cornerRadii:radii.get(w.id)});

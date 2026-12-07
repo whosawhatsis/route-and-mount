@@ -117,7 +117,7 @@ Source releases are committed to the private Git repository managed by Sites. Th
 
 Shared bend allowances are local to each physical bundle corner; they do not increase every bend radius along connected circuits. Wires can traverse multiple separate curved bundles. Measured contact spacing fans into conductor lanes after a straight normal exit, and the autorouter reserves clearance beyond the component edge before rounding. Generated hand-route grid adapters reserve bend space as well.
 
-Failed connections with no saved route are dashed unrouted guides, excluded from length estimates and bundle inference. Existing manually routed controls are retained on a failed autoroute. The dense preset's breaker is spaced clear of the intake controller. With the default half-inch grid and 2 mm clearance, the current dense preset routes 23 of 31 connections; 8 require hand routing or placement/grid changes. Short shared spans can still report insufficient lane-transition room; these are not fabrication-ready bundles.
+Failed connections with no saved route are dashed guides and excluded from length estimates and bundles. The dense preset routes all 31 connections at the default grid and clearance. Shared spans are admitted only when the resulting rectilinear lanes meet each wire’s minimum bend radius.
 
 Run `npm test` for the dense-example normal-exit/radius regression, local shared-corner radius checks, multiple curved-bundle traversal and measured-contact conductor geometry.
 
