@@ -47,4 +47,18 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const moved=await window.FIRSTWiring.execute('wiring_get_project');
  assert.notEqual((moved.project||moved).parts.find(p=>p.id===radio.id).x,radio.x);
 
+ // Start at an open load, finish on a protected PDH output, and set its fuse.
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[{op:'add_part',id:'reverse-load',type:'sparkmax',board:source.board,x:380,y:340}]});
+ const clickPort=(part,port)=>{const target=new Element();target.dataset={part,port};for(const fn of get('#canvas').listeners.pointerdown||[])fn({...event,target});};
+ clickPort('reverse-load','power');
+ assert.match(get('#status').textContent,/Routing Power/);
+ clickPort(source.id,'ch2');
+ assert.equal(get('#manual-breaker-dialog').open,true);
+ get('#manual-breaker').value='40';
+ for(const fn of get('#manual-breaker-form').listeners.submit||[])fn({preventDefault(){}});
+ const reversed=await window.FIRSTWiring.execute('wiring_get_project');
+ const feed=(reversed.project||reversed).wires.find(w=>w.to.part==='reverse-load');
+ assert.deepEqual(feed.from,{part:source.id,port:'ch2'});
+ assert.equal(feed.breakerAmps,40);
+
 });
