@@ -24,3 +24,5 @@
 .trunk-handle{fill:#a0dbc5;stroke:#e9fff6;stroke-width:.8}
 
 .port.valid-target{filter:drop-shadow(0 0 3px #b8ffd7)}.port.valid-target>circle{stroke:#aaffcd;stroke-width:2;fill:#88ffbb44}.port.invalid-target{opacity:.18}.port-fuse text{font-family:system-ui,sans-serif}select option:disabled{color:#8b929b}
+
+.component.opposite-face .port{pointer-events:none}
