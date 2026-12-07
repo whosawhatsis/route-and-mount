@@ -13,7 +13,7 @@ import {attachPartToBoard} from './board-placement.js?v=23';
 import {collapseRouteLoops,simplifyRoutePoints} from './route-editing.js?v=24';
 import {eraseRouteLoops,snapRouteCorner} from './route-loops.js';
 import {moveBoardWithRoutes} from './board-routing.js?v=23';
-import {findWireBundles} from './wire-bundles.js?v=12';
+import {findWireBundles} from './wire-bundles.js?v=25';
 import {installModuleUI,renderExternalList} from './module-ui.js?v=23';
 import {canCapabilities,validateCANSettings,canIdIssues} from './can-devices.js?v=12';
 import {makeHarnessExample} from './harness-example.js?v=12';
