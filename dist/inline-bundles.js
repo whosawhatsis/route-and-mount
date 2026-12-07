@@ -1,0 +1,140 @@
+import {createConnectorBank,createTrunk,bankDefinition} from './harness.js?v=15';
+
+const EPS=.05;
+const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const close=(a,b)=>distance(a,b)<EPS;
+const node=([x,y])=>({type:'waypoint',x,y});
+const face=([x,y])=>Math.abs(x)>Math.abs(y)?(x>0?'right':'left'):(y>0?'bottom':'top');
+const orderKey=b=>JSON.stringify([b.side,...[...b.wireIds].sort()]);
+
+function projectPoint(a,b,p){
+ const dx=b[0]-a[0],dy=b[1]-a[1],length=dx*dx+dy*dy;
+ const t=length?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/length)):0;
+ return {point:[a[0]+t*dx,a[1]+t*dy],t};
+}
+
+export function bundleHit(bundle,p){
+ let best=null;
+ for(const span of bundle.sections||[bundle]){
+  for(let i=1;i<span.points.length;i++){
+   const a=span.points[i-1],b=span.points[i],{point}=projectPoint(a,b,p),d=distance(point,p);
+   if(!best||d<best.distance)best={span,point,distance:d};
+  }
+ }
+ return best;
+}
+
+export function setLaneOrder(project,bundle,wireId,index,initial=bundle.wireIds){
+ const order=initial.filter(id=>id!==wireId);
+ order.splice(index,0,wireId);
+ (project.bundleLaneOrder??={})[orderKey(bundle)]=order;
+}
+
+export function applyLaneOrder(project,bundle,gap=.6){
+ const order=project.bundleLaneOrder?.[orderKey(bundle)];
+ if(!Array.isArray(order)||order.length!==bundle.members.length||new Set(order).size!==order.length||
+  !order.every(id=>bundle.wireIds.includes(id)))return bundle;
+ const byId=new Map(bundle.members.map(m=>[m.wireId,m]));
+ bundle.laneReference=bundle.members[0].wireId;
+ let cursor=-bundle.totalWidth/2;
+ bundle.members=order.map(id=>{
+  const {width}=byId.get(id),offset=cursor+width/2;
+  cursor+=width+gap;
+  return{wireId:id,width,offset};
+ });
+ bundle.wireIds=[...order];
+ if(bundle.commonWireIds)bundle.commonWireIds=order.filter(id=>bundle.commonWireIds.includes(id));
+ for(const section of bundle.sections||[]){
+  section.laneReference=section.members[0]?.wireId;
+  section.members=bundle.members.filter(m=>section.wireIds.includes(m.wireId));
+  section.wireIds=section.members.map(m=>m.wireId);
+ }
+ return bundle;
+}
+
+// Interpolate the two selected points into the route without moving its corners.
+function cutRoute(points,p){
+ for(let i=1;i<points.length;i++){
+  const {point,t}=projectPoint(points[i-1],points[i],p);
+  if(close(point,p))return{index:i-1+t};
+ }
+ return null;
+}
+
+function clean(points){
+ const result=[];
+ for(const p of points){
+  if(result.length&&close(result.at(-1),p))continue;
+  const a=result.at(-2),b=result.at(-1);
+  if(a&&close(projectPoint(a,p,b).point,b))result.pop();
+  result.push(p);
+ }
+ return result;
+}
+
+function splitRoute(points,a,b){
+ const first=cutRoute(points,a),last=cutRoute(points,b);
+ if(!first||!last||Math.abs(first.index-last.index)<1e-6)return null;
+ const reversed=first.index>last.index,lo=reversed?last:first,hi=reversed?first:last;
+ const middle=clean([reversed?b:a,...points.filter((_,i)=>i>lo.index&&i<hi.index),reversed?a:b]);
+ return{
+  reversed,
+  middle:reversed?[...middle].reverse():middle,
+  before:points.filter((_,i)=>i>0&&i<lo.index).map(node),
+  after:points.filter((_,i)=>i>hi.index&&i<points.length-1).map(node)
+ };
+}
+
+function placeBank(bank,board,point,worldFace,paired){
+ const localFace=bank.side==='back'&&['left','right'].includes(worldFace)?(worldFace==='left'?'right':'left'):worldFace;
+ bank.bank.face=localFace;
+ const def=bankDefinition(bank),port=def.ports.find(p=>p.id==='trunk');
+ const x=bank.side==='back'?def.w-port.x:port.x;
+ bank.x=point[0]-board.x-(paired?x:def.w/2);
+ bank.y=point[1]-board.y-(paired?port.y:def.h/2);
+}
+
+export function addInlineConnector(source,{boardId,side,point,direction,wireIds,routes}){
+ const board=source.boards.find(b=>b.id===boardId);
+ const wires=wireIds.map(id=>source.wires.find(w=>w.id===id));
+ if(!board||wires.length<2||wires.some(w=>!w||w.harness||w.bankBreakout||w.cable||
+  !['power','can'].includes(w.kind)||w.construction&&!['pair','twisted'].includes(w.construction)))
+  throw Error('Choose a bundle of ungrouped power or CAN pairs.');
+ const slots=wires.map((w,i)=>({id:'slot-'+(i+1),kind:w.kind,awg:w.awg,label:w.name}));
+ const pitch=Math.max(6,...routes.filter(r=>wireIds.includes(r.wireId)).map(r=>(r.width||0)+1)),depth=7;
+ const {project,bank}=createConnectorBank(source,{name:'Inline connector',board:boardId,side,bank:{slots,pitch,depth}});
+ bank.inlineConnector={wireIds:[...wireIds]};
+ placeBank(bank,board,point,face(direction),false);
+ for(const peer of project.parts.filter(p=>p!==bank&&p.side===side&&p.inlineConnector&&
+  wireIds.length===p.inlineConnector.wireIds.length&&wireIds.every(id=>p.inlineConnector.wireIds.includes(id))&&
+  !project.trunks?.some(t=>t.fromBank===p.id||t.toBank===p.id))){
+  const peerBoard=project.boards.find(b=>b.id===peer.board),def=bankDefinition(peer);
+  const origin=[peerBoard.x+peer.x+def.w/2,peerBoard.y+peer.y+def.h/2];
+  if(distance(origin,point)<depth*2)continue;
+  const spans=wires.map(w=>{
+   const pieces=routes.filter(r=>r.wireId===w.id);
+   return pieces.length===1&&pieces[0].side===side?splitRoute(pieces[0].points,origin,point):null;
+  });
+  const shared=spans[0]?.middle;
+  if(!shared||spans.some(s=>!s||s.middle.length!==shared.length||s.middle.some((p,i)=>!close(p,shared[i]))))continue;
+  const reverse=spans[0].reversed,a=reverse?bank:peer,b=reverse?peer:bank,path=reverse?[...shared].reverse():shared;
+  const partBy=id=>project.parts.find(p=>p.id===id);
+  if(wires.some(w=>![a.board,b.board].includes(partBy(w.from.part).board)||![a.board,b.board].includes(partBy(w.to.part).board)||
+   a.board!==b.board&&partBy(w.from.part).board===partBy(w.to.part).board))continue;
+  if(a.board!==b.board&&wires.some((w,i)=>(spans[i].reversed!==reverse)!==(partBy(w.from.part).board===b.board)))continue;
+  // Match the existing bundle order at both banks.
+  peer.bank.slots=structuredClone(slots);
+  placeBank(a,project.boards.find(x=>x.id===a.board),path[0],face(path[1].map((n,i)=>n-path[0][i])),true);
+  placeBank(b,project.boards.find(x=>x.id===b.board),path.at(-1),face(path.at(-2).map((n,i)=>n-path.at(-1)[i])),true);
+  const result=createTrunk(project,{name:'Inline trunk',fromBank:a.id,toBank:b.id,wireIds,points:path.slice(1,-1).map(node)});
+  result.trunk.inlineOriginalPoints=structuredClone(result.trunk.points);
+  for(let i=0;i<wires.length;i++){
+   const wire=result.project.wires.find(w=>w.id===wires[i].id),span=spans[i];
+   wire.harness.fromPoints=span.before;
+   wire.harness.toPoints=span.after;
+   if(a.board===b.board&&span.reversed!==reverse)wire.harness.inlineReversed=true;
+  }
+  return{...result,bank};
+ }
+ return{project,bank};
+}

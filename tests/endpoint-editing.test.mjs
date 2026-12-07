@@ -16,3 +16,13 @@ test('swapping ports on the same edge slides only the connector lead elbow',()=>
  assert.deepEqual(result.wires[0].points,[{type:'waypoint',x:150,y:20},...project.wires[0].points.slice(1)]);
  assert.deepEqual(result.wires[1].points,[{type:'waypoint',x:160,y:7},project.wires[1].points[1]]);
 });
+
+test('placement accepts protected-feed outputs that also belong to a primary output class',()=>{
+ const project=structuredClone(p),parts=structuredClone(lib),wire=project.wires[0];
+ parts.d.connectionClasses.push({id:'protected-unswitched',kind:'power',ports:['a','b'],maxCurrent:10});
+ wire.fromClass={part:'d',class:'protected-unswitched'};
+ wire.policy={id:'required-feed'};
+ wire.breakerAmps=10;
+ assert.equal(terminationError(project,parts,wire,'from',{part:'d',port:'b'}),null);
+ assert.match(terminationError(project,parts,wire,'from',{part:'d',port:'c'}),/class/);
+});

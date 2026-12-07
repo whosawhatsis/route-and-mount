@@ -15,7 +15,7 @@ export function moveBoardWithRoutes(project,boardId,x,y){
   if(wire.bankBreakout){const breakout=wire.bankBreakout,local=parts.get(breakout.bank)?.board||(breakout.direction==='from'?from:to);add(breakout.points,breakout,[local],local);if(local===boardId)clearOwners.add(wire);}
  }
  for(const stub of project.externalConnections||[]){const local=partBoard(stub.localBank)||partBoard(stub.local);if(stub.breakout){add(stub.breakout.points,stub.breakout,[local],local);if(local===boardId)clearOwners.add(stub);}}
- for(const trunk of project.trunks||[]){const from=parts.get(trunk.fromBank)?.board,to=parts.get(trunk.toBank)?.board;add(trunk.points,trunk,[from,to]);}
+ for(const trunk of project.trunks||[]){const from=parts.get(trunk.fromBank)?.board,to=parts.get(trunk.toBank)?.board;add(trunk.points,trunk,[from,to]);if(trunk.inlineOriginalPoints)add(trunk.inlineOriginalPoints,trunk,[from,to]);}
  // Check imported explicit ownership before changing any coordinate or owner metadata.
  for(const {points} of entries)for(const point of points){if(!point||point.type==='via')continue;if(!Number.isFinite(point.x)||!Number.isFinite(point.y))throw Error('Route waypoints need finite global XY coordinates.');if(point.board!==undefined&&point.board!==null&&(typeof point.board!=='string'||!boardIds.has(point.board)))throw Error(`Waypoint refers to unknown board "${point.board}".`);}
  const moved=new WeakSet();

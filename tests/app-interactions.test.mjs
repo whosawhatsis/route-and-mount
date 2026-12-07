@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 class Element{
  constructor(id=''){this.id=id;this.dataset={};this.value='';this.innerHTML='';this.textContent='';this.checked=true;this.style={};this.listeners={};this.classList={toggle(){},add(){},remove(){},contains(){return false;}};}
- addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(){}getAttribute(){return null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='button'&&this.button)return this;return null;}
+ addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(){}getAttribute(){return null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='button'&&this.button)return this;return null;}
 }
 test('app renders, highlights valid terminations, picks up occupied ports and selects fuse gauges',async()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
@@ -15,7 +15,10 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const port=new Element();port.dataset={part:w.to.part,port:w.to.port};
  const event={button:0,target:port,clientX:100,clientY:100,pointerId:1,preventDefault(){}};
  for(const fn of get('#canvas').listeners.pointerdown||[])fn(event);
- assert.match(get('#status').textContent,/picked up/);assert.match(get('#canvas').innerHTML,/valid-target/);assert.match(get('#canvas').innerHTML,/picked-up-wire/);
+ assert.match(get('#status').textContent,/picked up/);assert.match(get('#canvas').innerHTML,/valid-target/);
+ for(const fn of get('#canvas').listeners.pointermove||[])fn({...event,clientX:155,clientY:130});
+ const preview=get('#canvas').innerHTML.split('picked-up-wire')[1].split('</g>')[0];
+ assert.match(preview,/class="route-hit" d="[^"]* A/);
  for(const fn of get('document').listeners.keydown||[])fn({key:'Escape',target:new Element(),preventDefault(){}});
  assert.doesNotMatch(get('#canvas').innerHTML,/picked-up-wire/);
  const source=project.parts.find(p=>p.type==='pdh'),motor=project.parts.find(p=>p.type==='sparkmax');
@@ -98,7 +101,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.ok(feeds[0].points.length);
 
  // Three CAN pairs join and leave a shared grid run at staggered points.
- const stack=[];
+ const stack=[{op:'update_board',id:source.board,height:800}];
  for(let i=0;i<3;i++){
   const from=`stack-${i}-from`,to=`stack-${i}-to`,name=`Stacked CAN ${i}`;
   stack.push({op:'add_part',id:from,type:'sparkmax',board:source.board,x:40+i*30,y:400+i*40,angle:180},
@@ -112,5 +115,35 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  }))});
  assert.match(get('#bundle-list').innerHTML,/Shared bundle \d+ · 3 wire sets/);
  assert.match(get('#canvas').innerHTML,/Shared bundle · 3 wire sets/);
+
+ const match=get('#canvas').innerHTML.match(/data-bundle="(bundle:front:x:560:[^"]+)"/);
+ assert.ok(match);
+ const hit=new Element();hit.dataset.bundle=match[1];
+ const pointer=(kind,x,y)=>{for(const fn of get('#canvas').listeners[kind]||[])fn({...event,target:hit,clientX:x,clientY:y});};
+ pointer('pointerdown',235,555);
+ pointer('pointermove',235,567);
+ pointer('pointerup',235,567);
+ const ordered=await window.FIRSTWiring.execute('wiring_get_project');
+ assert.equal(Object.keys((ordered.project||ordered).bundleLaneOrder).length,1);
+ const doubleTap=x=>{for(let i=0;i<2;i++){pointer('pointerdown',x,560);pointer('pointerup',x,560);}};
+ doubleTap(220);
+ assert.match(get('#status').textContent,/Inline connector added/);
+ doubleTap(260);
+ assert.match(get('#status').textContent,/Inline connectors joined/);
+ const joined=await window.FIRSTWiring.execute('wiring_get_project');
+ const inline=(joined.project||joined).trunks.find(t=>t.name==='Inline trunk');
+ assert.deepEqual(inline.wireIds,Object.values((ordered.project||ordered).bundleLaneOrder)[0]);
+ assert.match(get('#canvas').innerHTML,/data-trunk=/);
+ const bankPart=new Element();bankPart.dataset.part=inline.fromBank;
+ for(const fn of get('#canvas').listeners.pointerdown||[])fn({...event,target:bankPart});
+ for(const fn of get('#canvas').listeners.pointerup||[])fn();
+ const remove=new Element('delete');remove.button=true;
+ for(const fn of get('document').listeners.click||[])await fn({target:remove});
+ const restored=await window.FIRSTWiring.execute('wiring_get_project'),restoredProject=restored.project||restored;
+ assert.ok(!restoredProject.trunks.some(t=>t.id===inline.id));
+ assert.ok(!restoredProject.parts.some(p=>p.id===inline.fromBank));
+ assert.ok(inline.wireIds.every(id=>restoredProject.wires.some(w=>w.id===id&&!w.harness)));
+ assert.match(get('#canvas').innerHTML,/Shared bundle · 3 wire sets/);
+
 
 });

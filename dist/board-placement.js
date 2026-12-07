@@ -1,4 +1,4 @@
-import {circuitBreakouts} from './harness.js?v=14';
+import {circuitBreakouts} from './harness.js?v=15';
 // Keep the world pose when changing the panel that owns a component.
 export function attachPartToBoard(project,partId,boardId){
  const part=project.parts.find(p=>p.id===partId),before=project.boards.find(b=>b.id===part?.board),after=project.boards.find(b=>b.id===boardId);

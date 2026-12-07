@@ -20,7 +20,7 @@ export function bankDefinition(partOrConfig){
  return{name:partOrConfig.name||'Removable connector bank',category:'Connectors',w,h,ports,retiredPorts,color:'#a6afb9',outline:[[0,0],[w,0],[w,h],[0,h]],accuracy:'Schematic paired connector bank · provisional assembly dimensions',verifiedEnvelope:false,verifiedPorts:false,geometryNote:'15.9 mm pitch / 27.8 mm depth defaults are provisional planning dimensions; verify selected connector assembly before fabrication.'};
 }
 // On one board, logical from/to maps deterministically to bank A/B.
-function orientation(p,w,a,b){const source=find(p.parts,w.from.part,'Wire source'),target=find(p.parts,w.to.part,'Wire destination');if(source.board===a.board&&target.board===b.board)return false;if(source.board===b.board&&target.board===a.board)return true;fail(`Circuit ${w.id} must connect the two bank boards.`);}
+function orientation(p,w,a,b){const source=find(p.parts,w.from.part,'Wire source'),target=find(p.parts,w.to.part,'Wire destination');if(source.board===a.board&&target.board===b.board)return a.board===b.board&&w.harness?.inlineReversed===true;if(source.board===b.board&&target.board===a.board)return true;fail(`Circuit ${w.id} must connect the two bank boards.`);}
 function banks(p,t){const a=find(p.parts,t.fromBank,'From bank'),b=find(p.parts,t.toBank,'To bank');if(a.type!=='connector-bank'||b.type!=='connector-bank')fail('Trunk endpoints must be connector-bank components.');if(a.id===b.id)fail('Trunk endpoints must be distinct connector-bank components.');return[a,b];}
 function mapSlots(p,t){const [a,b]=banks(p,t),slotIds=t.wireIds.map((_,i)=>a.bank?.slots?.[i]?.id||b.bank?.slots?.[i]?.id||'slot-'+(i+1));for(const bank of [a,b]){const prior=bank.bank?.slots||[];bank.bank={...config(bank),slots:t.wireIds.map((id,i)=>{const w=find(p.wires,id,'Circuit');return{id:slotIds[i],label:w.name||w.id,kind:w.kind,awg:String(w.awg??(w.kind==='power'?12:22)),connector:prior[i]?.connector||'powerpole'};})};}for(let i=0;i<t.wireIds.length;i++){const w=find(p.wires,t.wireIds[i],'Circuit');orientation(p,w,a,b);const old=w.harness;const saved=w.bankBreakout;if(saved&&![a.id,b.id].includes(saved.bank))fail(`Circuit ${w.id} has a preserved breakout; use its copied connector bank.`);w.harness={...clone(old||{}),trunk:t.id,slot:slotIds[i],fromPoints:clone(old?.fromPoints||[]),toPoints:clone(old?.toPoints||[]),fromBreaks:clone(old?.fromBreaks||[]),toBreaks:clone(old?.toBreaks||[])};if(saved){const reversed=orientation(p,w,a,b),section=saved.bank===(reversed?b.id:a.id)?'from':'to';w.harness[section+'Points']=clone(saved.points||[]);w.harness[section+'Breaks']=clone(saved.breaks||[]);if(saved.routing)w.harness[section+'Routing']=saved.routing;delete w.bankBreakout;}}}
 function routeArrays(points,breaks,label,project){if(!Array.isArray(points)||!Array.isArray(breaks))fail(`${label} points and breaks must be arrays.`);if(points.length>1000||breaks.length>1000)fail(`${label} route arrays must contain at most 1000 entries.`);for(const p of points){if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||Math.abs(p.x)>1e6||Math.abs(p.y)>1e6||!['waypoint','via'].includes(p.type))fail(`${label} has an invalid route point.`);if(p.type==='via'){find(project.boards,p.board,'Via board');if(!Number.isFinite(p.diameter)||p.diameter<=0||p.diameter>500)fail(`${label} via diameter must be positive and at most 500 mm.`);}}for(const b of breaks)if(!Number.isInteger(b)||b<0||b>points.length)fail(`${label} has an invalid break index.`);}
@@ -43,7 +43,38 @@ export function createTrunk(source,options){
  const[a,b]=banks(p,t);if(a.bank?.slots?.length&&b.bank?.slots?.length&&a.bank.slots.some((slot,i)=>slot.id!==b.bank.slots[i]?.id))fail('Both banks must use matching ordered slot IDs.');for(const bank of[a,b]){if((p.trunks||[]).some(old=>[old.fromBank,old.toBank].includes(bank.id)))fail(`Bank ${bank.id} is already occupied by a trunk.`);const slots=checkBank(bank).slots;if(slots.length&&(slots.length!==t.wireIds.length||slots.some((s,i)=>{const w=find(p.wires,t.wireIds[i],'Circuit');return s.kind!==w.kind||String(s.awg)!==String(w.awg??(w.kind==='power'?12:22));})))fail(`Bank ${bank.id} slots are incompatible with the requested circuit order.`);}
  for(const id of t.wireIds)if(find(p.wires,id,'Circuit').harness)fail(`Circuit ${id} already belongs to a trunk.`);p.trunks??=[];p.trunks.push(t);mapSlots(p,t);validateHarnesses(p);return{project:p,trunk:t};
 }
-export function detachTrunk(source,trunkId){const p=clone(source),trunk=find(p.trunks||[],trunkId,'Trunk');p.trunks=p.trunks.filter(t=>t.id!==trunkId);for(const w of p.wires)if(w.harness?.trunk===trunkId)delete w.harness;validateHarnesses(p);return{project:p,trunk};}
+export function detachTrunk(source,trunkId){
+ const p=clone(source),trunk=find(p.trunks||[],trunkId,'Trunk');
+ const pair=banks(p,trunk),rerouted=trunk.inlineOriginalPoints&&JSON.stringify(trunk.inlineOriginalPoints)!==JSON.stringify(trunk.points);
+ const contact=bank=>{
+  const def=bankDefinition(bank),port=def.ports.find(port=>port.id==='trunk');
+  return{def,x:bank.side==='back'?def.w-port.x:port.x,y:port.y};
+ };
+ if(rerouted&&(!trunk.breaks?.length)&&!trunk.points.some(p=>p.type==='via')){
+  const contacts=pair.map(bank=>{
+   const {x,y}=contact(bank),board=find(p.boards,bank.board,'Bank board'),angle=(bank.angle||0)*Math.PI/180;
+   return{type:'waypoint',x:board.x+bank.x+x*Math.cos(angle)-y*Math.sin(angle),y:board.y+bank.y+x*Math.sin(angle)+y*Math.cos(angle)};
+  });
+  const shared=[contacts[0],...trunk.points,contacts[1]];
+  for(const wire of p.wires.filter(w=>w.harness?.trunk===trunkId)){
+   const {fromPoints,toPoints,fromBreaks,toBreaks}=wire.harness;
+   if(fromBreaks.length||toBreaks.length||fromPoints.length+toPoints.length+shared.length>1000)continue;
+   const center=orientation(p,wire,...pair)?[...shared].reverse():shared;
+   wire.points=clone([...fromPoints,...center,...toPoints]);
+   wire.breaks=[];
+   delete wire.routing;
+  }
+ }
+ p.trunks=p.trunks.filter(t=>t.id!==trunkId);
+ for(const bank of pair){
+  if(!bank.inlineConnector)continue;
+  const {x,y,def}=contact(bank);
+  bank.x+=x-def.w/2;
+  bank.y+=y-def.h/2;
+ }
+ for(const w of p.wires)if(w.harness?.trunk===trunkId)delete w.harness;
+ validateHarnesses(p);return{project:p,trunk};
+}
 export function reorderTrunk(source,trunkId,wireIds){const p=clone(source),trunk=find(p.trunks||[],trunkId,'Trunk');if(!Array.isArray(wireIds))fail('Circuit order must be an array.');unique(wireIds,'Circuit order');if(wireIds.length!==trunk.wireIds.length||wireIds.some(id=>!trunk.wireIds.includes(id)))fail('New order must contain exactly the existing trunk circuits.');trunk.wireIds=clone(wireIds);mapSlots(p,trunk);validateHarnesses(p);return{project:p,trunk};}
 export function circuitBreakouts(project,wireOrId){const w=typeof wireOrId==='string'?find(project.wires,wireOrId,'Circuit'):wireOrId;if(!w.harness)return null;const trunk=find(project.trunks||[],w.harness.trunk,'Trunk'),[a,b]=banks(project,trunk),reversed=orientation(project,w,a,b),inner=part=>({part:part.id,port:w.harness.slot+'-in'});return{trunk:trunk.id,slot:w.harness.slot,reversed,from:inner(reversed?b:a),to:inner(reversed?a:b),fromBank:inner(a),toBank:inner(b)};}
 
