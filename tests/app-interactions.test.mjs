@@ -33,4 +33,18 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  for(const fn of get('document').listeners.keydown||[])fn({key:'Escape',target:new Element(),preventDefault(){}});
  const cancelled=await window.FIRSTWiring.execute('wiring_get_project');assert.deepEqual((cancelled.project||cancelled).wires,current.wires);
 
+ // The starter radio is mounted on the back, and its ghost remains editable.
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[{op:'move_part',id:radio.id,x:radio.x,y:radio.y,side:'back'}]});
+ get('#layer').value='front';
+ for(const fn of get('#layer').listeners.change||[])fn();
+ assert.match(get('#canvas').innerHTML,/class="component opposite-face back-side/);
+ const ghost=new Element();ghost.dataset={part:radio.id,port:spare.id};
+ for(const fn of get('#canvas').listeners.pointerdown||[])fn({...event,target:ghost});
+ assert.match(get('#inspector').innerHTML,/VH-109/);
+ assert.match(get('#inspector').innerHTML,/id="delete"/);
+ for(const fn of get('#canvas').listeners.pointermove||[])fn({...event,target:ghost,clientX:130});
+ for(const fn of get('#canvas').listeners.pointerup||[])fn();
+ const moved=await window.FIRSTWiring.execute('wiring_get_project');
+ assert.notEqual((moved.project||moved).parts.find(p=>p.id===radio.id).x,radio.x);
+
 });
