@@ -1,4 +1,4 @@
-import {findWireBundles} from './wire-bundles.js?v=11';
+import {findWireBundles} from './wire-bundles.js?v=12';
 const EPS=1e-7,near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<=.050001;
 const axis=(a,b)=>Math.abs(a[0]-b[0])<EPS&&Math.abs(a[1]-b[1])>EPS?'y':Math.abs(a[1]-b[1])<EPS&&Math.abs(a[0]-b[0])>EPS?'x':null;
 /** Shared centerline radii reserve the full union of conductor lanes. No route,

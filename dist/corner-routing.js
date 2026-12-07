@@ -15,10 +15,27 @@ export function endpointEscape(position,direction,grid=12.7,{lead,minRadius=0}={
  if(Math.abs(dir[0])>EPS&&Math.abs(dir[1])>EPS){const adapter=escape.map(n=>Math.round(n/g)*g);if(!same(escape,adapter)){points.push(adapter);join.splice(0,2,...adapter);}warnings.push('Rotated connector exit follows its exact normal to a grid line before joining global X/Y routing.');}
  return{points,escape:[...escape],gridJoin:[...join],warnings};
 }
+// A perpendicular pair of cardinal connector rays determines both coordinates.
+export function directConnectorCorner(from,to,fromDirection,toDirection,minRadius=0){
+ const a=normal(fromDirection),b=normal(toDirection);
+ const axis=d=>!d?-1:Math.abs(d[0])<EPS?1:Math.abs(d[1])<EPS?0:-1;
+ const x=axis(a),y=axis(b);
+ if(x<0||y<0||x===y)return null;
+ const corner=[...from];corner[x]=to[x];
+ const legs=[(corner[x]-from[x])*a[x],(corner[y]-to[y])*b[y]];
+ return legs.every(length=>length>EPS&&length+EPS>=minRadius)?corner:null;
+}
 export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirection,grid=12.7,lead,minRadius=0}={}){
  if(!Array.isArray(corners)||corners.length>1000)throw Error('Use at most 1,000 explicit routing corners.');
  const explicit=corners.map((p,i)=>({point:xy(p,`Corner ${i+1}`),index:i})),from=endpointEscape(fromXY,fromDirection,grid,{lead,minRadius}),to=endpointEscape(toXY,toDirection,grid,{lead,minRadius}),points=[],controls=[],sourceIndices=[];
  const add=(p,kind,index=null,endpoint=null)=>{if(points.length&&same(points.at(-1),p))return;points.push([...p]);sourceIndices.push(index);controls.push({point:[...p],kind,generated:index===null,locked:kind==='endpoint',sourceIndex:index,...(endpoint?{endpoint}:{})});};
+ const direct=directConnectorCorner(fromXY,toXY,fromDirection,toDirection,minRadius);
+ if(direct&&(!explicit.length||explicit.length===1&&same(explicit[0].point,direct))){
+  add(fromXY,'endpoint',null,'from');
+  add(direct,'corner',explicit[0]?.index??null);
+  add(toXY,'endpoint',null,'to');
+  return {points,controlPoints:points.map(p=>[...p]),controls,sourceIndices,fromEscape:from,toEscape:to,invalidSegments:[],warnings:[]};
+ }
  const normalHint=(p,origin,d)=>{if(!p||!d)return false;const v=p.map((n,i)=>n-origin[i]);return Math.abs(v[0]*d[1]-v[1]*d[0])<EPS&&v[0]*d[0]+v[1]*d[1]>EPS;};
  const fromSaved=normalHint(explicit[0]?.point,fromXY,fromDirection)?explicit.shift():null,toSaved=normalHint(explicit.at(-1)?.point,toXY,toDirection)?explicit.pop():null;
  if(fromSaved){from.points=[xy(fromXY,'Source'),fromSaved.point];from.escape=fromSaved.point;from.gridJoin=fromSaved.point;}

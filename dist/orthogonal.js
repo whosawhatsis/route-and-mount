@@ -1,9 +1,9 @@
-import {endpointEscape} from './corner-routing.js?v=11';
-import {rawDefinition} from './custom-parts.js?v=11';
-import {bankDefinition} from './harness.js?v=11';
-import {harnessWirePieces} from './harness-routing.js?v=11';
-import {bounds,contains,rectangle,transform} from './geometry.js?v=11';
-import {roundedRoute,wireSpec} from './routing.js?v=11';
+import {directConnectorCorner,endpointEscape} from './corner-routing.js?v=12';
+import {rawDefinition} from './custom-parts.js?v=12';
+import {bankDefinition} from './harness.js?v=12';
+import {harnessWirePieces} from './harness-routing.js?v=12';
+import {bounds,contains,rectangle,transform} from './geometry.js?v=12';
+import {roundedRoute,wireSpec} from './routing.js?v=12';
 const EPS=1e-7;
 const equal=(a,b)=>Math.abs(a[0]-b[0])<EPS&&Math.abs(a[1]-b[1])<EPS;
 const norm=d=>{const l=Math.hypot(...(d||[0,0]));return l>EPS?d.map(n=>Math.abs(n/l)<EPS?0:n/l):[0,0];};
@@ -105,7 +105,7 @@ function placedDefinition(part,library){
  const d=part.type==='connector-bank'?bankDefinition(part):rawDefinition(part,library);if(!d)throw Error(`Unknown part type ${part.type}.`);const w=part.w??d.w,h=part.h??d.h,back=part.side==='back',fx=x=>back?w-x*w/d.w:x*w/d.w;
  return{...d,w,h,outline:(d.outline||rectangle(d.w,d.h)).map(([x,y])=>[fx(x),y*h/d.h]),ports:d.ports.map(p=>({...p,x:fx(p.x),y:p.y*h/d.h,dx:back?-(p.dx||0):p.dx||0,dy:p.dy||0}))};
 }
-function endpoint(project,library,end){
+export function endpoint(project,library,end){
  const part=project.parts.find(p=>p.id===end.part),board=part&&project.boards.find(b=>b.id===part.board);if(!part||!board)throw Error('Connection refers to a missing component or board.');
  const d=placedDefinition(part,library),port=d.ports.find(p=>p.id===end.port);if(!port)throw Error(`${part.name}: connector ${end.port} does not exist.`);
  const local=nearestEdgeDirection(port,d),direction=transform(local,0,0,part.angle),position=transform([port.x,port.y],board.x+part.x,board.y+part.y,part.angle),edgeDistance=local[0]===-1?port.x:local[0]===1?d.w-port.x:local[1]===-1?port.y:d.h-port.y;
@@ -119,26 +119,30 @@ function autorouteHarnesses(input,library,options){
  for(const w of input.wires){if(wanted&&!wanted.has(w.id))continue;const ids=[...mapping].filter(([,m])=>m.id===w.id).map(([id])=>id),failed=ids.filter(id=>!success.has(id));if(failed.length)report.failed.push({id:w.id,reason:failed.map(id=>`${mapping.get(id).section?mapping.get(id).section+' breakout: ':''}${failures.get(id)||'Route was not completed.'}`).join(' ')});else report.routed.push(w.id);}
  return{project,report};
 }
-function gridEscape(end,target,grid,radius,padding,signOverride){
- const out=endpointEscape(end.position,end.direction,grid,{lead:Math.max(end.edgeDistance,0)+padding+radius+5,minRadius:radius}),points=out.points.map(p=>[...p]);
+function gridEscape(end,target,grid,radius,padding,signOverride,extra=0){
+ const out=endpointEscape(end.position,end.direction,grid,{lead:Math.max(Math.max(end.edgeDistance,0)+padding,radius+5)+extra,minRadius:radius}),points=out.points.map(p=>[...p]);
  if(points.length===2&&!points[1].every(n=>Math.abs(n/grid-Math.round(n/grid))<1e-6))points.push([...points[1]]);
  if(points.length>2){const escape=points[1],axis=Math.abs(escape[0]/grid-Math.round(escape[0]/grid))<1e-6?1:0,sign=signOverride||Math.sign(target.position[axis]-escape[axis])||1,join=[...escape],distance=Math.max(2*radius+.01,grid);join[axis]=sign>0?Math.ceil((escape[axis]+distance)/grid)*grid:Math.floor((escape[axis]-distance)/grid)*grid;points[2]=join;}
  const previous=points.at(-2),join=points.at(-1),direction=norm([join[0]-previous[0],join[1]-previous[1]]);return{points,join,direction,travel:Math.hypot(join[0]-previous[0],join[1]-previous[1]),warnings:out.warnings};
 }
 function routedGridCandidate(a,b,obstacles,settings){
  const {grid,minRadius:radius,clearance:padding}=settings;
+ const blockers=new Set();
  let last='No clear grid path between connector escapes.';
+ const expanded=obstacles.map(o=>box(o,padding));
+ const offsets=[[0,0],[1,0],[0,1],[1,1],[2,0],[0,2],[2,1],[1,2],[2,2]];
+ for(const [fromStep,toStep] of offsets)
  for(const signs of[[0,0],[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1],[-1,1],[1,-1]]){
-  const from=gridEscape(a,b,grid,radius,padding,signs[0]),to=gridEscape(b,a,grid,radius,padding,signs[1]);
-  const expanded=obstacles.map(o=>box(o,padding));let blocked=false;
-  for(const [escape,own] of[[from,a.part.id],[to,b.part.id]])for(let i=1;i<escape.points.length;i++)if(collides(escape.points[i-1],escape.points[i],expanded,i===1?[own]:[])){blocked=true;break;}
+  const from=gridEscape(a,b,grid,radius,padding,signs[0],fromStep*grid),to=gridEscape(b,a,grid,radius,padding,signs[1],toStep*grid);
+  let blocked=false;
+  for(const [escape,own] of[[from,a.part.id],[to,b.part.id]])for(let i=1;i<escape.points.length;i++){const hit=expanded.find(o=>collides(escape.points[i-1],escape.points[i],[o],i===1?[own]:[]));if(hit){blockers.add(hit.id);blocked=true;break;}}
   if(blocked){last='Connector normal/grid escape is obstructed.';continue;}
   const core=routeLeg(from.join,to.join,expanded,{...settings,startDirection:from.direction,endDirection:to.direction,fromTravel:from.travel,toTravel:to.travel});if(!core)continue;
   const points=compact([...from.points,...core.slice(1),...to.points.slice(0,-1).reverse()],[from.points[1],to.points[1]]);
   const rounded=roundedRoute(points,radius);if(rounded.violations.length){last='Insufficient room for minimum-radius connector/grid adapters.';continue;}
   return{points,blocked:false,warnings:[...new Set([...from.warnings,...to.warnings])]};
  }
- return{points:[],blocked:true,warnings:[last]};
+ return{points:[],blocked:true,warnings:[last+(blockers.size?' Blocking footprints: '+[...blockers].join(', ')+'.':'')]};
 }
 export function autorouteProject(input,library,options={}){
  if(!options._breakoutsExpanded&&input.wires.some(w=>w.harness))return autorouteHarnesses(input,library,options);
@@ -159,8 +163,11 @@ export function autorouteProject(input,library,options={}){
    const sameBoard=a.board.id===b.board.id,allowedPoint=sameBoard?p=>contains([p[0]-a.board.x,p[1]-a.board.y],a.board.outline)&&!(a.board.holes||[]).some(h=>contains([p[0]-a.board.x,p[1]-a.board.y],h)):null;
    const corridors=options.bundle===false?[]:occupied.slice(-24).flatMap(o=>{const spacing=o.halfWidth+halfWidth+1,p=o.a,q=o.b;return Math.abs(p[0]-q[0])<EPS?[[[p[0]-spacing,p[1]],[q[0]-spacing,q[1]]],[[p[0]+spacing,p[1]],[q[0]+spacing,q[1]]]]:[[[p[0],p[1]-spacing],[q[0],q[1]-spacing]],[[p[0],p[1]+spacing],[q[0],q[1]+spacing]]];});
    let result=null,lastReason='No feasible route.';
-   for(const attempt of[{corridors,occupied:options.bundle===false?[]:occupied,bendPenalty:18},{corridors:[],occupied:[],bendPenalty:55},{corridors:[],occupied:[],bendPenalty:150}]){
-    const candidate=routedGridCandidate(a,b,obstacles,{clearance:padding,grid:options.grid??12.7,...attempt,halfWidth,allowedPoint,minRadius:spec.centerRadius});
+   const direct=directConnectorCorner(a.position,b.position,a.direction,b.direction,spec.centerRadius);
+   const directObstacles=obstacles.map(o=>box(o,padding));
+   const directClear=direct&&!collides(a.position,direct,directObstacles,[a.part.id])&&!collides(direct,b.position,directObstacles,[b.part.id]);
+   for(const attempt of[...(directClear?[null]:[]),{corridors,occupied:options.bundle===false?[]:occupied,bendPenalty:18},{corridors:[],occupied:[],bendPenalty:55},{corridors:[],occupied:[],bendPenalty:150}]){
+    const candidate=attempt===null?{points:[a.position,direct,b.position],warnings:[],blocked:false}:routedGridCandidate(a,b,obstacles,{clearance:padding,grid:options.grid??12.7,...attempt,halfWidth,allowedPoint,minRadius:spec.centerRadius});
     if(candidate.blocked){lastReason=candidate.warnings.join(' ');continue;}
     const rounded=roundedRoute(candidate.points,spec.centerRadius);
     if(rounded.violations.length){lastReason='Insufficient room for the selected minimum bend radius.';continue;}
