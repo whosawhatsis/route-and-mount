@@ -1,8 +1,8 @@
-import {policyRecipes} from './power-policies.js?v=9';
-import {library,demo} from './library.js?v=9';
-import {rectangle} from './geometry.js?v=9';
-import {buildConnections,reassignClassOutputs} from './connections.js?v=9';
-import {autorouteProject} from './orthogonal.js?v=9';
+import {policyRecipes} from './power-policies.js?v=10';
+import {library,demo} from './library.js?v=10';
+import {rectangle} from './geometry.js?v=10';
+import {buildConnections,reassignClassOutputs} from './connections.js?v=10';
+import {autorouteProject} from './orthogonal.js?v=10';
 
 export function makeExample(kind='dense',route=true){
  if(kind==='starter')return{project:demo(),report:{routed:[],failed:[]}};
@@ -12,7 +12,7 @@ export function makeExample(kind='dense',route=true){
  const p={version:2,name:split?'Dense split-board assembly':'Dense 24 × 18 in layout',boards:split?[main,control]:[main],parts:[],wires:[]};
  const add=(id,type,name,x,y,angle=0,board=main.id)=>{const d=library[type];if(!d)throw Error('Example needs '+type);p.parts.push({id,type,name,board,x:x+(angle===90?d.h:0),y,angle,side:'front'});};
  if(split){add('pdh','pdh','Power distribution',155,145);add('core','systemcore','SystemCore',50,35,0,control.id);add('radio','radio','Field radio',60,135,0,control.id);add('rpm','rpm','Radio power module',35,225,0,control.id);add('ph','ph','Pneumatic hub',130,230,0,control.id);add('breaker','breaker','Main breaker',20,25);add('canivore','canivore','CANivore',20,90);}
- else{add('pdh','pdh','Power distribution',190,150);add('core','systemcore','SystemCore',25,30);add('radio','radio','Field radio',450,25);add('rpm','rpm','Radio power module',470,100);add('ph','ph','Pneumatic hub',470,170);add('breaker','breaker','Main breaker',210,30);add('canivore','canivore','CANivore',320,30);}
+ else{add('pdh','pdh','Power distribution',190,150);add('core','systemcore','SystemCore',25,30);add('radio','radio','Field radio',450,25);add('rpm','rpm','Radio power module',470,100);add('ph','ph','Pneumatic hub',470,170);add('breaker','breaker','Main breaker',210,10);add('canivore','canivore','CANivore',320,30);}
  for(let i=0;i<8;i++)add('spark-'+(i+1),'sparkmax',['Drive FL','Steer FL','Drive FR','Steer FR','Drive RL','Steer RL','Drive RR','Steer RR'][i],(split?25:45)+(split?51:64)*i,split?335:320,90);
  const flex=split?[[200,35],[300,35],[20,160],[20,240]]:[[210,75],[320,75],[30,160],[30,240]];
  flex.forEach(([x,y],i)=>add('flex-'+(i+1),'sparkflex',['Intake','Indexer','Shooter','Climber'][i],x,y));

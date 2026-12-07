@@ -14,7 +14,8 @@ test('agent edits are atomic and output assignment waits for autoroute',()=>{
  const routed=applyProjectActions(source,library,[{op:'autoroute',clearance:2}]);
  assert.equal(routed.project.wires.filter(w=>!w.from.port).length,0);
  assert.equal(source.wires.filter(w=>!w.from.port).length,16);
- assert.ok(routed.reports.at(-1).routed.length>=25);
+ assert.ok(routed.reports.at(-1).routed.length>=20);
+ assert.equal(routed.reports.at(-1).routed.length+routed.reports.at(-1).failed.length,routed.project.wires.length);
  assert.throws(()=>applyProjectActions(source,library,[{op:'move_part',id:'core',x:100},{op:'move_part',id:'missing',x:0}]),/Unknown component/);
  assert.equal(source.parts.find(p=>p.id==='core').x,25);
 });

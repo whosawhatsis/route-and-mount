@@ -112,3 +112,11 @@ CAN-copy review is a matrix: original devices are rows, with original ID and one
 Pigeon 2.0 and CANdle are included from vendor dimensions/wiring references; cable-exit anchors remain provisional. CB185-120 uses exact-model vendor-linked CAD for its envelope, with terminal identity explicitly unverified until matched to hardware markings; its inspector supports assigning BAT/LINE versus AUX/LOAD. Optifuse 153120/253120 remain separate exact-model footprints. New starter examples use the 153120 with verified BAT/AUX identity.
 
 Source releases are committed to the private Git repository managed by Sites. This checkout has no GitHub remote, and the connected GitHub search did not find a wiring repository in the user's account; it has not been mirrored to GitHub.
+
+## Dense corner-routing verification
+
+Shared bend allowances are local to each physical bundle corner; they do not increase every bend radius along connected circuits. Wires can traverse multiple separate curved bundles. Measured contact spacing fans into conductor lanes after a straight normal exit, and the autorouter reserves clearance beyond the component edge before rounding. Generated hand-route grid adapters reserve bend space as well.
+
+Failed connections with no saved route are dashed unrouted guides, excluded from length estimates and bundle inference. Existing manually routed controls are retained on a failed autoroute. The dense preset's breaker is spaced clear of the intake controller. With the default half-inch grid and 2 mm clearance, the current dense preset routes 23 of 31 connections; 8 require hand routing or placement/grid changes. Short shared spans can still report insufficient lane-transition room; these are not fabrication-ready bundles.
+
+Run `npm test` for the dense-example normal-exit/radius regression, local shared-corner radius checks, multiple curved-bundle traversal and measured-contact conductor geometry.

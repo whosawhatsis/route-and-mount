@@ -1,31 +1,32 @@
-import {moveCorner} from './corner-editing.js?v=9';
-import {bundleRadiusOverrides} from './bundle-radius.js?v=9';
-import {endpointEscape,nextCornerPath} from './corner-routing.js?v=9';
-import {equivalentPorts,swapEquivalentPort} from './port-swaps.js?v=9';
-import {rawDefinition} from './custom-parts.js?v=9';
-import {twistedPairGeometry} from './twisted-pair.js?v=9';
-import {rotationRingRadius,rotationAtPointer,nextRotationSnap} from './rotation.js?v=9';
-import {attachPartToBoard} from './board-placement.js?v=9';
-import {simplifyRoutePoints} from './route-editing.js?v=9';
-import {moveBoardWithRoutes} from './board-routing.js?v=9';
-import {findWireBundles,applyBundleLanes} from './wire-bundles.js?v=9';
-import {installModuleUI,renderExternalList} from './module-ui.js?v=9';
-import {canCapabilities,validateCANSettings,canIdIssues} from './can-devices.js?v=9';
-import {makeHarnessExample} from './harness-example.js?v=9';
-import {circuitBreakouts,detachTrunk,validateHarnesses} from './harness.js?v=9';
-import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=9';
-import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute} from './harness-ui.js?v=9';
-import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=9';
-import {prepopulatePower} from './power-policies.js?v=9';
-import {library,kinds,demo,definition} from './library.js?v=9';
-import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=9';
-import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=9';
-import {nearestEdgeDirection,orthogonalRoute,autorouteProject} from './orthogonal.js?v=9';
-import {renderComponentArt} from './component-art.js?v=9';
-import {makeExample} from './examples.js?v=9';
-import {reassignClassOutputs,portsCompatible} from './connections.js?v=9';
-import {registerAgentTools} from './agent-control.js?v=9';
-import {parseSVG} from './import-svg.js?v=9';
+import {conductorTrace} from './conductor-geometry.js?v=10';
+import {moveCorner} from './corner-editing.js?v=10';
+import {bundleRadiusOverrides} from './bundle-radius.js?v=10';
+import {endpointEscape,nextCornerPath} from './corner-routing.js?v=10';
+import {equivalentPorts,swapEquivalentPort} from './port-swaps.js?v=10';
+import {rawDefinition} from './custom-parts.js?v=10';
+import {twistedPairGeometry} from './twisted-pair.js?v=10';
+import {rotationRingRadius,rotationAtPointer,nextRotationSnap} from './rotation.js?v=10';
+import {attachPartToBoard} from './board-placement.js?v=10';
+import {simplifyRoutePoints} from './route-editing.js?v=10';
+import {moveBoardWithRoutes} from './board-routing.js?v=10';
+import {findWireBundles,applyBundleLanes} from './wire-bundles.js?v=10';
+import {installModuleUI,renderExternalList} from './module-ui.js?v=10';
+import {canCapabilities,validateCANSettings,canIdIssues} from './can-devices.js?v=10';
+import {makeHarnessExample} from './harness-example.js?v=10';
+import {circuitBreakouts,detachTrunk,validateHarnesses} from './harness.js?v=10';
+import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=10';
+import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute} from './harness-ui.js?v=10';
+import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=10';
+import {prepopulatePower} from './power-policies.js?v=10';
+import {library,kinds,demo,definition} from './library.js?v=10';
+import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=10';
+import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=10';
+import {nearestEdgeDirection,orthogonalRoute,autorouteProject} from './orthogonal.js?v=10';
+import {renderComponentArt} from './component-art.js?v=10';
+import {makeExample} from './examples.js?v=10';
+import {reassignClassOutputs,portsCompatible} from './connections.js?v=10';
+import {registerAgentTools} from './agent-control.js?v=10';
+import {parseSVG} from './import-svg.js?v=10';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),id=()=>crypto.randomUUID();
 let project=validateProject(demo(),library),selected=null,tool='select',placing=null,draft=null,drag=null,view=[-65,-65,892,587],history=[],future=[],tab='parts',units=localStorage.getItem('fw-units')||'in',layer='both',viaMode=false,reconnecting=null,saveTimer,wireSection='from',wireBundles=[],bundleRadii=new Map(),lastRoutePointTap=null;
 try{const saved=localStorage.getItem('fw-project');if(saved)project=validateProject(JSON.parse(saved),library);}catch{toast('Could not restore saved layout. Opening the example.');}
@@ -54,10 +55,10 @@ function clearRoute(w){w=w._owner||w;delete w.routing;delete w.routeFailed;delet
 function wirePoints(w,section=wireSection){w=routeEditor(w,section);return[portPosition(w.from),...w.points.map(n=>resolveNode(n,project.boards)),portPosition(w.to)];}
 function portDirection(end){const p=partBy(end.part),d=definition(p),t=d.ports.find(t=>t.id===end.port);return t?transform(nearestEdgeDirection(t,d),0,0,p.angle):[0,0];}
 function pending(w){return !portPosition(w.from)||!portPosition(w.to);}
-function rawPlan(w){if(w.bankBreakout){const e=routeEditor(w);if(portPosition(e.from)&&portPosition(e.to)){const p=routePlan(e,portPosition(e.from),portPosition(e.to),project.boards,partBy(e.from.part).side||'front',partBy(e.to.part).side||'front',{fromDirection:portDirection(e.from),toDirection:portDirection(e.to),grid:Number($('#grid').value)});p.unknown=true;p.runs.forEach(r=>{r.fromEndpoint=e.from;r.toEndpoint=e.to;r.pointCount=e.points.length;});return p;}}if(w.harness&&!pending(w))return harnessRoutePlan(project,w,library);if(pending(w))return{runs:[],segments:[],violations:[],spec:wireSpec(w),unknown:true,knownLength:0,pending:true};return routePlan(w,portPosition(w.from),portPosition(w.to),project.boards,partBy(w.from.part).side||'front',partBy(w.to.part).side||'front',{fromDirection:portDirection(w.from),toDirection:portDirection(w.to),grid:Number($('#grid').value)});}
-function unbundledPlan(w,useRadius=true){const spec=wireSpec(w),radius=useRadius?bundleRadii.get(w.id):undefined;if(!radius||radius<=spec.centerRadius)return rawPlan(w);const effective={...w,bendRadius:Math.max(spec.minRadius,radius-(spec.count-1)*(spec.od+spec.gap)/2)},p=rawPlan(effective);return{...p,spec,bundledCenterRadius:radius};}
+function rawPlan(w,cornerRadii){if(w.routeFailed&&!w.points?.length&&!w.harness&&!w.bankBreakout)return{runs:[],segments:[],violations:[],spec:wireSpec(w),unknown:true,knownLength:0,unrouted:true};if(w.bankBreakout){const e=routeEditor(w);if(portPosition(e.from)&&portPosition(e.to)){const p=routePlan(e,portPosition(e.from),portPosition(e.to),project.boards,partBy(e.from.part).side||'front',partBy(e.to.part).side||'front',{fromDirection:portDirection(e.from),toDirection:portDirection(e.to),grid:Number($('#grid').value),cornerRadii});p.unknown=true;p.runs.forEach(r=>{r.fromEndpoint=e.from;r.toEndpoint=e.to;r.pointCount=e.points.length;});return p;}}if(w.harness&&!pending(w))return harnessRoutePlan(project,w,library,{cornerRadii,grid:Number($('#grid').value)});if(pending(w))return{runs:[],segments:[],violations:[],spec:wireSpec(w),unknown:true,knownLength:0,pending:true};return routePlan(w,portPosition(w.from),portPosition(w.to),project.boards,partBy(w.from.part).side||'front',partBy(w.to.part).side||'front',{fromDirection:portDirection(w.from),toDirection:portDirection(w.to),grid:Number($('#grid').value),cornerRadii});}
+function unbundledPlan(w,useRadius=true){return rawPlan(w,useRadius?bundleRadii.get(w.id):undefined);}
 function plan(w){const original=unbundledPlan(w);if(!wireBundles.length||!original.runs.length)return original;let delta=0;const p={...original,runs:original.runs.map(run=>{if(run.samples.length>20000)return run;const lanes=applyBundleLanes(w.id,run.samples,wireBundles,{minRadius:original.spec.centerRadius,side:run.side});if(!lanes.points.length)return run;const changed=length(lanes.points);delta+=changed-run.length;return{...run,samples:lanes.points,path:'M'+lanes.points.map(p=>p.join(',')).join(' L'),length:changed,routingWarnings:[...(run.routingWarnings||[]),...lanes.violations.map(v=>v.message)]};})};p.knownLength+=delta;return p;}
-function lengthLabel(w){if(w.bankBreakout)return 'Copied breakout · new trunk required';if(pending(w))return 'Unassigned output · autoroute to assign';const p=plan(w);return (p.unknown?'Known runs: ':'Plan: ')+fmt(p.knownLength)+(p.unknown?' + unknown':'');}
+function lengthLabel(w){if(w.routeFailed&&!w.points?.length&&!w.harness&&!w.bankBreakout)return 'Unrouted · hand routing required';if(w.bankBreakout)return 'Copied breakout · new trunk required';if(pending(w))return 'Unassigned output · autoroute to assign';const p=plan(w);return (p.unknown?'Known runs: ':'Plan: ')+fmt(p.knownLength)+(p.unknown?' + unknown':'');}
 function sideClass(side){return side==='back'?'back-side':'';}
 function sideOpacity(side){return layer==='both'||layer===side?1:.16;}
 function viaNodes(){return project.wires.flatMap(w=>(w.harness?[...w.harness.fromPoints,...w.harness.toPoints]:w.bankBreakout?w.bankBreakout.points:w.points).filter(n=>n.type==='via')).concat((project.externalConnections||[]).flatMap(s=>(s.breakout?.points||[]).filter(n=>n.type==='via')));}
@@ -80,6 +81,7 @@ function issues(){const list=canIdIssues(project,library).map(i=>({ids:i.partIds
 function svgPath(contours){return contours.map(poly=>'M'+poly.map(p=>p.join(',')).join('L')+'Z').join(' ');}
 function renderWire(w){
  if(pending(w)&&!w.bankBreakout)return '';
+ if(w.routeFailed&&!w.points?.length&&!w.harness&&!w.bankBreakout){const a=portPosition(w.from),b=portPosition(w.to);return `<g data-wire="${esc(w.id)}" class="wire-group unrouted-wire"><title>${esc(w.name)} · Unrouted: ${esc(w.routeDiagnostic||'Hand routing required')}</title><path class="route-hit" d="M${a} L${b}"/><path d="M${a} L${b}" fill="none" stroke="${kinds[w.kind].color}" stroke-width="1" stroke-dasharray="3 5" opacity=".45"/></g>`;}
  const pp=plan(w),spec=pp.spec,selectedWire=selected?.id===w.id;
  let out=`<g data-wire="${esc(w.id)}" class="wire-group"><title>${esc(w.name)} · ${w.awg} AWG · ${esc(lengthLabel(w))}</title>`;
  for(const run of pp.runs){
@@ -90,15 +92,15 @@ function renderWire(w){
   const traces=twist?twist.traces:spec.paired?Array.from({length:spec.count},(_,i)=>offsetPolyline(run.samples,(i-(spec.count-1)/2)*(spec.od+spec.gap))):[run.samples];
   for(let i=0;i<traces.length;i++){
    const trace=traces[i].map(p=>[...p]),fromPins=run.startIndex===0?contactPositions(run.fromEndpoint||w.from):null,toPins=run.endIndex===(run.pointCount??w.points.length)+1?contactPositions(run.toEndpoint||w.to):null;
-   if(fromPins?.[i])trace[0]=fromPins[i];if(toPins?.[i])trace[trace.length-1]=toPins[i];traces[i]=trace;
-   if(!twist&&(fromPins?.[i]||toPins?.[i])){const stride=Math.max(1,Math.ceil(trace.length/1000)),control=trace.filter((_,j)=>j%stride===0||j===trace.length-1),rr=roundedRoute(control,spec.minRadius);out+=`<path class="conductor-outline" d="${rr.path}" stroke-width="${spec.od+.6}"/><path class="conductor" d="${rr.path}" stroke="${spec.colors[i]}" stroke-width="${spec.od}"/>`;}
+   if(!twist&&(fromPins?.[i]||toPins?.[i])){const attached=conductorTrace(run.samples,(i-(spec.count-1)/2)*(spec.od+spec.gap),{fromPin:fromPins?.[i],toPin:toPins?.[i],fromDirection:portDirection(run.fromEndpoint||w.from),toDirection:portDirection(run.toEndpoint||w.to)});trace.splice(0,trace.length,...attached);}else{if(fromPins?.[i])trace[0]=fromPins[i];if(toPins?.[i])trace[trace.length-1]=toPins[i];}traces[i]=trace;
+   if(!twist&&(fromPins?.[i]||toPins?.[i])){const path='M'+trace.map(p=>p.join(',')).join(' L');out+=`<path class="conductor-outline" d="${path}" stroke-width="${spec.od+.6}"/><path class="conductor" d="${path}" stroke="${spec.colors[i]}" stroke-width="${spec.od}"/>`;}
    else{const path=trace.map(p=>p.join(',')).join(' ');out+=`<polyline class="conductor-outline" points="${path}" stroke-width="${spec.od+.6}"/><polyline class="conductor" points="${path}" stroke="${spec.colors[i]}" stroke-width="${spec.od}"/>`;}
   }
   if(twist)for(const crossing of twist.crossings){const points=traces[crossing.over].slice(crossing.fromIndex,crossing.toIndex+1).map(p=>p.join(',')).join(' ');out+=`<g class="twist-crossing" data-over="${crossing.over}" pointer-events="none"><polyline class="twist-crossing-shadow" points="${points}" stroke-width="${spec.od+.6}"/><polyline class="conductor" points="${points}" stroke="${spec.colors[crossing.over]}" stroke-width="${spec.od}"/></g>`;}
   out+='</g>';
  }
  for(const seg of pp.segments.filter(s=>s.broken)){const [a,b]=[seg.from,seg.to],mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];out+=`<g class="length-break"><path class="route-hit" d="M${a.join(',')} L${b.join(',')}"/><path class="break-guide" d="M${a.join(',')} L${b.join(',')}"/><g transform="translate(${mid.join(' ')})"><rect x="-42" y="-12" width="84" height="24" rx="3"/><path d="M-36,0 l5,-5 l-3,10 l5,-5"/><text x="4" y="3">LENGTH BREAK</text></g><title>Unknown physical span — excluded from route length</title></g>`;}
- const pts=wirePoints(w);for(const v of pp.violations){const p=(w.harness?wirePoints(w,v.section):pts)[v.index];if(p)out+=`<circle class="bend-warning" cx="${p[0]}" cy="${p[1]}" r="5"><title>Bend is tighter than the selected minimum radius</title></circle>`;}
+ const pts=wirePoints(w);for(const v of pp.violations){const p=v.point||(w.harness?wirePoints(w,v.section):pts)[v.index];if(p)out+=`<circle class="bend-warning" cx="${p[0]}" cy="${p[1]}" r="5"><title>Bend is tighter than the selected minimum radius</title></circle>`;}
  return out+'</g>';
 }
 
@@ -297,7 +299,7 @@ window.FIRSTWiring=agentTools.control;
 agentTools.ready.then(()=>{$('#agent-status').textContent=agentTools.registered?'WebMCP tools registered. JavaScript action API also available.':'JavaScript action API available at window.FIRSTWiring. This browser does not expose WebMCP.';});
 
 // Connection-list editor: saving records circuits; only the explicit Autoroute action assigns outputs.
-import * as connectionModel from './connections.js?v=9';
+import * as connectionModel from './connections.js?v=10';
 let connectionDraftRows=[],connectionBatchIds=[],connectionEditingExisting=false;
 const connectionPart=ref=>partBy(ref)||project.parts.filter(p=>p.name===ref).length===1&&project.parts.find(p=>p.name===ref);
 const connectionLivePorts=part=>part?definition(part).ports.filter(p=>!p.unresolved):[];
@@ -418,7 +420,7 @@ function beginWireDrag(w,pos){if(!w)return;const segments=[];for(const run of un
 
 function bundleInspector(b){
  const sections=b.sections||[],variable=sections.length>1,peak=sections.reduce((best,s,i)=>s.wireIds.length>(sections[best]?.wireIds.length||0)?i:best,0);
- return`<div class="selection-kind">Shared wire bundle</div><h2>${b.wireIds.length} wire sets</h2><p class="note">Shared corner radius: ${esc(fmt(Math.max(...b.wireIds.map(id=>bundleRadii.get(id)||wireSpec(wireBy(id)).centerRadius))))}. The largest wire bend allowance and reserved lane widths govern the bundle.</p><p class="note">Wires can join or leave without splitting the bundle. Continuing wires keep their lane; each joining or leaving wire tapers at its own entry or exit. The shared centerline and reserved lane envelope stay on the route. Unused lane slots stay reserved after a wire leaves.</p>${b.members.map(m=>`<button class="full" data-choose-wire="${esc(m.wireId)}">${esc(wireBy(m.wireId)?.name||m.wireId)} · ${m.width.toFixed(1)} mm wide</button>`).join('')}${variable?`<h2>Joins and exits</h2>${sections.map((s,i)=>`<p class="note"><strong>Span ${i+1} · ${s.wireIds.length} wire sets</strong><br>${s.wireIds.map(id=>esc(wireBy(id)?.name||id)).join(' / ')}</p>`).join('')}<label class="field">Connector / trunk span<select id="bundle-connector-span">${(b.commonWireIds||[]).length?`<option value="all">Entire path · ${b.commonWireIds.length} through wire sets</option>`:''}${sections.map((s,i)=>`<option value="${i}" ${i===peak?'selected':''}>Span ${i+1} · ${s.wireIds.length} wire sets</option>`).join('')}</select></label>`:''}<button class="primary full" data-bundle-trunk="${esc(b.id)}">Insert shared connectors / make trunk</button><p class="note">${variable?'Only wires present throughout the chosen span go through its connectors. ':''}Review board placement, connector banks, member order and physical trunk length before applying.</p>`;
+ return`<div class="selection-kind">Shared wire bundle</div><h2>${b.wireIds.length} wire sets</h2><p class="note">Shared corner radius: ${esc(fmt(Math.max(...b.wireIds.map(id=>Math.max(wireSpec(wireBy(id)).centerRadius,...[...(bundleRadii.get(id)?.values()||[])].map(r=>r.required))))))}. The largest wire bend allowance and reserved lane widths govern the bundle.</p><p class="note">Wires can join or leave without splitting the bundle. Continuing wires keep their lane; each joining or leaving wire tapers at its own entry or exit. The shared centerline and reserved lane envelope stay on the route. Unused lane slots stay reserved after a wire leaves.</p>${b.members.map(m=>`<button class="full" data-choose-wire="${esc(m.wireId)}">${esc(wireBy(m.wireId)?.name||m.wireId)} · ${m.width.toFixed(1)} mm wide</button>`).join('')}${variable?`<h2>Joins and exits</h2>${sections.map((s,i)=>`<p class="note"><strong>Span ${i+1} · ${s.wireIds.length} wire sets</strong><br>${s.wireIds.map(id=>esc(wireBy(id)?.name||id)).join(' / ')}</p>`).join('')}<label class="field">Connector / trunk span<select id="bundle-connector-span">${(b.commonWireIds||[]).length?`<option value="all">Entire path · ${b.commonWireIds.length} through wire sets</option>`:''}${sections.map((s,i)=>`<option value="${i}" ${i===peak?'selected':''}>Span ${i+1} · ${s.wireIds.length} wire sets</option>`).join('')}</select></label>`:''}<button class="primary full" data-bundle-trunk="${esc(b.id)}">Insert shared connectors / make trunk</button><p class="note">${variable?'Only wires present throughout the chosen span go through its connectors. ':''}Review board placement, connector banks, member order and physical trunk length before applying.</p>`;
 }
 function convertBundle(id,span='all'){
  const bundle=wireBundles.find(b=>b.id===id);if(!bundle)return;const b=span==='all'?{...bundle,wireIds:bundle.commonWireIds||bundle.wireIds}:bundle.sections?.[Number(span)];if(!b?.wireIds.length){toast('Choose a bundle span containing the wires for these connectors.');return;}const wires=b.wireIds.map(wireBy),first=wires[0],a=partBy(first.from.part).board,c=partBy(first.to.part).board;

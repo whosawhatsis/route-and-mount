@@ -8,10 +8,11 @@ const normal=d=>{if(d===undefined||d===null)return null;xy(d,'Connector directio
 export function endpointEscape(position,direction,grid=12.7,{lead,minRadius=0}={}){
  const pos=xy(position,'Connector position'),g=spacing(grid),dir=normal(direction);if(!Number.isFinite(minRadius)||minRadius<0||lead!==undefined&&(!Number.isFinite(lead)||lead<0))throw Error('Lead and minimum bend radius must be finite and non-negative.');
  if(!dir)return{points:[pos],escape:[...pos],gridJoin:[...pos],warnings:['Connector exit direction is unspecified; its endpoint has no generated normal escape.']};
- const reach=Math.max(lead??Math.max(10,minRadius*1.5),minRadius,EPS*10),candidates=[];
+ const reach=Math.max(lead??Math.max(10,minRadius*1.5),minRadius?minRadius+5:0,EPS*10),candidates=[];
  for(let axis=0;axis<2;axis++){if(Math.abs(dir[axis])<EPS)continue;const sign=Math.sign(dir[axis]),at=pos[axis]+dir[axis]*reach;let k=sign>0?Math.ceil((at-EPS)/g):Math.floor((at+EPS)/g),t=(k*g-pos[axis])/dir[axis];if(t<reach-EPS||t<EPS){k+=sign;t=(k*g-pos[axis])/dir[axis];}candidates.push({axis,k,t});}
  candidates.sort((a,b)=>a.t-b.t||a.axis-b.axis);const hit=candidates[0],escape=pos.map((n,i)=>n+dir[i]*hit.t);escape[hit.axis]=hit.k*g;
  const join=escape.map(n=>Math.round(n/g)*g),points=[pos,escape],warnings=[];
+ if(minRadius&&!same(escape,join)){const axis=1-hit.axis,sign=Math.sign(join[axis]-escape[axis])||1,distance=2*minRadius+5;join[axis]=(sign>0?Math.ceil((escape[axis]+distance)/g):Math.floor((escape[axis]-distance)/g))*g;}
  if(!same(escape,join)){points.push(join);warnings.push('Off-grid connector exit uses a generated axis-aligned adapter to the grid.');}
  if(Math.abs(dir[0])>EPS&&Math.abs(dir[1])>EPS)warnings.push('Rotated connector exit follows its exact normal to a grid line; its generated grid adapter is an explicit exception to global X/Y routing.');
  return{points,escape:[...escape],gridJoin:[...join],warnings};
