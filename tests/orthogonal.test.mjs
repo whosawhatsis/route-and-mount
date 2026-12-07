@@ -57,8 +57,7 @@ test('initial routing uses two bends for a clear offset pair of facing connector
  const {project:r,report}=autorouteProject(p,lib,{direct:true,bundle:false,grid:10,clearance:2});
  assert.deepEqual(report.routed,['w']);
  assert.equal(r.wires[0].points.length,2);
- assert.equal(r.wires[0].points[0].x,r.wires[0].points[1].x);
- assert.deepEqual(r.wires[0].points.map(n=>n.y),[60,110]);
+ assert.deepEqual(r.wires[0].points.map(({x,y})=>[x,y]),[[120,60],[120,110]]);
 });
 test('an obstructed connector stays unrouted when there is no safe initial path',()=>{
  const p=project();
@@ -76,4 +75,15 @@ test('a hand-routed segment that crosses a component is rejected before saving',
  assert.match(handRouteConflict(p,lib,w,10),/Route around Obstacle/);
  p.parts[2].side='back';
  assert.equal(handRouteConflict(p,lib,w,10),null);
+});
+
+test('facing ports shift the middle segment to the nearest clear grid line when blocked',()=>{
+ const p=project();
+ Object.assign(p.parts[2],{x:105,y:75});
+ const options={direct:true,bundle:false,grid:10,clearance:2};
+ const route=()=>autorouteProject(p,lib,options).project.wires[0].points.map(({x,y})=>[x,y]);
+ const expected=[[150,60],[150,110]];
+ assert.deepEqual(route(),expected);
+ [p.wires[0].from,p.wires[0].to]=[p.wires[0].to,p.wires[0].from];
+ assert.deepEqual(route(),[...expected].reverse());
 });

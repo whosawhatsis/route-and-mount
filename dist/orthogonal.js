@@ -193,11 +193,14 @@ function simpleRoutes(a,b,obstacles,grid,radius,padding){
  }
  if(low>high+EPS)return[];
  const min=axis?'minY':'minX',max=axis?'maxY':'maxX';
- const values=[low,high,...obstacles.flatMap(o=>[o[min],o[max]])];
- if(Number.isFinite(low)&&Number.isFinite(high))values.push((low+high)/2);
+ const midpoint=(from[axis]+to[axis])/2;
+ const values=[low,high,midpoint,...obstacles.flatMap(o=>[o[min],o[max]])];
  const gridLines=new Set(values.filter(Number.isFinite).flatMap(n=>[Math.floor(n/grid+EPS)*grid,Math.ceil(n/grid-EPS)*grid]));
  const candidates=[...gridLines].filter(n=>n>=low-EPS&&n<=high+EPS);
- candidates.sort((x,y)=>Math.abs(x-from[axis])+Math.abs(x-to[axis])-Math.abs(y-from[axis])-Math.abs(y-to[axis]));
+ // Facing leads have equal total length anywhere between the ports.
+ // Break that tie by choosing the grid line closest to their midpoint.
+ const length=n=>Math.abs(n-from[axis])+Math.abs(n-to[axis]);
+ candidates.sort((x,y)=>length(x)-length(y)||Math.abs(x-midpoint)-Math.abs(y-midpoint)||x-y);
  return candidates.map(n=>[from,from.map((v,i)=>i===axis?n:v),to.map((v,i)=>i===axis?n:v),to]);
 }
 export function autorouteProject(input,library,options={}){
