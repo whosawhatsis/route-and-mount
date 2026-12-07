@@ -1,3 +1,5 @@
+import {eraseRouteLoops} from './route-loops.js';
+
 const EPS=1e-6;
 const finiteXY=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
 function resolveNode(node,boards){if(!node||!Number.isFinite(node.x)||!Number.isFinite(node.y)||!['waypoint','via'].includes(node.type))throw Error('Route points must be finite waypoints or board pass-throughs.');if(node.type!=='via')return[node.x,node.y];const board=boards.find(b=>b.id===node.board);if(!board||!Number.isFinite(board.x)||!Number.isFinite(board.y))throw Error(`Route pass-through board "${node.board}" does not exist.`);return[board.x+node.x,board.y+node.y];}
@@ -16,4 +18,35 @@ export function simplifyRoutePoints(wire,fromXY,toXY,boards=[]){
  }
  if(removed){wire.points=remaining;if(wire.breaks!==undefined||remapped.length)wire.breaks=remapped;delete wire.routing;delete wire.routeFailed;delete wire.routeDiagnostic;}
  return{removed,wire};
+}
+
+// Keep pass-throughs, length breaks, and board ownership boundaries as anchors.
+export function collapseRouteLoops(wire,from,to,boards=[]){
+ const nodes=wire.points||[],broken=new Set(wire.breaks||[]);
+ const entries=[{point:from},...nodes.map(node=>({point:resolveNode(node,boards),node})),{point:to}];
+ const result=[],breaks=[];
+ let start=0,cuts=0;
+ const appendRun=(end)=>{
+  const run=entries.slice(start,end+1);
+  const erased=eraseRouteLoops(run,{
+   preserveStart:true,preserveEnd:true,
+   canCut:(kept,at,next)=>new Set([...kept.slice(at),next].filter(e=>e.node).map(e=>e.node.board??null)).size<=1
+  });
+  cuts+=erased.cuts;
+  const clean=erased.entries.map(e=>e.join?{point:e.point,node:{type:'waypoint',x:e.point[0],y:e.point[1],
+   ...(e.join[0].node?.board&&e.join[0].node.board===e.join[1].node?.board?{board:e.join[0].node.board}:{})}}:e);
+  if(result.at(-1)===clean[0])clean.shift();
+  result.push(...clean);
+ };
+ for(let i=0;i+1<entries.length;i++){
+  if(broken.has(i)){appendRun(i);breaks.push(result.length-1);start=i+1;}
+  else if(entries[i+1].node?.type==='via'){appendRun(i+1);start=i+1;}
+ }
+ appendRun(entries.length-1);
+ if(cuts){
+  delete wire.routing;delete wire.routeFailed;delete wire.routeDiagnostic;
+  wire.points=result.slice(1,-1).map(e=>e.node);
+  wire.breaks=breaks;
+ }
+ return cuts;
 }

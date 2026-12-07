@@ -1,6 +1,6 @@
 import {bankDefinition,createConnectorBank,createTrunk,detachTrunk,updateTrunkCircuits,validateHarnesses} from './harness.js?v=15';
-import {roundedRoute,wireSpec,resolveNode,offsetPolyline} from './routing.js?v=15';
-import {buildCornerRoute} from './corner-routing.js?v=14';
+import {roundedRoute,wireSpec,resolveNode,offsetPolyline} from './routing.js?v=24';
+import {buildCornerRoute} from './corner-routing.js?v=24';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDefault=n=>`${Math.round(n)} mm`,by=(list,id)=>list.find(x=>x.id===id),trunkOf=(p,t)=>typeof t==='string'?by(p.trunks||[],t):t;
 export function trunkPresetPoints(preset={}){const span=preset.points??preset.sharedSpan??[],points=Array.isArray(span)?span:span?.points??(span?.from&&span?.to?[span.from,span.to]:null);if(!Array.isArray(points))throw Error('Trunk preset route must be an array of points.');return points.map(p=>Array.isArray(p)?{type:'waypoint',x:p[0],y:p[1]}:{type:'waypoint',...structuredClone(p)});}

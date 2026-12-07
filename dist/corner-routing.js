@@ -1,3 +1,4 @@
+import {eraseRouteLoops} from './route-loops.js';
 // Hand routes are explicit control polygons. Only connector/grid adapters are
 // generated. Short jogs collapse when the neighboring straight run can move.
 const EPS=1e-8;
@@ -97,7 +98,7 @@ function collapseShortJogs(points,controls,indices,grid){
  }
 }
 
-export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirection,grid=12.7,lead,minRadius=0}={}){
+export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirection,grid=12.7,lead,minRadius=0,pruneLoops=false}={}){
  if(!Array.isArray(corners)||corners.length>1000)throw Error('Use at most 1,000 explicit routing corners.');
  const explicit=corners.map((p,i)=>({point:xy(p,`Corner ${i+1}`),index:i})),from=endpointEscape(fromXY,fromDirection,grid,{lead,minRadius}),to=endpointEscape(toXY,toDirection,grid,{lead,minRadius}),points=[],controls=[],sourceIndices=[];
  const add=(p,kind,index=null,endpoint=null)=>{if(points.length&&same(points.at(-1),p))return;points.push([...p]);sourceIndices.push(index);controls.push({point:[...p],kind,generated:index===null,locked:kind==='endpoint',sourceIndex:index,...(endpoint?{endpoint}:{})});};
@@ -130,7 +131,11 @@ export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirecti
  points.reverse();controls.reverse();sourceIndices.reverse();
  alignConnectorLead(points,controls,sourceIndices,toDirection,grid);
  points.reverse();controls.reverse();sourceIndices.reverse();
- return{points,controlPoints:points.map(p=>[...p]),controls,sourceIndices,fromEscape:from,toEscape:to,invalidSegments:[],warnings:[...new Set([...from.warnings,...to.warnings])].filter(m=>!m.includes('unspecified'))};
+ const routeControls=pruneLoops?eraseRouteLoops(controls,{preserveStart:!!fromDirection,preserveEnd:!!toDirection}).entries.map(c=>
+  c.join?{point:c.point,kind:'elbow',generated:true,locked:false,sourceIndex:null}:c):controls;
+ return{points:routeControls.map(c=>c.point),controlPoints:routeControls.map(c=>[...c.point]),controls:routeControls,
+  sourceIndices:routeControls.map(c=>c.sourceIndex),fromEscape:from,toEscape:to,invalidSegments:[],
+  warnings:[...new Set([...from.warnings,...to.warnings])].filter(m=>!m.includes('unspecified'))};
 }
 // Commit these preview points to the model on click. Existing route rendering
 // never calls this helper or invents another elbow between saved user corners.
