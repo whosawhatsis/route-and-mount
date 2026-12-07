@@ -86,4 +86,20 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.equal(feeds[0].breakerAmps,10);
  assert.ok(feeds[0].points.length);
 
+ // Three CAN pairs join and leave a shared grid run at staggered points.
+ const stack=[];
+ for(let i=0;i<3;i++){
+  const from=`stack-${i}-from`,to=`stack-${i}-to`,name=`Stacked CAN ${i}`;
+  stack.push({op:'add_part',id:from,type:'sparkmax',board:source.board,x:40+i*30,y:400+i*40,angle:180},
+   {op:'add_part',id:to,type:'sparkmax',board:source.board,x:440-i*30,y:580+i*40},
+   {op:'connect',connection:{name,from:{part:from,port:'can'},to:{part:to,port:'can'},kind:'can'}});
+ }
+ const stacked=await window.FIRSTWiring.execute('wiring_apply_actions',{actions:stack});
+ const pairs=(stacked.project||stacked).wires.filter(w=>w.name.startsWith('Stacked CAN'));
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:pairs.map((w,i)=>({
+  op:'update_wire',id:w.id,points:[[140+i*30,380+i*40],[140+i*30,560],[340-i*30,560],[340-i*30,590+i*40]].map(([x,y])=>({type:'waypoint',x,y}))
+ }))});
+ assert.match(get('#bundle-list').innerHTML,/Shared bundle \d+ · 3 wire sets/);
+ assert.match(get('#canvas').innerHTML,/Shared bundle · 3 wire sets/);
+
 });

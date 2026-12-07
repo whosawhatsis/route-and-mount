@@ -17,22 +17,6 @@ export function rectilinearLanes(wireId,input,bundles,{side='front',referenceRou
  add(input.at(-1));return out;
 }
 
-// Admit a bundle only if all its members can enter, turn and leave it at
-// their required radii. A rejected coincidence stays an individual route.
-export function fitRectilinearBundles(routes,bundles,round){
- const accepted=[];
- const spanLength=b=>b.points.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-b.points[i][0],p[1]-b.points[i][1]),0);
- for(const bundle of [...bundles].sort((a,b)=>spanLength(b)-spanLength(a))){
-  const trial=[...accepted,bundle];
-  const fits=routes.filter(r=>r.side===bundle.side&&bundle.wireIds.includes(r.wireId)).every(r=>{
-   const points=rectilinearLanes(r.wireId,r.points,trial,{side:r.side,referenceRoutes:routes});
-   return points.length<=1008&&round(points,r.radius).violations.length===0;
-  });
-  if(fits)accepted.push(bundle);
- }
- return accepted;
-}
-
 // Align a moved run with a nearby overlapping run, including off-grid runs.
 export function snapBundleCoordinate(target,grid,run,routes){
  const axisIndex=run.axis==='x'?0:1,normal=1-axisIndex;
