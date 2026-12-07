@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 class Element{
  constructor(id=''){this.id=id;this.dataset={};this.value='';this.innerHTML='';this.textContent='';this.checked=true;this.style={};this.listeners={};this.classList={toggle(){},add(){},remove(){},contains(){return false;}};}
- addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(){}getAttribute(){return null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='button'&&this.button)return this;return null;}
+ addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(){}getAttribute(){return null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='[data-handle]'&&this.dataset.handle!==undefined)return this;if(selector==='[data-midpoint]'&&this.dataset.midpoint!==undefined)return this;if(selector==='button'&&this.button)return this;return null;}
 }
 test('app renders, highlights valid terminations, picks up occupied ports and selects fuse gauges',async()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
@@ -21,6 +21,22 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.match(preview,/class="route-hit" d="[^"]* A/);
  for(const fn of get('document').listeners.keydown||[])fn({key:'Escape',target:new Element(),preventDefault(){}});
  assert.doesNotMatch(get('#canvas').innerHTML,/picked-up-wire/);
+ const selectWire=new Element();selectWire.button=true;selectWire.dataset.chooseWire=w.id;
+ for(const fn of get('document').listeners.click||[])await fn({target:selectWire});
+ const tapTwice=target=>{for(let i=0;i<2;i++){
+  for(const fn of get('#canvas').listeners.pointerdown||[])fn({...event,target});
+  for(const fn of get('#canvas').listeners.pointerup||[])fn();
+ }};
+ const midpoint=new Element();midpoint.dataset={midpoint:'1',x:'60',y:'40'};
+ tapTwice(midpoint);
+ const getWire=async()=>{const state=await window.FIRSTWiring.execute('wiring_get_project');return (state.project||state).wires.find(r=>r.id===w.id);};
+ assert.deepEqual((await getWire()).points,w.points);
+ const handle=new Element();handle.dataset.handle='1';
+ tapTwice(handle);
+ assert.equal((await getWire()).points.length,w.points.length-1);
+ for(const fn of get('document').listeners.keydown||[])fn({key:'z',metaKey:true,target:new Element(),preventDefault(){}});
+ assert.deepEqual((await getWire()).points,w.points);
+
  const source=project.parts.find(p=>p.type==='pdh'),motor=project.parts.find(p=>p.type==='sparkmax');
  await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[{op:'connect',connection:{id:'gauge-test',name:'Gauge test',from:{part:source.id,port:'ch0'},to:{part:motor.id,port:'power'},kind:'power',breakerAmps:40,awg:'12'}}]});
  const after=await window.FIRSTWiring.execute('wiring_get_project'),created=(after.project||after).wires.find(w=>w.name==='Gauge test');
