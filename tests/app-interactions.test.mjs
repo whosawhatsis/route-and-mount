@@ -61,4 +61,20 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.deepEqual(feed.from,{part:source.id,port:'ch2'});
  assert.equal(feed.breakerAmps,40);
 
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[{op:'add_part',id:'pending-core',type:'systemcore',board:source.board,x:280,y:20}]});
+ const pendingState=await window.FIRSTWiring.execute('wiring_get_project');
+ const originalFeed=(pendingState.project||pendingState).wires.find(w=>w.to.part==='pending-core');
+ assert.ok(originalFeed.policy&&!originalFeed.from.port);
+ clickPort(source.id,'ch3');
+ clickPort('pending-core','bridge');
+ assert.equal(get('#manual-breaker').value,'10');
+ for(const fn of get('#manual-breaker-form').listeners.submit||[])fn({preventDefault(){}});
+ for(const fn of get('document').listeners.keydown||[])fn({key:'Escape',target:new Element(),preventDefault(){}});
+ const completed=await window.FIRSTWiring.execute('wiring_get_project');
+ const feeds=(completed.project||completed).wires.filter(w=>w.to.part==='pending-core');
+ assert.equal(feeds.length,1);
+ assert.equal(feeds[0].id,originalFeed.id);
+ assert.equal(feeds[0].from.port,'ch3');
+ assert.ok(feeds[0].points.length);
+
 });

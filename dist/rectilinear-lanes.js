@@ -32,3 +32,20 @@ export function fitRectilinearBundles(routes,bundles,round){
  }
  return accepted;
 }
+
+// Align a moved run with a nearby overlapping run, including off-grid runs.
+export function snapBundleCoordinate(target,grid,run,routes){
+ const axisIndex=run.axis==='x'?0:1,normal=1-axisIndex;
+ const low=Math.min(run.from[axisIndex],run.to[axisIndex]),high=Math.max(run.from[axisIndex],run.to[axisIndex]);
+ let best=Math.round(target/grid)*grid,distance=grid/2;
+ for(const route of routes){
+  if(route.wireId===run.id||route.side!==run.side)continue;
+  for(let i=2;i<route.points.length-1;i++){
+   const a=route.points[i-1],b=route.points[i];
+   if(axis(a,b)!==run.axis||Math.min(high,Math.max(a[axisIndex],b[axisIndex]))-Math.max(low,Math.min(a[axisIndex],b[axisIndex]))<=EPS)continue;
+   const gap=Math.abs(a[normal]-target);
+   if(gap<=distance){best=a[normal];distance=gap;}
+  }
+ }
+ return best;
+}
