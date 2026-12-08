@@ -1,4 +1,4 @@
-import {bankDefinition} from './harness.js?v=14';
+import {bankDefinition} from './harness.js?v=31';
 const port=(id,label,x,y,kind)=>({id,label,x,y,kind});
 const power=(w,h)=>[port('power','12V input',w/2,h,'power')];
 export const kinds={power:{label:'Power',color:'#ef835f',awg:'12'},can:{label:'CAN',color:'#e6c859',awg:'22'},ethernet:{label:'Ethernet',color:'#73b9f5',awg:'24'},signal:{label:'Signal',color:'#b89cf5',awg:'22'}};

@@ -1,7 +1,7 @@
 import {rawDefinition} from './custom-parts.js?v=12';
-import {bankDefinition,circuitBreakouts} from './harness.js?v=15';
+import {bankDefinition,circuitBreakouts} from './harness.js?v=31';
 import {transform} from './geometry.js?v=12';
-import {routePlan,wireSpec} from './routing.js?v=24';
+import {routePlan,wireSpec} from './routing.js?v=31';
 import {nearestEdgeDirection} from './orthogonal.js?v=12';
 
 // A trunk is one removable assembly. Only its board-side breakouts are physical

@@ -15,7 +15,7 @@ export function wireSpec(w){
  const construction=jacketed?'single':w.construction??(w.kind==='power'?'pair':w.kind==='can'?'twisted':'single');
  const count=construction==='triple'?3:construction==='pair'||construction==='twisted'?2:1,paired=count>1,twisted=construction==='twisted',gap=.3;
  const defaults=w.kind==='power'?['#ed625e','#18212b']:w.kind==='can'?['#f3d851','#4ebd79']:w.kind==='ethernet'?['#73b9f5']:['#b89cf5'];
- const fallback=count===3?['#ed625e','#d6dfeb','#27313d']:paired?[defaults[0],defaults[1]??defaults[0]]:[defaults[0]];
+ const fallback=count===3?['#ed625e','#18212b','#f2f4f7']:paired?[defaults[0],defaults[1]??defaults[0]]:[defaults[0]];
  const colors=Array.from({length:count},(_,i)=>w.colors?.[i]??fallback[i]);
  const minRadius=Number.isFinite(w.bendRadius)&&w.bendRadius>0?w.bendRadius:4*od;
  return{bare,od,colors,count,paired,twisted,gap,minRadius,centerRadius:minRadius+(count-1)*(od+gap)/2,assumedOD:!(Number.isFinite(w.od)&&w.od>0),assumedRadius:!(Number.isFinite(w.bendRadius)&&w.bendRadius>0)};

@@ -1,10 +1,10 @@
 import {eraseRouteLoops} from './route-loops.js';
 import {directConnectorCorner,directConnectorStraight,endpointEscape} from './corner-routing.js?v=27';
 import {rawDefinition} from './custom-parts.js?v=12';
-import {bankDefinition} from './harness.js?v=15';
-import {harnessWirePieces} from './harness-routing.js?v=24';
+import {bankDefinition} from './harness.js?v=31';
+import {harnessWirePieces} from './harness-routing.js?v=31';
 import {bounds,contains,rectangle,transform} from './geometry.js?v=12';
-import {routePlan,roundedRoute,wireSpec} from './routing.js?v=27';
+import {routePlan,roundedRoute,wireSpec} from './routing.js?v=31';
 const EPS=1e-7;
 const equal=(a,b)=>Math.abs(a[0]-b[0])<EPS&&Math.abs(a[1]-b[1])<EPS;
 const norm=d=>{const l=Math.hypot(...(d||[0,0]));return l>EPS?d.map(n=>Math.abs(n/l)<EPS?0:n/l):[0,0];};

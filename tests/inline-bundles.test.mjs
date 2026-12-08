@@ -47,3 +47,34 @@ test('detaching a rerouted inline trunk keeps the updated shared corners',()=>{
  assert.ok(a.points.some(p=>p.x===80&&p.y===20));
  assert.deepEqual(b.points,[...a.points].reverse());
 });
+
+test('inline Powerpoles use vendor dimensions, side-by-side single pairs and stacked banks',async()=>{
+ const {bankDefinition,powerpoleColors}=await import('../dist/harness.js');
+ const {renderBankArt}=await import('../dist/harness-ui.js');
+ const attach=(wireIds,point)=>addInlineConnector(project,{boardId:'board',side:'front',point,direction:[1,0],wireIds,routes});
+ const {bank:single}=attach(['a'],[30,20]),pair=bankDefinition(single);
+ assert.deepEqual([pair.w,pair.h],[41.2,15.8]);
+ assert.deepEqual(pair.housingColors,powerpoleColors({kind:'power'}));
+ assert.ok(Math.abs(pair.ports[0].pins[1].y-pair.ports[0].pins[0].y-7.9)<1e-6);
+ const {bank:multi}=attach(['a','b','c'],[30,20]),stack=bankDefinition(multi);
+ assert.equal(stack.w,41.2);
+ assert.ok(Math.abs(stack.h-23.7)<1e-6);
+ assert.deepEqual(stack.housingColors,['#ed625e','#f3d851','#f3d851']);
+ assert.equal(stack.ports[0].pins[0].y,stack.ports[0].pins[1].y);
+ assert.match(renderBankArt(pair,single),/#18212b/);
+ const {bank:can}=attach(['b'],[30,20]);
+ assert.deepEqual(bankDefinition(can).housingColors,['#f3d851','#4ebd79']);
+ const motor=structuredClone(project);motor.wires[0].construction='triple';
+ const {bank:phase}=addInlineConnector(motor,{boardId:'board',side:'front',point:[30,20],direction:[1,0],wireIds:['a'],routes});
+ assert.deepEqual(bankDefinition(phase).housingColors,['#ed625e','#18212b','#f2f4f7']);
+ assert.equal(bankDefinition(phase).ports[0].conductors,3);
+});
+
+test('inline placement reserves housing length and bend clearance at both ends',()=>{
+ const layout=routes.map(r=>({...r,radius:15}));
+ const add=(point,routeList)=>addInlineConnector(project,{boardId:'board',side:'front',point,direction:[1,0],wireIds:['a'],routes:routeList});
+ assert.throws(()=>add([25,20],layout),/room for the connector/);
+ const roomy=layout.map(r=>({...r,points:[[-100,20],[100,20]]}));
+ const {bank}=add([-90,20],roomy);
+ assert.ok(Math.abs(bank.x+100-15)<1e-6);
+});
