@@ -127,7 +127,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const stacked=await window.FIRSTWiring.execute('wiring_apply_actions',{actions:stack});
  const pairs=(stacked.project||stacked).wires.filter(w=>w.name.startsWith('Stacked CAN'));
  await window.FIRSTWiring.execute('wiring_apply_actions',{actions:pairs.map((w,i)=>({
-  op:'update_wire',id:w.id,points:[[140+i*30,380+i*40],[140+i*30,560],[340-i*30,560],[340-i*30,590+i*40]].map(([x,y])=>({type:'waypoint',x,y}))
+  op:'update_wire',id:w.id,points:[[140+i*30,380+i*40],[140+i*30,560],[370-i*30,560],[370-i*30,590+i*40]].map(([x,y])=>({type:'waypoint',x,y}))
  }))});
  assert.match(get('#bundle-list').innerHTML,/Shared bundle \d+ · 3 wire sets/);
  assert.match(get('#canvas').innerHTML,/Shared bundle · 3 wire sets/);
@@ -142,7 +142,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const ordered=await window.FIRSTWiring.execute('wiring_get_project');
  assert.equal(Object.keys((ordered.project||ordered).bundleLaneOrder).length,1);
  const doubleTap=x=>{for(let i=0;i<2;i++){pointer('pointerdown',x,560);pointer('pointerup',x,560);}};
- doubleTap(220);
+ doubleTap(230);
  assert.match(get('#status').textContent,/Inline connector added/);
  const firstBankState=await window.FIRSTWiring.execute('wiring_get_project');
  const firstBank=(firstBankState.project||firstBankState).parts.find(p=>p.inlineConnector);
@@ -161,7 +161,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.equal(slid.x,firstBank.x+10);
  assert.equal(slid.y,firstBank.y);
 
- doubleTap(260);
+ doubleTap(280);
  assert.match(get('#status').textContent,/Inline connectors joined/);
  const joined=await window.FIRSTWiring.execute('wiring_get_project');
  const inline=(joined.project||joined).trunks.find(t=>t.name==='Inline trunk');

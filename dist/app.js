@@ -1,8 +1,8 @@
-import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector} from './inline-bundles.js?v=29';
-import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=23';
+import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector} from './inline-bundles.js?v=31';
+import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=31';
 import {minimumGauge,gaugeAllowed,selectFuse,protectionType,fuseAppearance} from './fuse-rules.js?v=12';
 import {moveWireEnd,relocateWireEnd,terminationError,endpointOccupants} from './endpoint-editing.js?v=27';
-import {conductorTrace} from './conductor-geometry.js?v=12';
+import {conductorTrace} from './conductor-geometry.js?v=31';
 import {moveCorner} from './corner-editing.js?v=26';
 import {buildCornerRoute,connectorLeadPreview,endpointEscape,nextCornerPath} from './corner-routing.js?v=27';
 import {equivalentPorts,swapEquivalentPort} from './port-swaps.js?v=12';
@@ -17,22 +17,22 @@ import {findWireBundles} from './wire-bundles.js?v=25';
 import {installModuleUI,renderExternalList} from './module-ui.js?v=23';
 import {canCapabilities,validateCANSettings,canIdIssues} from './can-devices.js?v=12';
 import {makeHarnessExample} from './harness-example.js?v=12';
-import {circuitBreakouts,createTrunk,updateTrunkCircuits,detachTrunk,validateHarnesses} from './harness.js?v=15';
-import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=24';
-import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute} from './harness-ui.js?v=24';
+import {powerpole,circuitBreakouts,createTrunk,updateTrunkCircuits,detachTrunk,validateHarnesses} from './harness.js?v=31';
+import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=31';
+import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute} from './harness-ui.js?v=31';
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
 import {prepopulatePower} from './power-policies.js?v=12';
-import {library,kinds,demo,definition} from './library.js?v=12';
-import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=12';
-import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=27';
-import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogonal.js?v=28';
+import {library,kinds,demo,definition} from './library.js?v=31';
+import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=31';
+import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=31';
+import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogonal.js?v=31';
 import {renderComponentArt} from './component-art.js?v=12';
 import {makeExample} from './examples.js?v=12';
 import {reassignClassOutputs,portsCompatible} from './connections.js?v=12';
 import {registerAgentTools} from './agent-control.js?v=23';
 import {parseSVG} from './import-svg.js?v=12';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),id=()=>crypto.randomUUID();
-let project=validateProject(demo(),library),selected=null,tool='select',placing=null,draft=null,drag=null,view=[-65,-65,892,587],history=[],future=[],tab='parts',units=localStorage.getItem('fw-units')||'in',layer='both',viaMode=false,reconnecting=null,pickupRollback=null,saveTimer,wireSection='from',wireBundles=[],routingBundles=[],routingReferences=[],lastRoutePointTap=null,lastBundleTap=null;
+let project=validateProject(demo(),library),selected=null,tool='select',placing=null,draft=null,drag=null,view=[-65,-65,892,587],history=[],future=[],tab='parts',units=localStorage.getItem('fw-units')||'in',layer='both',viaMode=false,reconnecting=null,pickupRollback=null,saveTimer,wireSection='from',wireBundles=[],routingBundles=[],routingReferences=[],lastRoutePointTap=null,lastBundleTap=null,lastWireTap=null;
 try{const saved=localStorage.getItem('fw-project');if(saved)project=validateProject(JSON.parse(saved),library);}catch{toast('Could not restore saved layout. Opening the example.');}
 $('#units').value=units;
 const svg=$('#canvas'),factor=()=>units==='in'?25.4:1,fmt=n=>`${(n/factor()).toFixed(units==='in'?2:1)} ${units}`,inputNum=n=>(n/factor()).toFixed(3).replace(/\.?0+$/,''),snap=n=>$('#snap').checked?Math.round(n/Number($('#grid').value))*Number($('#grid').value):n;
@@ -372,7 +372,15 @@ svg.addEventListener('pointerdown',event=>{
  }
  if(part){selected={kind:'part',id:part.dataset.part};const p=chosen();snapshot();drag={kind:'part',id:p.id,start:pos,x:p.x,y:p.y};}
  else if(board){selected={kind:'board',id:board.dataset.board};if(event.target.hasAttribute('data-board-drag')){const b=chosen();snapshot();drag={kind:'board',id:b.id,start:pos,x:b.x,y:b.y};}}
- else if(wire){selected={kind:'wire',id:wire.dataset.wire};beginWireDrag(wireBy(wire.dataset.wire),pos);}
+ else if(wire){
+  const id=wire.dataset.wire,now=performance.now(),tap=lastWireTap;
+  if(event.button===0&&tap?.id===id&&now-tap.time<450&&Math.hypot(event.clientX-tap.x,event.clientY-tap.y)<9){
+   const hit=singleWireSpans([id]).map(run=>({side:run.side,hit:bundleHit(run,pos)})).filter(r=>r.hit).sort((a,b)=>a.hit.distance-b.hit.distance)[0];
+   if(hit){event.preventDefault();lastWireTap=null;drag=null;insertBundleConnector(hit,hit.hit);return;}
+  }
+  lastWireTap={id,time:now,x:event.clientX,y:event.clientY};
+  selected={kind:'wire',id};beginWireDrag(wireBy(id),pos);
+ }
  else if(trunk){selected={kind:'trunk',id:trunk.dataset.trunk};}
  else selected=null;
  if(!drag&&!part&&!wire&&!trunk&&!external&&!bundle&&!event.target.hasAttribute('data-board-drag'))drag={kind:'pan',start:pos};
@@ -402,7 +410,7 @@ svg.addEventListener('pointermove',event=>{
   const bank=partBy(drag.id),delta=pos.map((n,i)=>n-drag.start[i]);
   if(bank.inlineConnector&&!bankTrunk(bank.id)){
    const board=boardBy(bank.board),point=drag.center.map((n,i)=>n+delta[i]);
-   slideInlineConnector(bank,board,wireBundles,point,p=>boardAt(p)?.id===board.id);
+   slideInlineConnector(bank,board,[...wireBundles,...singleWireSpans(bank.inlineConnector.wireIds)],point,p=>boardAt(p)?.id===board.id,routingReferences);
   }else{
    bank.x=snap(drag.x+delta[0]);bank.y=snap(drag.y+delta[1]);
   }
@@ -720,10 +728,14 @@ function externalStubWire(s){if(!s.localBank||!s.local.port)return null;return{i
 
 function beginWireDrag(w,pos){if(!w)return;const segments=[];for(const run of unbundledPlan(w).runs){const controls=run.controls||[];for(let i=1;i<controls.length;i++){const a=controls[i-1],b=controls[i],axis=Math.abs(a.point[1]-b.point[1])<.001?'x':Math.abs(a.point[0]-b.point[0])<.001?'y':null;if(axis&&!(a.generated&&b.generated&&a.endpoint===b.endpoint)&&Math.hypot(b.point[0]-a.point[0],b.point[1]-a.point[1])>5)segments.push({a,b,axis,run,d:pointSegment(pos,a.point,b.point)});}}const segment=segments.sort((a,b)=>a.d-b.d)[0];if(!segment)return;if(segment.run.section)wireSection=segment.run.section;const e=routeEditor(w),nodes=structuredClone(e.points),locked=new Set(cornerContext(w).lockedIndices);let breaks=[...(e.breaks||[])],ai=segment.a.sourceIndex-1,bi=segment.b.sourceIndex-1;const editable=i=>Number.isInteger(i)&&i>=0&&i<nodes.length&&!locked.has(i)&&nodes[i].type!=='via',aEditable=editable(ai),bEditable=editable(bi);snapshot();if(!aEditable){ai=Math.max(0,Math.min(nodes.length,Number.isInteger(bi)&&bi>=0?bi:nodes.length));nodes.splice(ai,0,{type:'waypoint',x:segment.a.point[0],y:segment.a.point[1]});breaks=insertBreaks(breaks,ai);if(Number.isInteger(bi)&&bi>=ai)bi++;}if(!bEditable){bi=ai+1;nodes.splice(bi,0,{type:'waypoint',x:segment.b.point[0],y:segment.b.point[1]});breaks=insertBreaks(breaks,bi);}drag={kind:'wire-run',id:w.id,start:pos,axis:segment.axis,side:segment.run.side,from:segment.a.point,to:segment.b.point,coordinate:segment.axis==='x'?segment.a.point[1]:segment.a.point[0],nodes,indices:[ai,bi],breaks};}
 
+function singleWireSpans(ids){
+ return ids.length===1?routingReferences.filter(r=>r.wireId===ids[0]).map(r=>({...r,wireIds:ids})):[];
+}
+
 function insertBundleConnector(bundle,hit){
  const board=boardAt(hit.point);
  if(!board){toast('Place the inline connector on a board.');return;}
- const direction=hit.span.axis==='x'?[1,0]:[0,1];
+ const direction=hit.direction;
  try{
   const result=addInlineConnector(project,{boardId:board.id,side:bundle.side,point:hit.point,direction,wireIds:hit.span.wireIds,routes:routingReferences});
   const next=validateProject(result.project,library);
@@ -742,7 +754,7 @@ function convertBundle(id,span='all'){
  const eligible=wires.filter(w=>!w.harness&&['power','can'].includes(w.kind)&&[partBy(w.from.part).board,partBy(w.to.part).board].every(x=>x===a||x===c));
  if(!eligible.length){toast('These circuits are already grouped or cannot share a power/CAN trunk.');return;}
  const preset={wireIds:eligible.map(w=>w.id),fromBoard:a,toBoard:c};
- if(a===c){const board=boardBy(a),start=b.points[0],end=b.points.at(-1),horizontal=Math.abs(end[0]-start[0])>=Math.abs(end[1]-start[1]),positive=horizontal?end[0]>=start[0]:end[1]>=start[1];const span=eligible.length*15.9,depth=27.8;const place=(point,face)=>({x:point[0]-board.x-(horizontal?(face==='right'?depth:0):span/2),y:point[1]-board.y-(horizontal?span/2:(face==='bottom'?depth:0)),face});preset.bankPositions={from:place(start,horizontal?(positive?'right':'left'):(positive?'bottom':'top')),to:place(end,horizontal?(positive?'left':'right'):(positive?'top':'bottom'))};preset.points=b.points.slice(1,-1);}
+ if(a===c){const board=boardBy(a),start=b.points[0],end=b.points.at(-1),horizontal=Math.abs(end[0]-start[0])>=Math.abs(end[1]-start[1]),positive=horizontal?end[0]>=start[0]:end[1]>=start[1];const span=Math.max(2,eligible.length)*powerpole.pitch,depth=powerpole.depth;const place=(point,face)=>({x:point[0]-board.x-(horizontal?(face==='right'?depth:0):span/2),y:point[1]-board.y-(horizontal?span/2:(face==='bottom'?depth:0)),face});preset.bankPositions={from:place(start,horizontal?(positive?'right':'left'):(positive?'bottom':'top')),to:place(end,horizontal?(positive?'left':'right'):(positive?'top':'bottom'))};preset.points=b.points.slice(1,-1);}
  harnessUI.openTrunk(undefined,preset);
 }
 

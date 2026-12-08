@@ -15,14 +15,31 @@ export function bundleLaneSign(span,point,referenceRoutes){
 // Offset complete shared control segments. Miter intersections keep corners
 // square; rounding is applied once, after these display-only lane controls.
 export function rectilinearLanes(wireId,input,bundles,{side='front',referenceRoutes=[]}={}){
- const segments=[];
- for(let i=1;i<input.length;i++){
-  const a=input[i-1],b=input[i],ax=axis(a,b);if(!ax||near(a,b)){segments.push({a:[...a],b:[...b],axis:ax});continue;}
-  const n=ax==='x'?0:1,coordinate=a[1-n],sign=Math.sign(b[n]-a[n]),low=Math.min(a[n],b[n]),high=Math.max(a[n],b[n]),candidates=bundles.flatMap(bundle=>bundle.sections||[bundle]).filter(s=>s.side===side&&s.axis===ax&&Math.abs(s.coordinate-coordinate)<.05&&s.members.some(m=>m.wireId===wireId)&&s.start<high-EPS&&s.end>low+EPS),cuts=[...new Set([a[n],b[n],...candidates.flatMap(s=>[s.start,s.end]).filter(t=>t>low+EPS&&t<high-EPS)])].sort((x,y)=>sign*(x-y));
-  for(let j=1;j<cuts.length;j++){const middle=(cuts[j-1]+cuts[j])/2,span=candidates.find(s=>s.start<middle&&s.end>middle),member=span?.members.find(m=>m.wireId===wireId);let offset=member?.offset||0;
-   if(span)offset*=bundleLaneSign(span,ax==='x'?[middle,coordinate]:[coordinate,middle],referenceRoutes);
-   const point=t=>ax==='x'?[t,coordinate+offset]:[coordinate+offset,t];segments.push({a:point(cuts[j-1]),b:point(cuts[j]),axis:ax});
+ const points=[];
+ for(const p of input){
+  if(points.length&&near(points.at(-1),p))continue;
+  const a=points.at(-2),b=points.at(-1),ax=a&&axis(a,b);
+  if(ax&&axis(b,p)===ax){
+   const n=ax==='x'?0:1;
+   if((b[n]-a[n])*(p[n]-b[n])>0)points.pop();
   }
+  points.push(p);
+ }
+ const segments=[],sections=bundles.flatMap(bundle=>bundle.sections||[bundle]);
+ for(let i=1;i<points.length;i++){
+  const a=points[i-1],b=points[i],ax=axis(a,b);
+  if(!ax||i===1||i===points.length-1){segments.push({a:[...a],b:[...b],axis:ax});continue;}
+  const n=ax==='x'?0:1,coordinate=a[1-n],low=Math.min(a[n],b[n]),high=Math.max(a[n],b[n]);
+  let best=0,offset=0;
+  for(const span of sections){
+   if(span.side!==side||span.axis!==ax||Math.abs(span.coordinate-coordinate)>=.05)continue;
+   const member=span.members.find(m=>m.wireId===wireId),start=Math.max(low,span.start),end=Math.min(high,span.end);
+   if(!member||end-start<=best+EPS)continue;
+   const middle=(start+end)/2;
+   best=end-start;offset=member.offset*bundleLaneSign(span,ax==='x'?[middle,coordinate]:[coordinate,middle],referenceRoutes);
+  }
+  const shift=p=>p.map((v,j)=>j===n?v:v+offset);
+  segments.push({a:shift(a),b:shift(b),axis:ax});
  }
  const out=[],add=p=>{if(!out.length||!near(out.at(-1),p))out.push([...p]);};if(!segments.length)return input.map(p=>[...p]);add(input[0]);
  for(let i=0;i<segments.length;i++){const s=segments[i],prior=segments[i-1];if(prior&&prior.axis&&s.axis&&prior.axis!==s.axis){const corner=prior.axis==='x'?[s.a[0],prior.b[1]]:[prior.b[0],s.a[1]];if(out.length&&near(out.at(-1),prior.b))out.pop();add(corner);}else add(s.a);add(s.b);}
