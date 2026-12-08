@@ -2,7 +2,7 @@ import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConn
 import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=31';
 import {minimumGauge,gaugeAllowed,selectFuse,protectionType,fuseAppearance} from './fuse-rules.js?v=12';
 import {moveWireEnd,relocateWireEnd,terminationError,endpointOccupants} from './endpoint-editing.js?v=27';
-import {conductorTrace} from './conductor-geometry.js?v=31';
+import {conductorTrace} from './conductor-geometry.js?v=32';
 import {moveCorner} from './corner-editing.js?v=26';
 import {buildCornerRoute,connectorLeadPreview,endpointEscape,nextCornerPath} from './corner-routing.js?v=27';
 import {equivalentPorts,swapEquivalentPort} from './port-swaps.js?v=12';
@@ -23,7 +23,7 @@ import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrun
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
 import {prepopulatePower} from './power-policies.js?v=12';
 import {library,kinds,demo,definition} from './library.js?v=31';
-import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=31';
+import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=32';
 import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=31';
 import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogonal.js?v=31';
 import {renderComponentArt} from './component-art.js?v=12';

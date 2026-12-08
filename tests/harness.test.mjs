@@ -40,3 +40,21 @@ test('an empty routed trunk can acquire circuits and ungroup them without changi
  assert.deepEqual(populated.parts.find(p=>p.id==='ba').bank.slots,populated.parts.find(p=>p.id==='bb').bank.slots);
  assert.deepEqual(detachTrunk(populated,'loom').project.wires,initial.wires);
 });
+
+test('saved Powerpole banks upgrade without shifting the trunk mating points',async()=>{
+ const {makeHarnessExample}=await import('../dist/harness-example.js');
+ const {validateProject}=await import('../dist/geometry.js');
+ const {trunkRoute}=await import('../dist/harness-ui.js');
+ const {library}=await import('../dist/library.js');
+ const project=makeHarnessExample(),trunk=project.trunks[0];
+ const before=trunkRoute(project,trunk).points;
+ const wires=structuredClone(project.wires);
+ validateProject(project,library);
+ const after=trunkRoute(project,trunk).points;
+ assert.deepEqual(after[0],before[0]);
+ assert.deepEqual(after.at(-1),before.at(-1));
+ assert.deepEqual(project.wires,wires);
+ assert.ok(project.parts.filter(p=>p.type==='connector-bank').every(p=>p.bank.connectionType==='powerpole'));
+ const migrated=structuredClone(project);
+ assert.deepEqual(validateProject(project,library),migrated);
+});
