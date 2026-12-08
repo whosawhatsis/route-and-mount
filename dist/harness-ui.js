@@ -1,3 +1,4 @@
+import {conductorTrace} from './conductor-geometry.js?v=34';
 import {powerpole,bankDefinition,createConnectorBank,createTrunk,detachTrunk,updateTrunkCircuits,validateHarnesses} from './harness.js?v=31';
 import {roundedRoute,wireSpec,resolveNode,offsetPolyline} from './routing.js?v=31';
 import {buildCornerRoute} from './corner-routing.js?v=24';
@@ -15,6 +16,35 @@ export function renderBankArt(def,part){
  }).join('')}${part.bank.mated?`<path d="${def.housingVertical?`M${def.w/2} 0v${def.h}`:`M0 ${def.h/2}h${def.w}`}" stroke="#18212b" stroke-width="1"/>`:''}</g>`;
  return`<g class="bank-art" pointer-events="none"><rect x="1" y="1" width="${def.w-2}" height="${def.h-2}" rx="2" fill="#33404d" stroke="#acb8c4" stroke-width=".6"/>${def.ports.filter(p=>p.bankRole==='trunk').map(p=>`<g><circle cx="${p.x}" cy="${p.y}" r="2.4" fill="${p.bankRole==='trunk'?'#8fb4c7':p.kind==='can'?'#e2ce58':'#e96763'}"/>${(p.pins||[]).map(pin=>`<circle cx="${pin.x}" cy="${pin.y}" r="1.1" fill="${esc(pin.color)}" stroke="#8996a4" stroke-width=".25"/>`).join('')}<text x="${def.w/2}" y="${p.dy?p.y+(p.dy>0?-5:6):p.y+1}" text-anchor="middle" fill="#edf2f7" font-size="3">${esc(p.bankRole==='trunk'?p.label:p.id)}</text></g>`).join('')}</g>`;}
 function matingPose(project,id){const part=by(project.parts,id),board=by(project.boards,part.board),d=bankDefinition(part),ports=d.ports.filter(p=>p.bankRole==='trunk');const sample=ports.length?{x:ports.reduce((s,p)=>s+p.x,0)/ports.length,y:ports.reduce((s,p)=>s+p.y,0)/ports.length,dx:ports[0].dx,dy:ports[0].dy}:{x:d.w,y:d.h/2,dx:1,dy:0};const w=part.w??d.w,h=part.h??d.h;sample.x=sample.x*w/d.w;sample.y=sample.y*h/d.h;if(part.side==='back'){sample.x=w-sample.x;sample.dx=-sample.dx;}const r=(part.angle||0)*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return{xy:[(board.x||0)+(part.x||0)+sample.x*c-sample.y*s,(board.y||0)+(part.y||0)+sample.x*s+sample.y*c],dir:[sample.dx*c-sample.dy*s,sample.dx*s+sample.dy*c]};}
+export function powerpoleContacts(project,part,slotId,side){
+ if(part.bank?.connectionType!==powerpole.type)return [];
+ const def=bankDefinition(part),slot=def.ports.find(p=>p.id===slotId+'-in');
+ if(!slot)return [];
+ const mate=def.ports.find(p=>p.id==='trunk'),board=by(project.boards,part.board);
+ const w=part.w??def.w,h=part.h??def.h,angle=part.angle*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+ return slot.pins.map(pin=>{
+  let x=(side==='trunk'&&mate.dx?mate.x:pin.x)*w/def.w;
+  const y=(side==='trunk'&&mate.dy?mate.y:pin.y)*h/def.h;
+  if(part.side==='back')x=w-x;
+  return [board.x+part.x+x*c-y*s,board.y+part.y+x*s+y*c];
+ });
+}
+
+function jacketPath(samples,trimStart,trimEnd){
+ const lengths=[0];
+ for(let i=1;i<samples.length;i++)lengths.push(lengths[i-1]+Math.hypot(samples[i][0]-samples[i-1][0],samples[i][1]-samples[i-1][1]));
+ const end=lengths.at(-1)-trimEnd;
+ if(end<=trimStart)return '';
+ const points=[];
+ for(let i=1;i<samples.length;i++){
+  const lo=Math.max(trimStart,lengths[i-1]),hi=Math.min(end,lengths[i]),span=lengths[i]-lengths[i-1];
+  if(hi<=lo||!span)continue;
+  const point=d=>samples[i-1].map((n,j)=>n+(samples[i][j]-n)*(d-lengths[i-1])/span);
+  if(!points.length)points.push(point(lo));
+  points.push(point(hi));
+ }
+ return points.length?'M'+points.map(p=>p.join(' ')).join(' L'):'';
+}
 export function trunkRoute(project,value,{grid=project.gridSpacing??12.7}={}){
  const t=trunkOf(project,value);if(!t)throw Error('Trunk does not exist.');
  const a=matingPose(project,t.fromBank),b=matingPose(project,t.toBank),nodes=(t.points||[]).map(p=>{const r=resolveNode(p,project.boards);return r.xy||r;}),members=t.wireIds.map(id=>wireSpec(by(project.wires,id)));
@@ -27,7 +57,17 @@ export function trunkRoute(project,value,{grid=project.gridSpacing??12.7}={}){
  const logical=[a.xy,...nodes,b.xy],breakMarkers=(t.breaks||[]).flatMap(i=>{const x=logical[i],y=logical[i+1];return x&&y?[{index:i,point:[(x[0]+y[0])/2,(x[1]+y[1])/2]}]:[];});
  return{...route,curve,spec,conductors,violations,warnings:[...new Set(warnings)],breakMarkers};
 }
-export function renderTrunkSVG(project,value,selected,fmt=fmtDefault){const t=trunkOf(project,value);if(!t)return'';try{const route=trunkRoute(project,t),width=route.spec.diameter,curve=route.curve,middle=curve.samples[Math.floor(curve.samples.length/2)],active=selected?.kind==='trunk'&&selected.id===t.id;let lane=-route.conductors.reduce((n,c)=>n+c.width+.3,0)/2;const strands=route.conductors.map(c=>{const points=offsetPolyline(curve.samples,lane+c.width/2);lane+=c.width+.3;return `<polyline points="${points.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${esc(c.color)}" stroke-width="${c.width}" pointer-events="none"/>`;}).join('');return`<g data-trunk="${esc(t.id)}" class="trunk-assembly"><path d="${curve.path}" fill="none" stroke="${active?'#8bdcc2':'#56697b'}" stroke-width="${width+2}" stroke-linecap="round"/><path d="${curve.path}" fill="none" stroke="#273646" stroke-width="${width}" stroke-linecap="round"/>${strands}<path d="${curve.path}" fill="none" stroke="transparent" stroke-width="${Math.max(width+8,16)}" pointer-events="stroke"/>${route.breakMarkers.map(m=>`<g class="trunk-break" transform="translate(${m.point[0]},${m.point[1]})"><path d="M-5-7L-1 7M1-7L5 7" stroke="#e9bf65" stroke-width="2"/><title>Schematic length break; physical trunk length is independent</title></g>`).join('')}<g transform="translate(${middle[0]},${middle[1]-width/2-15})"><rect x="-67" y="-13" width="134" height="27" rx="4" fill="#14212e" stroke="${active?'#8bdcc2':'#708295'}"/><text text-anchor="middle" y="-2" fill="#e6edf4" font-size="5">${esc(t.name)} · ${t.wireIds.length} pairs</text><text text-anchor="middle" y="7" fill="#aebfce" font-size="4.3">Schematic removable · ${t.lengthMM===null?'// length unknown':esc(fmt(t.lengthMM))}</text></g></g>`;}catch{return'';}}
+export function renderTrunkSVG(project,value,selected,fmt=fmtDefault){const t=trunkOf(project,value);if(!t)return'';try{const route=trunkRoute(project,t),width=route.spec.diameter,curve=route.curve,middle=curve.samples[Math.floor(curve.samples.length/2)],active=selected?.kind==='trunk'&&selected.id===t.id;const a=by(project.parts,t.fromBank),b=by(project.parts,t.toBank);
+ const fromPins=t.wireIds.flatMap((_,i)=>powerpoleContacts(project,a,a.bank.slots[i].id,'trunk'));
+ const toPins=t.wireIds.flatMap((_,i)=>powerpoleContacts(project,b,b.bank.slots[i].id,'trunk'));
+ const fromDirection=matingPose(project,a.id).dir,toDirection=matingPose(project,b.id).dir;
+ const jacket=fromPins.length||toPins.length?jacketPath(curve.samples,fromPins.length?24:0,toPins.length?24:0):curve.path;
+ let lane=-route.conductors.reduce((n,c)=>n+c.width+.3,0)/2;
+ const strands=route.conductors.map((c,i)=>{
+  const offset=lane+c.width/2;lane+=c.width+.3;
+  const points=fromPins.length||toPins.length?conductorTrace(curve.samples,offset,{fromPin:fromPins[i],toPin:toPins[i],fromDirection,toDirection,fanLength:24}):offsetPolyline(curve.samples,offset);
+  return `<polyline points="${points.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${esc(c.color)}" stroke-width="${c.width}" pointer-events="none"/>`;
+ }).join('');return`<g data-trunk="${esc(t.id)}" class="trunk-assembly"><path d="${jacket}" fill="none" stroke="${active?'#8bdcc2':'#56697b'}" stroke-width="${width+2}" stroke-linecap="round"/><path d="${jacket}" fill="none" stroke="#273646" stroke-width="${width}" stroke-linecap="round"/>${strands}<path d="${curve.path}" fill="none" stroke="transparent" stroke-width="${Math.max(width+8,16)}" pointer-events="stroke"/>${route.breakMarkers.map(m=>`<g class="trunk-break" transform="translate(${m.point[0]},${m.point[1]})"><path d="M-5-7L-1 7M1-7L5 7" stroke="#e9bf65" stroke-width="2"/><title>Schematic length break; physical trunk length is independent</title></g>`).join('')}<g transform="translate(${middle[0]},${middle[1]-width/2-15})"><rect x="-67" y="-13" width="134" height="27" rx="4" fill="#14212e" stroke="${active?'#8bdcc2':'#708295'}"/><text text-anchor="middle" y="-2" fill="#e6edf4" font-size="5">${esc(t.name)} · ${t.wireIds.length} pairs</text><text text-anchor="middle" y="7" fill="#aebfce" font-size="4.3">Schematic removable · ${t.lengthMM===null?'// length unknown':esc(fmt(t.lengthMM))}</text></g></g>`;}catch{return'';}}
 export function installHarnessUI(api){
  if(document.getElementById('harness-dialog'))throw Error('Harness UI is already installed.');
  const dialog=document.createElement('dialog');dialog.id='harness-dialog';dialog.className='wide-dialog harness-dialog';document.body.append(dialog);let mode='bank',editing=null,order=[],trunkPreset={};

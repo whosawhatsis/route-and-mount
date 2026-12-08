@@ -19,7 +19,7 @@ import {canCapabilities,validateCANSettings,canIdIssues} from './can-devices.js?
 import {makeHarnessExample} from './harness-example.js?v=12';
 import {powerpole,circuitBreakouts,createTrunk,updateTrunkCircuits,detachTrunk,validateHarnesses} from './harness.js?v=31';
 import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=31';
-import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute} from './harness-ui.js?v=31';
+import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts} from './harness-ui.js?v=34';
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
 import {prepopulatePower} from './power-policies.js?v=12';
 import {library,kinds,demo,definition} from './library.js?v=31';
@@ -98,6 +98,51 @@ function previewWireEnd(run,port,end,cursor,radius){
  return{...run,...roundedRoute(points,radius)};
 }
 
+function inlineContactFans(w,run){
+ if(w.harness)return [];
+ const fans=[];
+ for(const bank of project.parts){
+  const index=bank.inlineConnector?.wireIds.indexOf(w.id)??-1;
+  if(index<0||bank.side!==run.side||bankTrunk(bank.id))continue;
+  const def=definition(bank),g=globalPart(bank),center=transform([def.w/2,def.h/2],g.x,g.y,bank.angle);
+  const horizontal=def.housingVertical,normal=transform(horizontal?[1,0]:[0,1],0,0,bank.angle);
+  const tangent=[-normal[1],normal[0]],depth=(horizontal?def.w:def.h)/2;
+  const controls=run.controlPoints||run.points;
+  if(!controls.some((b,i)=>{
+   if(!i)return false;
+   const a=controls[i-1],v=b.map((n,j)=>n-a[j]);
+   return Math.abs(v[0]*tangent[0]+v[1]*tangent[1])<.05&&pointSegment(center,a,b)<.05;
+  }))continue;
+  const contacts=powerpoleContacts(project,bank,bank.bank.slots[index]?.id,'board');
+  if(contacts.length)fans.push({center,normal,tangent,depth,contacts});
+ }
+ return fans;
+}
+
+function fanThroughInlineBank(trace,{center,normal,tangent,depth,contacts},index){
+ const pin=contacts[index];
+ if(!pin)return trace;
+ const projection=(p,d)=>(p[0]-center[0])*d[0]+(p[1]-center[1])*d[1];
+ const target=projection(pin,tangent),reach=depth+18,stations=Array.from({length:7},(_,i)=>depth+3*i).flatMap(n=>[-n,n]);
+ const result=[];
+ const append=p=>{
+  const at=Math.abs(projection(p,normal)),cross=projection(p,tangent);
+  const t=Math.max(0,Math.min(1,(reach-at)/(reach-depth))),blend=t*t*(3-2*t);
+  const offset=Math.abs(cross)<Math.max(12,Math.abs(target)+8)?(target-cross)*blend:0;
+  result.push(p.map((n,j)=>n+tangent[j]*offset));
+ };
+ append(trace[0]);
+ for(let i=1;i<trace.length;i++){
+  const a=trace[i-1],b=trace[i],lo=projection(a,normal),hi=projection(b,normal);
+  const cuts=stations.map(n=>(n-lo)/(hi-lo)).filter(t=>t>0&&t<1);
+  if(Math.abs(projection(a,tangent)-projection(b,tangent))<10&&cuts.length){
+   for(const t of cuts.sort((x,y)=>x-y))append(a.map((n,j)=>n+t*(b[j]-n)));
+  }
+  append(b);
+ }
+ return result;
+}
+
 function renderWire(w,bendMarkers){
  if(pending(w)&&!w.bankBreakout)return '';
  if(w.routeFailed&&!w.points?.length&&!w.harness&&!w.bankBreakout){const a=portPosition(w.from),b=portPosition(w.to);return `<g data-wire="${esc(w.id)}" class="wire-group unrouted-wire"><title>${esc(w.name)} · Unrouted: ${esc(w.routeDiagnostic||'Hand routing required')}</title><path class="route-hit" d="M${a} L${b}"/><path d="M${a} L${b}" fill="none" stroke="${kinds[w.kind].color}" stroke-width="1" stroke-dasharray="3 5" opacity=".45"/></g>`;}
@@ -112,14 +157,18 @@ function renderWire(w,bendMarkers){
   out+=`<g class="${sideClass(run.side)}" style="opacity:${sideOpacity(run.side)}"><path class="route-hit" d="${run.path}"/>`;
   if(selectedWire)out+=`<path class="route-selected" d="${run.path}" stroke-width="${spec.od*spec.count+4}"/>`;
   const twist=spec.twisted?twistedPairGeometry(run.samples,{offset,pitch:12}):null;
+  const fans=inlineContactFans(w,run);
   const traces=twist?twist.traces:spec.paired?Array.from({length:spec.count},(_,i)=>offsetPolyline(run.samples,(i-(spec.count-1)/2)*(spec.od+spec.gap))):[run.samples];
   for(let i=0;i<traces.length;i++){
-   const trace=traces[i].map(p=>[...p]),fromPins=!atFrom&&run.startIndex===0?contactPositions(run.fromEndpoint||w.from):null,toPins=!atTo&&run.endIndex===(run.pointCount??w.points.length)+1?contactPositions(run.toEndpoint||w.to):null;
-   if(!twist&&(fromPins?.[i]||toPins?.[i])){const attached=conductorTrace(run.samples,(i-(spec.count-1)/2)*(spec.od+spec.gap),{fromPin:fromPins?.[i],toPin:toPins?.[i],fromDirection:portDirection(run.fromEndpoint||w.from),toDirection:portDirection(run.toEndpoint||w.to)});trace.splice(0,trace.length,...attached);}else{if(fromPins?.[i])trace[0]=fromPins[i];if(toPins?.[i])trace[trace.length-1]=toPins[i];}traces[i]=trace;
+   let trace=traces[i].map(p=>[...p]);
+   const fromPins=!atFrom&&run.startIndex===0?contactPositions(run.fromEndpoint||w.from):null,toPins=!atTo&&run.endIndex===(run.pointCount??w.points.length)+1?contactPositions(run.toEndpoint||w.to):null;
+   if(!twist&&(fromPins?.[i]||toPins?.[i])){const attached=conductorTrace(run.samples,(i-(spec.count-1)/2)*(spec.od+spec.gap),{fromPin:fromPins?.[i],toPin:toPins?.[i],fromDirection:portDirection(run.fromEndpoint||w.from),toDirection:portDirection(run.toEndpoint||w.to)});trace.splice(0,trace.length,...attached);}else{if(fromPins?.[i])trace[0]=fromPins[i];if(toPins?.[i])trace[trace.length-1]=toPins[i];}
+   for(const fan of fans)trace=fanThroughInlineBank(trace,fan,i);
+   traces[i]=trace;
    if(!twist&&(fromPins?.[i]||toPins?.[i])){const path='M'+trace.map(p=>p.join(',')).join(' L');out+=`<path class="conductor-outline" d="${path}" stroke-width="${spec.od+.6}"/><path class="conductor" d="${path}" stroke="${spec.colors[i]}" stroke-width="${spec.od}"/>`;}
    else{const path=trace.map(p=>p.join(',')).join(' ');out+=`<polyline class="conductor-outline" points="${path}" stroke-width="${spec.od+.6}"/><polyline class="conductor" points="${path}" stroke="${spec.colors[i]}" stroke-width="${spec.od}"/>`;}
   }
-  if(twist)for(const crossing of twist.crossings){const points=traces[crossing.over].slice(crossing.fromIndex,crossing.toIndex+1).map(p=>p.join(',')).join(' ');out+=`<g class="twist-crossing" data-over="${crossing.over}" pointer-events="none"><polyline class="twist-crossing-shadow" points="${points}" stroke-width="${spec.od+.6}"/><polyline class="conductor" points="${points}" stroke="${spec.colors[crossing.over]}" stroke-width="${spec.od}"/></g>`;}
+  if(twist&&!fans.length)for(const crossing of twist.crossings){const points=traces[crossing.over].slice(crossing.fromIndex,crossing.toIndex+1).map(p=>p.join(',')).join(' ');out+=`<g class="twist-crossing" data-over="${crossing.over}" pointer-events="none"><polyline class="twist-crossing-shadow" points="${points}" stroke-width="${spec.od+.6}"/><polyline class="conductor" points="${points}" stroke="${spec.colors[crossing.over]}" stroke-width="${spec.od}"/></g>`;}
   out+='</g>';
  }
  for(const seg of pp.segments.filter(s=>s.broken)){const [a,b]=[seg.from,seg.to],mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];out+=`<g class="length-break"><path class="route-hit" d="M${a.join(',')} L${b.join(',')}"/><path class="break-guide" d="M${a.join(',')} L${b.join(',')}"/><g transform="translate(${mid.join(' ')})"><rect x="-42" y="-12" width="84" height="24" rx="3"/><path d="M-36,0 l5,-5 l-3,10 l5,-5"/><text x="4" y="3">LENGTH BREAK</text></g><title>Unknown physical span — excluded from route length</title></g>`;}
