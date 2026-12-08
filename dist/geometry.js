@@ -1,7 +1,7 @@
 import {rawDefinition} from './custom-parts.js?v=12';
 import {validateExternalConnections} from './board-duplication.js?v=12';
 import {validateCANSettings} from './can-devices.js?v=12';
-import {bankDefinition,validateHarnesses} from './harness.js?v=31';
+import {bankDefinition,validateHarnesses} from './harness.js?v=32';
 import {connectionClasses,portsCompatible} from './connections.js?v=12';
 export const rectangle=(w,h)=>[[0,0],[w,0],[w,h],[0,h]];
 export const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -64,5 +64,23 @@ export function validateProject(data,library){
  if(w.cable!==undefined){const c=w.cable;if(!c||typeof c.type!=='string'||c.type.length>40||c.protocol!=='cannect'||c.conductors!==8||!Array.isArray(c.carries)||c.carries.length!==2||!c.carries.includes('can')||!c.carries.includes('sensor-power'))fail();}if(w.policy!==undefined){const p=w.policy;if(!p||typeof p.id!=='string'||p.id.length>120||!['rule','pending','vendor-guidance'].includes(p.status)||typeof p.note!=='string'||p.note.length>4000||typeof p.source!=='string'||p.source.length>2048||!/^https:\/\//.test(p.source))fail();}if(w.breaks!==undefined&&(!Array.isArray(w.breaks)||w.breaks.some(i=>!Number.isInteger(i)||i<0||i>w.points.length)))fail();if(w.breakerAmps!==undefined&&![5,10,15,20,25,30,40].includes(w.breakerAmps))fail();if(w.fromClass!==undefined&&(!w.fromClass||w.fromClass.part!==w.from?.part||typeof w.fromClass.class!=='string'))fail();for(const end of[w.from,w.to]){const p=data.parts.find(p=>p.id===end?.part);if(!p)fail();const def=p.type==='connector-bank'?bankDefinition(p):rawDefinition(p,library);if(end===w.from&&end.port===undefined&&w.fromClass&&w.breakerAmps){const classes=connectionClasses(def);const eligible=classes.filter(c=>c.kind==='power'&&c.maxCurrent>=w.breakerAmps);if(w.kind!=='power'||!eligible.some(c=>w.fromClass.class==='breaker-compatible'||c.id===w.fromClass.class))fail();continue;}if(!def.ports.some(port=>port.id===end.port)){if(!def.retiredPorts?.some(port=>port.id===end.port))fail();p.legacyPortIds=[...new Set([...(p.legacyPortIds||[]),end.port])];}}if(w.from?.port){const a=data.parts.find(p=>p.id===w.from.part),b=data.parts.find(p=>p.id===w.to.part),ap=(a.type==='connector-bank'?bankDefinition(a):rawDefinition(a,library)).ports.find(p=>p.id===w.from.port),bp=(b.type==='connector-bank'?bankDefinition(b):rawDefinition(b,library)).ports.find(p=>p.id===w.to.port);if(ap&&bp&&!portsCompatible(ap,bp))fail();}num(w.slack);if(w.slack<0||w.slack>10000)fail();});
  if(data.version===1){for(const w of data.wires)w.points=w.points.map(([x,y])=>({type:'waypoint',x,y}));data.version=2;}
  for(const b of data.boards)b.thickness??=3.2;for(const p of data.parts)p.side??='front';for(const w of data.wires)w.breaks??=[];
- validateHarnesses(data,library);validateExternalConnections(data,library);return data;
+ validateHarnesses(data,library);
+ const paired=new Set((data.trunks||[]).flatMap(t=>[t.fromBank,t.toBank]));
+ for(const part of data.parts){
+  const bank=part.bank;
+  if(part.type!=='connector-bank'||!bank||bank.connectionType||!bank.slots?.length||
+   !bank.slots.every(slot=>!slot.connector||slot.connector==='powerpole'))continue;
+  const attached=paired.has(part.id);
+  const anchor=def=>{
+   const port=attached?def.ports.find(p=>p.id==='trunk'):{x:def.w/2,y:def.h/2};
+   return transform([part.side==='back'?def.w-port.x:port.x,port.y],0,0,part.angle);
+  };
+  const old=anchor(bankDefinition(part));
+  bank.connectionType='powerpole';
+  bank.mated=!!part.inlineConnector&&!attached;
+  const next=anchor(bankDefinition(part));
+  part.x+=old[0]-next[0];
+  part.y+=old[1]-next[1];
+ }
+ validateExternalConnections(data,library);return data;
 }
