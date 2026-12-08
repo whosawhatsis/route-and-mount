@@ -184,3 +184,42 @@ export function addInlineConnector(source,{boardId,side,point,direction,wireIds,
  }
  return{project,bank};
 }
+
+// Shift the shared straight section with the connector and join it back to
+// the existing routes with the same two bends on each side.
+export function reshapeInlineConnector(project,bank,board,origin,target,routes,allowed){
+ const horizontal=['left','right'].includes(bank.bank.face),axis=horizontal?0:1,across=1-axis;
+ const ids=bank.inlineConnector.wireIds;
+ const wires=ids.map(id=>project.wires.find(w=>w.id===id));
+ if(wires.some(w=>!w||w.harness||w.bankBreakout||w.breaks?.length||w.points.some(p=>p.type==='via')))return false;
+ const runs=ids.map(id=>routes.filter(r=>r.wireId===id));
+ if(runs.some(r=>r.length!==1||r[0].side!==bank.side))return false;
+ const radius=Math.max(...runs.map(([run])=>run.radius||0));
+ if(Math.abs(target[across]-origin[across])<Math.max(EPS,2*radius))return false;
+ let low=-Infinity,high=Infinity;
+ for(const [run] of runs){
+  const controls=clean(run.points);
+  const i=controls.findIndex((b,i)=>i>0&&Math.abs(b[across]-origin[across])<EPS&&
+   Math.abs(controls[i-1][across]-origin[across])<EPS&&
+   origin[axis]>=Math.min(b[axis],controls[i-1][axis])-EPS&&origin[axis]<=Math.max(b[axis],controls[i-1][axis])+EPS);
+  if(i<0)return false;
+  low=Math.max(low,Math.min(controls[i-1][axis],controls[i][axis])+2*radius);
+  high=Math.min(high,Math.max(controls[i-1][axis],controls[i][axis])-2*radius);
+ }
+ const shape=bankDefinition(bank),margin=(horizontal?shape.w:shape.h)/2+radius;
+ if(high-low<2*margin)return false;
+ const center=Math.max(low+margin,Math.min(high-margin,target[axis]));
+ const xy=(along,cross)=>horizontal?[along,cross]:[cross,along];
+ const a=xy(center-margin,origin[across]),b=xy(center+margin,origin[across]);
+ const shifted=[a,xy(center-margin,target[across]),xy(center+margin,target[across]),b];
+ if(!shifted.every(allowed)||!allowed(xy(center,target[across])))return false;
+ const splits=runs.map(([run])=>splitRoute(run.points,a,b));
+ if(splits.some(s=>!s||s.before.length+s.after.length+4>1000))return false;
+ for(const [i,wire] of wires.entries()){
+  const {before,after,reversed}=splits[i];
+  wire.points=[...before,...(reversed?[...shifted].reverse():shifted).map(node),...after];
+  delete wire.routing;
+ }
+ placeBank(bank,board,xy(center,target[across]),face(horizontal?[1,0]:[0,1]),false);
+ return true;
+}

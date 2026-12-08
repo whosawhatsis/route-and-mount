@@ -1,4 +1,4 @@
-import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector} from './inline-bundles.js?v=31';
+import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector,reshapeInlineConnector} from './inline-bundles.js?v=33';
 import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=31';
 import {minimumGauge,gaugeAllowed,selectFuse,protectionType,fuseAppearance} from './fuse-rules.js?v=12';
 import {moveWireEnd,relocateWireEnd,terminationError,endpointOccupants} from './endpoint-editing.js?v=27';
@@ -404,13 +404,26 @@ svg.addEventListener('pointermove',event=>{
   if(!drag.moved){
    if(Math.hypot(event.clientX-drag.client[0],event.clientY-drag.client[1])<4)return;
    snapshot();drag.moved=true;
+   const bank=partBy(drag.id);
+   if(bank.inlineConnector&&!bankTrunk(bank.id)){
+    drag.baseBank=structuredClone(bank);
+    drag.baseWires=project.wires.filter(w=>bank.inlineConnector.wireIds.includes(w.id)).map(w=>structuredClone(w));
+    drag.baseRoutes=routingReferences;
+    drag.baseBundles=[...wireBundles,...singleWireSpans(bank.inlineConnector.wireIds)];
+   }
    const trunk=bankTrunk(drag.id);
    for(const w of project.wires)if(w.from.part===drag.id||w.to.part===drag.id||trunk&&w.harness?.trunk===trunk.id||w.bankBreakout?.bank===drag.id)clearRoute(w);
   }
   const bank=partBy(drag.id),delta=pos.map((n,i)=>n-drag.start[i]);
   if(bank.inlineConnector&&!bankTrunk(bank.id)){
    const board=boardBy(bank.board),point=drag.center.map((n,i)=>n+delta[i]);
-   slideInlineConnector(bank,board,[...wireBundles,...singleWireSpans(bank.inlineConnector.wireIds)],point,p=>boardAt(p)?.id===board.id,routingReferences);
+   const allowed=p=>boardAt(p)?.id===board.id;
+   Object.assign(bank,structuredClone(drag.baseBank));
+   for(const original of drag.baseWires)Object.assign(wireBy(original.id),original);
+   const shifted=point.map(snap);
+   if(!reshapeInlineConnector(project,bank,board,drag.center,shifted,drag.baseRoutes,allowed)){
+    slideInlineConnector(bank,board,drag.baseBundles,point,allowed,drag.baseRoutes);
+   }
   }else{
    bank.x=snap(drag.x+delta[0]);bank.y=snap(drag.y+delta[1]);
   }
