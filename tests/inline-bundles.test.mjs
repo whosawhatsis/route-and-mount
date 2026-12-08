@@ -78,3 +78,17 @@ test('inline placement reserves housing length and bend clearance at both ends',
  const {bank}=add([-90,20],roomy);
  assert.ok(Math.abs(bank.x+100-15)<1e-6);
 });
+
+test('moving an inline connector sideways reshapes both directions of its bundle',async()=>{
+ const {reshapeInlineConnector}=await import('../dist/inline-bundles.js');
+ const straight=[[0,20],[200,20]];
+ const input=routes.map((r,i)=>({...r,radius:8,points:i===1?[...straight].reverse():straight}));
+ const {project:layout,bank}=addInlineConnector(project,{boardId:'board',side:'front',point:[100,20],direction:[1,0],wireIds:['a','b','c'],routes:input});
+ assert.equal(reshapeInlineConnector(layout,bank,layout.boards[0],[100,20],[110,55],input,()=>true),true);
+ const [forward,reverse,peer]=layout.wires.map(w=>w.points);
+ assert.deepEqual(forward,peer);
+ assert.deepEqual(reverse,[...forward].reverse());
+ assert.deepEqual(forward.map(p=>p.y),[20,55,55,20]);
+ assert.equal(bank.x+41.2/2,110);
+ assert.ok(layout.wires.every((w,i)=>w.from.part===project.wires[i].from.part&&w.to.part===project.wires[i].to.part));
+});
