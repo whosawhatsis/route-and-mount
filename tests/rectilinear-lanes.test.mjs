@@ -16,3 +16,18 @@ test('dragged wire runs snap to overlapping off-grid runs on the same board face
  assert.equal(snapBundleCoordinate(44,10,run,[can]),43);
  assert.equal(snapBundleCoordinate(44,10,run,[{...can,side:'back'}]),40);
 });
+
+test('an off-grid connector lead is a snap target and stays fixed when the other wire takes a lane',()=>{
+ const lead={wireId:'lead',side:'front',width:4,points:[[10,43],[100,43],[100,80]]};
+ const moving={wireId:'moving',side:'front',width:2,points:[[20,10],[20,43],[85,43],[85,90]]};
+ const run={id:moving.wireId,side:'front',axis:'x',from:[20,40],to:[85,40]};
+ assert.equal(snapBundleCoordinate(44,10,run,[lead]),43);
+ assert.equal(snapBundleCoordinate(44,10,run,[{...lead,points:[...lead.points].reverse()}]),43);
+ const routes=[lead,moving],bundles=findWireBundles(routes,{grid:10});
+ assert.deepEqual(bundles.map(b=>b.wireIds),[['lead','moving']]);
+ assert.deepEqual(rectilinearLanes('lead',lead.points,bundles,{referenceRoutes:routes}),lead.points);
+ const lane=rectilinearLanes('moving',moving.points,bundles,{referenceRoutes:routes});
+ assert.ok(cardinal(lane));
+ assert.ok(Math.abs(lane[1][1]-43)>3);
+ assert.equal(lane[1][1],lane[2][1]);
+});
