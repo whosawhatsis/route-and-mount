@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {moveRouteWithParts} from '../dist/route-editing.js';
 import {applyBatteryFeed,batteryEndpointError} from '../dist/battery-feeds.js';
+import {autorouteProject} from '../dist/orthogonal.js';
 import {wireSpec} from '../dist/routing.js';
 import {library} from '../dist/library.js';
 
@@ -32,4 +33,26 @@ test('both battery sizes enforce single-conductor polarity, path, and gauge thro
    assert.deepEqual(wireSpec(wire).colors,[i===2?'#18212b':'#ed625e']);
   }
  }
+});
+
+
+test('battery feeds can route around the edge of their board when clearance inside is too tight',()=>{
+ const project={
+  boards:[{id:'b',x:0,y:0,outline:[[0,0],[410,0],[410,300],[0,300]]}],
+  parts:[
+   {id:'battery',type:'battery-sb50',board:'b',x:60,y:90,angle:0},
+   {id:'pdh',type:'pdh',board:'b',x:170,y:170,angle:0},
+   {id:'breaker',type:'breaker',board:'b',x:170,y:20,angle:0,breakerTerminals:'in-is-line'}
+  ],
+  wires:[
+   ['battery','positive','breaker','in'],
+   ['battery','negative','pdh','battery-negative'],
+   ['breaker','out','pdh','battery-positive']
+  ].map(([a,b,c,d],i)=>({id:String(i),kind:'power',from:{part:a,port:b},to:{part:c,port:d},points:[]}))
+ };
+ project.wires.forEach(w=>applyBatteryFeed(project,w));
+ const {project:routed,report}=autorouteProject(project,library,{grid:12.7,clearance:2,direct:true,bundle:false});
+ assert.deepEqual(report.failed,[]);
+ assert.ok(routed.wires.every(w=>w.routing==='orthogonal'&&w.awg==='6'&&w.construction==='single'));
+ assert.ok(routed.wires[1].points.some(p=>p.x>410));
 });

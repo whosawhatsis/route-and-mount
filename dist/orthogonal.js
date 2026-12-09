@@ -1,3 +1,4 @@
+import {batteryFeed} from './battery-feeds.js';
 import {eraseRouteLoops} from './route-loops.js';
 import {directConnectorCorner,directConnectorStraight,endpointEscape} from './corner-routing.js?v=27';
 import {rawDefinition} from './custom-parts.js?v=12';
@@ -227,10 +228,13 @@ export function autorouteProject(input,library,options={}){
    if(!options.direct&&direct)simple.push([a.position,direct,b.position]);
    const clear=points=>points.slice(1).every((p,i)=>!collides(points[i],p,expanded,
     [...(i===0?[a.part.id]:[]),...(i===points.length-2?[b.part.id]:[])]));
+   const gridAttempts=[{corridors,occupied:options.bundle===false?[]:occupied,bendPenalty:18},{corridors:[],occupied:[],bendPenalty:55},{corridors:[],occupied:[],bendPenalty:150}];
    const attempts=[...simple.filter(clear).map(points=>({points,warnings:[],blocked:false})),
-    {corridors,occupied:options.bundle===false?[]:occupied,bendPenalty:18},{corridors:[],occupied:[],bendPenalty:55},{corridors:[],occupied:[],bendPenalty:150}];
+    ...gridAttempts,
+    ...(allowedPoint&&batteryFeed(project,w)?gridAttempts.map(attempt=>({...attempt,outsideBoard:true})):[])];
    for(const attempt of attempts){
-    const candidate=attempt.points?attempt:routedGridCandidate(a,b,obstacles,{clearance:padding,grid,...attempt,halfWidth,allowedPoint,minRadius:spec.centerRadius});
+    const withinBoard=attempt.outsideBoard?null:allowedPoint;
+    const candidate=attempt.points?attempt:routedGridCandidate(a,b,obstacles,{clearance:padding,grid,...attempt,halfWidth,allowedPoint:withinBoard,minRadius:spec.centerRadius});
     if(candidate.blocked){lastReason=candidate.warnings.join(' ');continue;}
     if(options.direct){
      const entries=candidate.points.map(point=>({point}));
@@ -239,7 +243,7 @@ export function autorouteProject(input,library,options={}){
     }
     const rounded=roundedRoute(candidate.points,spec.centerRadius);
     if(rounded.violations.length){lastReason='Insufficient room for the selected minimum bend radius.';continue;}
-    if(allowedPoint&&rounded.samples.some(p=>!allowedPoint(p))){lastReason='Rounded route would leave the board outline or enter a cutout.';continue;}
+    if(withinBoard&&rounded.samples.some(p=>!withinBoard(p))){lastReason='Rounded route would leave the board outline or enter a cutout.';continue;}
     const physical=obstacles.map(o=>box(o,clearance+halfWidth));let collision=false;
     for(const o of physical){const hits=rounded.samples.map(p=>inside(p,o));let first=0,last=hits.length-1;if(o.id===a.part.id)while(first<hits.length&&hits[first])first++;if(o.id===b.part.id)while(last>=0&&hits[last])last--;if(hits.slice(first,last+1).some(Boolean)){collision=true;break;}}
     if(collision){lastReason='Rounded wire bundle would intersect component or cutout clearance.';continue;}
