@@ -1,4 +1,5 @@
 const EPS=1e-6,near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<EPS;
+const radiusKey=(side,point)=>side+':'+point.map(n=>Number(n.toFixed(6))).join(',');
 const axis=(a,b)=>Math.abs(a[1]-b[1])<EPS?'x':Math.abs(a[0]-b[0])<EPS?'y':null;
 export function bundleLaneSign(span,point,referenceRoutes){
  const n=span.axis==='x'?0:1,reference=span.laneReference||span.members[0]?.wireId;
@@ -14,7 +15,7 @@ export function bundleLaneSign(span,point,referenceRoutes){
 }
 // Offset complete shared control segments. Miter intersections keep corners
 // square; rounding is applied once, after these display-only lane controls.
-export function rectilinearLanes(wireId,input,bundles,{side='front',referenceRoutes=[]}={}){
+export function rectilinearLanes(wireId,input,bundles,{side='front',referenceRoutes=[],sharedRadii,laneRadii}={}){
  const points=[];
  for(const p of input){
   if(points.length&&near(points.at(-1),p))continue;
@@ -49,7 +50,24 @@ export function rectilinearLanes(wireId,input,bundles,{side='front',referenceRou
   segments.push({a:shift(a),b:shift(b),axis:ax});
  }
  const out=[],add=p=>{if(!out.length||!near(out.at(-1),p))out.push([...p]);};if(!segments.length)return input.map(p=>[...p]);add(input[0]);
- for(let i=0;i<segments.length;i++){const s=segments[i],prior=segments[i-1];if(prior&&prior.axis&&s.axis&&prior.axis!==s.axis){const corner=prior.axis==='x'?[s.a[0],prior.b[1]]:[prior.b[0],s.a[1]];if(out.length&&near(out.at(-1),prior.b))out.pop();add(corner);}else add(s.a);add(s.b);}
+ for(let i=0;i<segments.length;i++){
+  const s=segments[i],prior=segments[i-1];
+  if(prior?.axis&&s.axis&&prior.axis!==s.axis){
+   const corner=prior.axis==='x'?[s.a[0],prior.b[1]]:[prior.b[0],s.a[1]];
+   if(out.length&&near(out.at(-1),prior.b))out.pop();
+   add(corner);
+   const vertex=points[i],shared=sharedRadii?.get(radiusKey(side,vertex));
+   if(shared&&laneRadii){
+    const normal=prior.axis==='x'?1:0;
+    const inward=(corner[normal]-vertex[normal])*Math.sign(points[i+1][normal]-vertex[normal]);
+    // An inside lane uses a smaller radius to keep the same arc center.
+    laneRadii.set(radiusKey(side,corner),{
+     radius:Math.max(EPS,shared.radius-inward),required:Math.max(EPS,shared.required-inward)
+    });
+   }
+  }else add(s.a);
+  add(s.b);
+ }
  add(input.at(-1));return out;
 }
 

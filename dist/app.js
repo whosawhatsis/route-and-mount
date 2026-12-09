@@ -1,7 +1,8 @@
+import {bundleRadiusOverrides} from './bundle-radius.js?v=50';
 import {leadBundleGeometry} from './lead-bundling.js?v=42';
 import {replacementPorts,replacePart} from './replace-part.js?v=38';
 import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector,reshapeInlineConnector,changeBundlePointType,syncBundlePoints} from './inline-bundles.js?v=49';
-import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=32';
+import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=50';
 import {minimumGauge,gaugeAllowed,selectFuse,protectionType,fuseAppearance} from './fuse-rules.js?v=12';
 import {moveWireEnd,relocateWireEnd,terminationError,endpointOccupants} from './endpoint-editing.js?v=27';
 import {conductorTrace} from './conductor-geometry.js?v=49';
@@ -34,7 +35,7 @@ import {reassignClassOutputs,portsCompatible} from './connections.js?v=12';
 import {registerAgentTools} from './agent-control.js?v=49';
 import {parseSVG} from './import-svg.js?v=12';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),id=()=>crypto.randomUUID();
-let project=validateProject(demo(),library),selected=null,tool='select',placing=null,draft=null,drag=null,view=[-65,-65,892,587],history=[],future=[],tab='parts',units=localStorage.getItem('fw-units')||'in',layer='both',viaMode=false,reconnecting=null,pickupRollback=null,saveTimer,wireSection='from',wireBundles=[],routingBundles=[],routingReferences=[],lastRoutePointTap=null,lastBundleTap=null,lastWireTap=null;
+let project=validateProject(demo(),library),selected=null,tool='select',placing=null,draft=null,drag=null,view=[-65,-65,892,587],history=[],future=[],tab='parts',units=localStorage.getItem('fw-units')||'in',layer='both',viaMode=false,reconnecting=null,pickupRollback=null,saveTimer,wireSection='from',wireBundles=[],routingBundles=[],routingReferences=[],sharedBendRadii=new Map(),lastRoutePointTap=null,lastBundleTap=null,lastWireTap=null;
 try{const saved=localStorage.getItem('fw-project');if(saved)project=validateProject(JSON.parse(saved),library);}catch{toast('Could not restore saved layout. Opening the example.');}
 $('#units').value=units;
 const svg=$('#canvas'),factor=()=>units==='in'?25.4:1,fmt=n=>`${(n/factor()).toFixed(units==='in'?2:1)} ${units}`,inputNum=n=>(n/factor()).toFixed(3).replace(/\.?0+$/,''),snap=n=>$('#snap').checked?Math.round(n/Number($('#grid').value))*Number($('#grid').value):n;
@@ -63,7 +64,7 @@ function portDirection(end){const p=partBy(end.part),d=definition(p),t=d.ports.f
 function pending(w){return !portPosition(w.from)||!portPosition(w.to);}
 function rawPlan(w,cornerRadii){if(w.routeFailed&&!w.points?.length&&!w.harness&&!w.bankBreakout)return{runs:[],segments:[],violations:[],spec:wireSpec(w),unknown:true,knownLength:0,unrouted:true};if(w.bankBreakout){const e=routeEditor(w);if(portPosition(e.from)&&portPosition(e.to)){const p=routePlan(e,portPosition(e.from),portPosition(e.to),project.boards,partBy(e.from.part).side||'front',partBy(e.to.part).side||'front',{fromDirection:portDirection(e.from),toDirection:portDirection(e.to),grid:Number($('#grid').value),cornerRadii});p.unknown=true;p.runs.forEach(r=>{r.fromEndpoint=e.from;r.toEndpoint=e.to;r.pointCount=e.points.length;});return p;}}if(w.harness&&!pending(w))return harnessRoutePlan(project,w,library,{cornerRadii,grid:Number($('#grid').value)});if(pending(w))return{runs:[],segments:[],violations:[],spec:wireSpec(w),unknown:true,knownLength:0,pending:true};return routePlan(w,portPosition(w.from),portPosition(w.to),project.boards,partBy(w.from.part).side||'front',partBy(w.to.part).side||'front',{fromDirection:portDirection(w.from),toDirection:portDirection(w.to),grid:Number($('#grid').value),cornerRadii});}
 function unbundledPlan(w){return rawPlan(w);}
-function plan(w){const original=unbundledPlan(w);if(!routingBundles.length||!original.runs.length)return original;let delta=0;const p={...original,runs:original.runs.map(run=>{const controls=rectilinearLanes(w.id,run.controlPoints||run.points,routingBundles,{side:run.side,referenceRoutes:routingReferences});if(controls.length>1008)return run;const lane=eraseRouteLoops(controls.map(point=>({point})),{preserveStart:true,preserveEnd:true}).entries.map(e=>e.point);const curve=roundedRoute(lane,original.spec.centerRadius);delta+=curve.length-run.length;return{...run,...curve,laneControls:lane,controls:run.controls,controlPoints:run.controlPoints,sourceIndices:run.sourceIndices,routingWarnings:[...(run.routingWarnings||[]),...curve.violations.map(()=> 'Bundle needs more room for its minimum-radius rectilinear lane corners.')]};})};p.knownLength+=delta;return p;}
+function plan(w){const original=unbundledPlan(w);if(!routingBundles.length||!original.runs.length)return original;let delta=0;const p={...original,runs:original.runs.map(run=>{const laneRadii=new Map(),controls=rectilinearLanes(w.id,run.controlPoints||run.points,routingBundles,{side:run.side,referenceRoutes:routingReferences,sharedRadii:sharedBendRadii.get(w.id),laneRadii});if(controls.length>1008)return run;const lane=eraseRouteLoops(controls.map(point=>({point})),{preserveStart:true,preserveEnd:true}).entries.map(e=>e.point);const curve=roundedRoute(lane,original.spec.centerRadius,{cornerRadii:laneRadii,side:run.side});delta+=curve.length-run.length;return{...run,...curve,laneControls:lane,controls:run.controls,controlPoints:run.controlPoints,sourceIndices:run.sourceIndices,routingWarnings:[...(run.routingWarnings||[]),...curve.violations.map(()=> 'Bundle needs more room for its minimum-radius rectilinear lane corners.')]};})};p.knownLength+=delta;return p;}
 function lengthLabel(w){if(w.routeFailed&&!w.points?.length&&!w.harness&&!w.bankBreakout)return 'Unrouted · hand routing required';if(w.bankBreakout)return 'Copied breakout · new trunk required';if(pending(w))return 'Unassigned output · autoroute to assign';const p=plan(w);return (p.unknown?'Known runs: ':'Plan: ')+fmt(p.knownLength)+(p.unknown?' + unknown':'');}
 function sideClass(side){return side==='back'?'back-side':'';}
 function sideOpacity(side){return layer==='both'||layer===side?1:.16;}
@@ -283,6 +284,7 @@ function renderCanvas(alignment=null){
  // A tight lane transition is a layout warning, not a reason to hide a shared route.
  routingBundles=findWireBundles(sharpRoutes,{grid:gridSpacing}).map(b=>applyLaneOrder(project,b));
  if(alignment)previewLanePlacement(alignment,sharpRoutes,gridSpacing);
+ sharedBendRadii=bundleRadiusOverrides(sharpRoutes,{bundles:routingBundles});
  const oldBundle=selected?.kind==='bundle'?wireBundles.find(b=>b.id===selected.id):null;
  wireBundles=routingBundles;if(oldBundle&&!wireBundles.some(b=>b.id===selected.id)){const candidates=wireBundles.filter(b=>b.side===oldBundle.side&&b.axis===oldBundle.axis&&b.wireIds.some(id=>oldBundle.wireIds.includes(id))&&(b.axis==='polyline'?b.points.some(p=>oldBundle.points.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<.05)):Math.abs(b.coordinate-oldBundle.coordinate)<.05&&Math.min(b.end,oldBundle.end)>Math.max(b.start,oldBundle.start)));candidates.sort((a,b)=>b.wireIds.filter(id=>oldBundle.wireIds.includes(id)).length-a.wireIds.filter(id=>oldBundle.wireIds.includes(id)).length);if(candidates[0])selected.id=candidates[0].id;}
  const problems=issues(),invalid=new Set(problems.flatMap(x=>x.ids));const grid=Number($('#grid').value);
@@ -1257,12 +1259,12 @@ function applyConnectorLead({edits}){
 function previewConnectorLead(gesture){
  const proposal=planConnectorLead(gesture,gesture.target);
  if(!proposal?.edits){renderCanvas();return;}
- const saved={project,routingBundles,wireBundles,routingReferences};
+ const saved={project,routingBundles,wireBundles,routingReferences,sharedBendRadii};
  try{
   project=structuredClone(project);
   applyConnectorLead(proposal);renderCanvas(proposal.alignment);
  }finally{
-  ({project,routingBundles,wireBundles,routingReferences}=saved);
+  ({project,routingBundles,wireBundles,routingReferences,sharedBendRadii}=saved);
  }
 }
 

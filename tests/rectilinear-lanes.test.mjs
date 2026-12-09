@@ -31,3 +31,24 @@ test('an off-grid connector lead is a snap target and stays fixed when the other
  assert.ok(Math.abs(lane[1][1]-43)>3);
  assert.equal(lane[1][1],lane[2][1]);
 });
+
+test('thin and thick wires follow concentric arcs around the same shared corner',async()=>{
+ const {bundleRadiusOverrides}=await import('../dist/bundle-radius.js');
+ const {roundedRoute}=await import('../dist/routing.js');
+ const routes=[
+  {wireId:'power',side:'front',width:8,radius:30,points:[[0,-90],[0,0],[100,0],[100,100],[190,100]]},
+  {wireId:'can',side:'front',width:3,radius:8,points:[[210,85],[100,85],[100,0],[20,0],[20,-100]]}
+ ];
+ const bundles=findWireBundles(routes),shared=bundleRadiusOverrides(routes,{bundles});
+ const curves=routes.map(route=>{
+  const laneRadii=new Map(),points=rectilinearLanes(route.wireId,route.points,bundles,{
+   side:route.side,referenceRoutes:routes,sharedRadii:shared.get(route.wireId),laneRadii
+  });
+  return roundedRoute(points,route.radius,{cornerRadii:laneRadii});
+ });
+ const bends=curves.map(curve=>curve.corners[1]);
+ assert.ok(Math.hypot(...bends[0].center.map((n,i)=>n-bends[1].center[i]))<1e-6);
+ assert.ok(bends[0].radius>=routes[0].radius&&bends[1].radius>=routes[0].radius);
+ assert.ok(Math.abs(Math.abs(bends[0].radius-bends[1].radius)-6.1)<1e-6);
+ assert.equal(curves[1].corners[0].radius,routes[1].radius,'an unshared corner keeps its own radius');
+});
