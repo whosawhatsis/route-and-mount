@@ -1,4 +1,4 @@
-import {batteryFeed} from './battery-feeds.js';
+import {batteryFeed} from './battery-feeds.js?v=2';
 import {eraseRouteLoops} from './route-loops.js';
 import {directConnectorCorner,directConnectorStraight,endpointEscape} from './corner-routing.js?v=27';
 import {rawDefinition} from './custom-parts.js?v=12';
