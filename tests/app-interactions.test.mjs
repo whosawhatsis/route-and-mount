@@ -340,7 +340,15 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
   send('pointermove',target,xs[index]+Math.sign(x-xs[index])*2,410);
   send('pointerup',target,x,410);
  };
- dragLead(0,(xs[0]+xs[1])/2);
+ selectWire.dataset.chooseWire=leads[0].id;
+ for(const fn of get('document').listeners.click||[])await fn({target:selectWire});
+ const leadCorner=routeHandles().find(h=>Math.abs(h.x-xs[0])<1e-6&&h.y===230);
+ assert.ok(leadCorner);
+ const leadHandle=new Element();leadHandle.dataset=leadCorner;
+ const midpointX=(xs[0]+xs[1])/2;
+ send('pointerdown',leadHandle,leadCorner.x,leadCorner.y);
+ send('pointermove',leadHandle,midpointX,leadCorner.y);
+ send('pointerup',leadHandle,midpointX,leadCorner.y);
  let afterLeadDrag=await readLeads();
  assert.deepEqual(afterLeadDrag.slice(0,2).map(w=>w.points[1].x),[1930,1930]);
  assert.deepEqual(afterLeadDrag.slice(0,2).map(w=>w.points[0].x),xs.slice(0,2));
