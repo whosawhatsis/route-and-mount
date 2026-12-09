@@ -91,6 +91,14 @@ import {customParts,rawDefinition} from './custom-parts.js?v=12';
 import {hardwareAdditions} from './hardware-additions.js?v=12';
 Object.assign(library,customParts);
 for(const [key,value] of Object.entries(hardwareAdditions))library[key]={...library[key],...value,geometrySource:value.source||library[key]?.geometrySource,source:library[key]?.catalog?library[key].source:value.source||library[key]?.source,name:library[key]?.catalog?library[key].name:value.name||library[key]?.name};
+for(const [model,width] of [[44,47.4],[60,63.5]]){
+ const part=library['catalog-kraken-x'+model];
+ const source=`https://docs.wcproducts.com/welcome/electronics/kraken-x${model}/kraken-x${model}-motor/overview-and-features/physical-specifications`;
+ Object.assign(part,{category:'Motor control',w:width,h:75,color:'#d1a050',geometrySource:source,cadSource:source,
+  verifiedEnvelope:true,accuracy:'Vendor side envelope · schematic lead positions',
+  ports:[{...port('power','12 V power input',width*.3,75,'power'),role:'input',conductors:2},
+   {...port('can','CAN H/L',width*.7,75,'can'),role:'bidirectional',conductors:2}]});
+}
 library['connector-bank']={name:'Connector bank',maker:'Custom assembly',category:'Connectors',color:'#77c7bb',w:27.8,h:31.8,ports:[],accuracy:'Configurable connector-bank assembly · verify housings and mount',supplemental:true};
 export function definition(p){
  const d=p.type==='connector-bank'?{...library[p.type],...bankDefinition(p)}:rawDefinition(p,library),w=p.w??d.w,h=p.h??d.h,custom=w!==d.w||h!==d.h,back=p.side==='back',fx=x=>back?w-x*w/d.w:x*w/d.w;

@@ -1,3 +1,4 @@
+import {replacementPorts,replacePart} from './replace-part.js?v=38';
 import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector,reshapeInlineConnector,changeBundlePointType,syncBundlePoints} from './inline-bundles.js?v=35';
 import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=31';
 import {minimumGauge,gaugeAllowed,selectFuse,protectionType,fuseAppearance} from './fuse-rules.js?v=12';
@@ -22,7 +23,7 @@ import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=35';
 import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts} from './harness-ui.js?v=35';
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
 import {prepopulatePower} from './power-policies.js?v=12';
-import {library,kinds,demo,definition} from './library.js?v=35';
+import {library,kinds,demo,definition} from './library.js?v=38';
 import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=35';
 import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=35';
 import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogonal.js?v=35';
@@ -394,6 +395,29 @@ function beginBankDrag(component,pos,event,end=null){
 const canvasMenu=$('#canvas-menu');
 function closeCanvasMenu(){canvasMenu.hidden=true;canvasMenu.replaceChildren();}
 
+function openReplacePart(part){
+ const oldDef=definition(part),dialog=$('#replace-dialog'),list=$('#replace-options');
+ $('#replace-title').textContent='Replace '+part.name;
+ list.replaceChildren();
+ const candidates=Object.entries(library).filter(([type])=>type!==part.type&&type!=='connector-bank')
+  .map(([type,def])=>({type,def,ports:replacementPorts(project,part,oldDef,def)})).filter(c=>c.ports)
+  .sort((a,b)=>Number(b.def.category===oldDef.category)-Number(a.def.category===oldDef.category)||a.def.name.localeCompare(b.def.name));
+ for(const {type,def,ports} of candidates){
+  const button=document.createElement('button');button.type='button';button.className='full';
+  button.textContent=def.name+' · '+def.maker;
+  button.addEventListener('click',()=>{
+   try{
+    const next=validateProject(replacePart(project,part,type,def,oldDef,ports),library);
+    snapshot();project=next;dialog.close();selected={kind:'part',id:part.id};update();
+    status(def.name+' placed with existing connections.');
+   }catch(error){toast(error.message);}
+  });
+  list.append(button);
+ }
+ if(!candidates.length)list.textContent='No listed component matches all connected ports.';
+ dialog.showModal();
+}
+
 svg.addEventListener('contextmenu',event=>{
  closeCanvasMenu();
  const partTarget=event.target.closest('[data-bank-grip],[data-part]');
@@ -406,6 +430,8 @@ svg.addEventListener('contextmenu',event=>{
   const zip=bank.bank.connectionType==='zip-tie';
   actions.push([zip?'Convert to Powerpole':'Convert to zip tie',()=>convertBundlePoint(bank,zip?'powerpole':'zip-tie')],
    [zip?'Remove zip tie':'Remove connector',()=>{choose('part',bank.id);removeSelected();}]);
+ }else if(bank&&bank.type!=='connector-bank'){
+  actions.push(['Replace',()=>openReplacePart(bank)]);
  }else if(trunk){
   const id=trunk.dataset.trunk;
   actions.push(['Select shared route',()=>choose('trunk',id)],
