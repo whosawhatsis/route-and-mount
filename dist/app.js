@@ -1,3 +1,4 @@
+import {leadBundleGeometry} from './lead-bundling.js';
 import {replacementPorts,replacePart} from './replace-part.js?v=38';
 import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector,reshapeInlineConnector,changeBundlePointType,syncBundlePoints} from './inline-bundles.js?v=35';
 import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=32';
@@ -19,13 +20,13 @@ import {installModuleUI,renderExternalList} from './module-ui.js?v=23';
 import {canCapabilities,validateCANSettings,canIdIssues} from './can-devices.js?v=12';
 import {makeHarnessExample} from './harness-example.js?v=12';
 import {circuitBreakouts,createTrunk,updateTrunkCircuits,detachTrunk,validateHarnesses} from './harness.js?v=35';
-import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=35';
+import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=41';
 import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts} from './harness-ui.js?v=39';
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
 import {prepopulatePower} from './power-policies.js?v=12';
 import {library,kinds,demo,definition} from './library.js?v=38';
 import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=35';
-import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=35';
+import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=41';
 import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogonal.js?v=35';
 import {renderComponentArt} from './component-art.js?v=39';
 import {makeExample} from './examples.js?v=12';
@@ -598,6 +599,7 @@ svg.addEventListener('pointermove',event=>{
  }
  if(drag.kind==='pan'){const matrix=svg.getScreenCTM().inverse(),p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix);view[0]+=drag.start[0]-p.x;view[1]+=drag.start[1]-p.y;renderCanvas();return;}
  if(drag.kind==='rotate'){const p=partBy(drag.id),d=definition(p),b=boardBy(p.board);const rotation=rotationAtPointer(drag.center,pos,drag.radius);p.angle=rotation.angle;drag.step=rotation.step;const delta=transform([d.w/2,d.h/2],0,0,p.angle);p.x=drag.center[0]-b.x-delta[0];p.y=drag.center[1]-b.y-delta[1];}
+ else if(drag.kind==='connector-lead'){drag.target=pos;}
  else if(drag.kind==='wire-run'){const w=wireBy(drag.id),edit=routeEditor(w),perp=drag.axis==='x'?1:0,delta=snapBundleCoordinate(drag.coordinate+pos[perp]-drag.start[perp],Number($('#grid').value),drag,routingReferences)-drag.coordinate;clearRoute(w);edit.points=drag.nodes.map((n,i)=>drag.indices.includes(i)?{...n,[perp?'y':'x']:n[perp?'y':'x']+delta}:{...n});edit.breaks=[...drag.breaks];drag.changed=true;}
  else if(drag.kind==='trunk-handle'||drag.kind==='handle'){
   const trunk=drag.kind==='trunk-handle',owner=trunk?project.trunks.find(t=>t.id===drag.id):wireBy(drag.id),edit=trunk?owner:routeEditor(owner);
@@ -631,6 +633,10 @@ svg.addEventListener('pointermove',event=>{
 function endDrag(event){
  if(!drag)return;
  if(drag.kind==='pan'){drag=null;return;}
+ if(drag.kind==='connector-lead'){
+  if(event?.type!=='pointercancel'&&drag.target)bundleConnectorLead(drag.lead,drag.start,drag.target);
+  drag=null;update();return;
+ }
  if(drag.kind==='box'){
   const box=drag.current&&selectionBox(drag.start,drag.current);
   if(box&&event?.type!=='pointercancel'){
@@ -939,7 +945,81 @@ const moduleUI=installModuleUI({library,getProject:()=>project,notify:toast,fit:
 
 function externalStubWire(s){if(!s.localBank||!s.local.port)return null;return{id:s.id,name:s.name+' · external connection pending',kind:s.kind,awg:s.awg,construction:s.construction,colors:s.colors,od:s.od,bendRadius:s.bendRadius,slack:s.slack||0,from:s.direction==='from'?s.local:s.localBank,to:s.direction==='from'?s.localBank:s.local,points:s.breakout.points,breaks:s.breakout.breaks,routing:s.breakout.routing};}
 
-function beginWireDrag(w,pos){if(!w)return;const segments=[];for(const run of unbundledPlan(w).runs){const controls=run.controls||[];for(let i=1;i<controls.length;i++){const a=controls[i-1],b=controls[i],axis=Math.abs(a.point[1]-b.point[1])<.001?'x':Math.abs(a.point[0]-b.point[0])<.001?'y':null;if(axis&&!(a.generated&&b.generated&&a.endpoint===b.endpoint)&&Math.hypot(b.point[0]-a.point[0],b.point[1]-a.point[1])>5)segments.push({a,b,axis,run,d:pointSegment(pos,a.point,b.point)});}}const segment=segments.sort((a,b)=>a.d-b.d)[0];if(!segment)return;
+function componentLead(w,run,end){
+ const edit=routeEditor(w,run.section||wireSection),from=end==='from',endpoint=edit[end];
+ if(from?run.startIndex!==0:run.endIndex!==edit.points.length+1)return null;
+ const port=portPosition(endpoint),direction=portDirection(endpoint);
+ if(!port||!direction||!direction.some(n=>Math.abs(n)<1e-6))return null;
+ const along=Math.abs(direction[0])>.99?0:1,sign=Math.sign(direction[along]);
+ const controls=from?run.controls:[...run.controls].reverse(),group=edit.points.at(from?0:-1)?.leadMerge;
+ const original=controls.filter(c=>c.sourceIndex==null||!edit.points[c.sourceIndex-1]?.leadMerge);
+ let index=1;
+ while(index+1<original.length&&Math.abs(original[index+1].point[1-along]-port[1-along])<1e-6)index++;
+ const turn=original[index]?.point;
+ if(!turn||Math.abs(turn[1-along]-port[1-along])>1e-6||(turn[along]-port[along])*sign<=5)return null;
+ return {w,run,end,endpoint,port,turn,along,sign,group,original,radius:wireSpec(w).centerRadius};
+}
+
+function bundleConnectorLead(lead,start,target){
+ const {along,port,turn}=lead,across=1-along,grid=Number($('#grid').value);
+ const coordinate=port[across]+target[across]-start[across];
+ if(Math.abs(coordinate-port[across])<.5)return;
+ const candidates=[];
+ for(const w of project.wires)for(const run of unbundledPlan(w).runs){
+  if(run.side!==lead.run.side)continue;
+  for(const end of ['from','to']){
+   const other=componentLead(w,run,end);
+   if(other&&other.endpoint.part===lead.endpoint.part&&other.along===along&&other.sign===lead.sign)candidates.push(other);
+  }
+ }
+ const overlap=other=>Math.min(Math.max(port[along],turn[along]),Math.max(other.port[along],other.turn[along]))-
+  Math.max(Math.min(port[along],turn[along]),Math.min(other.port[along],other.turn[along]));
+ const peers=candidates.filter(other=>other.w.id!==lead.w.id&&overlap(other)>0)
+  .map(other=>({other,distance:Math.min(Math.abs(other.port[across]-coordinate),
+   ...other.run.controls.filter(c=>c.sourceIndex!=null&&routeEditor(other.w,other.run.section||wireSection).points[c.sourceIndex-1]?.leadMerge).map(c=>Math.abs(c.point[across]-coordinate)))}))
+  .sort((a,b)=>a.distance-b.distance);
+ const peer=peers[0]?.distance<=grid/2?peers[0].other:null;
+ if(!peer){status('Drag this connector lead toward a parallel lead on the same component.');return;}
+ const group=peer.group||lead.group||id();
+ const members=[lead,peer,...candidates.filter(c=>c.group&&(c.group===peer.group||c.group===lead.group))];
+ const leads=[...new Map(members.map(c=>[c.w.id,c])).values()];
+ const layout=leadBundleGeometry(leads,grid);
+ if(!layout){status('These connector leads need more straight length for the shared bends.');return;}
+ const edits=leads.map((c,i)=>{
+  const edit=routeEditor(c.w,c.run.section||wireSection),from=c.end==='from',first=c.run.startIndex,last=c.run.endIndex-1;
+  const fan=layout.points[i].map(([x,y])=>({type:'waypoint',x,y,leadMerge:group}));
+  const original=c.original.slice(1,-1).map(({point:[x,y],sourceIndex})=>({...edit.points[sourceIndex-1],type:'waypoint',x,y}));
+  const replacement=from?[...fan,...original]:[...fan,...original].reverse();
+  return {c,edit,first,last,replacement};
+ });
+ if(edits.some(({edit,first,last,replacement})=>edit.points.length-last+first+replacement.length>1000)){
+  status('This route has reached its corner limit.');return;
+ }
+ snapshot();
+ for(const {c,edit,first,last,replacement} of edits){
+  edit.points=[...edit.points.slice(0,first),...replacement,...edit.points.slice(last)];
+  edit.breaks=(edit.breaks||[]).map(i=>i>last?i+replacement.length-(last-first):i);
+  clearRoute(c.w);
+ }
+ status('Aligned connector leads on a shared grid line.');
+}
+
+function beginWireDrag(w,pos){
+ if(!w)return;
+ const segments=[];
+ for(const run of unbundledPlan(w).runs){
+  const controls=run.controls||[];
+  for(let i=1;i<controls.length;i++){
+   const a=controls[i-1],b=controls[i],axis=Math.abs(a.point[1]-b.point[1])<.001?'x':Math.abs(a.point[0]-b.point[0])<.001?'y':null;
+   if(!axis||Math.hypot(b.point[0]-a.point[0],b.point[1]-a.point[1])<=5)continue;
+   const lead=i===1?componentLead(w,run,'from'):i===controls.length-1?componentLead(w,run,'to'):null;
+   if(lead||!(a.generated&&b.generated&&a.endpoint===b.endpoint))segments.push({a,b,axis,run,lead,d:pointSegment(pos,a.point,b.point)});
+  }
+ }
+ const segment=segments.sort((a,b)=>a.d-b.d)[0];
+ if(!segment)return;
+ if(segment.lead){drag={kind:'connector-lead',lead:segment.lead,start:pos};return;}
+
  if([segment.a,segment.b].some(c=>routeEditor(w,segment.run.section||wireSection).points[c.sourceIndex-1]?.bundlePoint))return;if(segment.run.section)wireSection=segment.run.section;const e=routeEditor(w),nodes=structuredClone(e.points),locked=new Set(cornerContext(w).lockedIndices);let breaks=[...(e.breaks||[])],ai=segment.a.sourceIndex-1,bi=segment.b.sourceIndex-1;const editable=i=>Number.isInteger(i)&&i>=0&&i<nodes.length&&!locked.has(i)&&nodes[i].type!=='via',aEditable=editable(ai),bEditable=editable(bi);snapshot();if(!aEditable){ai=Math.max(0,Math.min(nodes.length,Number.isInteger(bi)&&bi>=0?bi:nodes.length));nodes.splice(ai,0,{type:'waypoint',x:segment.a.point[0],y:segment.a.point[1]});breaks=insertBreaks(breaks,ai);if(Number.isInteger(bi)&&bi>=ai)bi++;}if(!bEditable){bi=ai+1;nodes.splice(bi,0,{type:'waypoint',x:segment.b.point[0],y:segment.b.point[1]});breaks=insertBreaks(breaks,bi);}drag={kind:'wire-run',id:w.id,start:pos,axis:segment.axis,side:segment.run.side,from:segment.a.point,to:segment.b.point,coordinate:segment.axis==='x'?segment.a.point[1]:segment.a.point[0],nodes,indices:[ai,bi],breaks};}
 
 function singleWireSpans(ids){
