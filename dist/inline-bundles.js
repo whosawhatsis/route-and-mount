@@ -1,4 +1,5 @@
-import {createConnectorBank,createTrunk,bankDefinition,powerpole} from './harness.js?v=31';
+import {findWireBundles} from './wire-bundles.js?v=25';
+import {createConnectorBank,createTrunk,bankDefinition,powerpole,canUsePowerpole} from './harness.js?v=35';
 
 const EPS=.05;
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -94,13 +95,13 @@ function placeBank(bank,board,point,worldFace,paired){
  bank.y=point[1]-board.y-(paired?port.y:def.h/2);
 }
 
-function fitInlinePoint(point,direction,wireIds,routes,side){
+function fitInlinePoint(point,direction,wireIds,routes,side,depth=powerpole.matedDepth){
  const axis=Math.abs(direction[0])>=Math.abs(direction[1])?0:1,across=1-axis;
  let low=-Infinity,high=Infinity;
  for(const wireId of wireIds){
   let fit=null;
   for(const run of routes.filter(r=>r.wireId===wireId&&r.side===side)){
-   const controls=clean(run.points),margin=powerpole.matedDepth/2+(run.radius||0);
+   const controls=clean(run.points),margin=depth/2+(run.radius||0);
    for(let i=1;i<controls.length;i++){
     const a=controls[i-1],b=controls[i];
     if(Math.abs(a[across]-point[across])>=EPS||Math.abs(b[across]-point[across])>=EPS)continue;
@@ -138,16 +139,47 @@ export function slideInlineConnector(bank,board,bundles,point,allowed,routes){
  return true;
 }
 
+function hasOtherAlignedWires(path,ids,routes,side){
+ const groups=findWireBundles(routes);
+ return groups.some(group=>group.side===side&&(group.sections||[group]).some(span=>{
+  if(!span.wireIds.some(id=>!ids.includes(id))||!span.wireIds.some(id=>ids.includes(id)))return false;
+  const axis=span.axis==='x'?0:span.axis==='y'?1:-1;
+  return axis>=0&&path.slice(1).some((b,i)=>{
+   const a=path[i];
+   return Math.abs(a[1-axis]-span.coordinate)<EPS&&Math.abs(b[1-axis]-span.coordinate)<EPS&&
+    Math.min(Math.max(a[axis],b[axis]),span.end)-Math.max(Math.min(a[axis],b[axis]),span.start)>EPS;
+  });
+ }));
+}
+
+export function changeBundlePointType(project,bank,type){
+ const paired=(project.trunks||[]).some(t=>t.fromBank===bank.id||t.toBank===bank.id);
+ if(type===powerpole.type&&bank.inlineConnector.wireIds.some(id=>{
+  const wire=project.wires.find(w=>w.id===id);
+  return wire&&!canUsePowerpole(wire);
+ }))throw Error('Powerpole points need paired power, three-phase, or raw CAN circuits.');
+ const anchor=def=>{
+  const p=paired?def.ports.find(p=>p.id==='trunk'):{x:def.w/2,y:def.h/2};
+  const x=bank.side==='back'?def.w-p.x:p.x,angle=bank.angle*Math.PI/180;
+  return [x*Math.cos(angle)-p.y*Math.sin(angle),x*Math.sin(angle)+p.y*Math.cos(angle)];
+ };
+ const before=anchor(bankDefinition(bank));
+ bank.bank.connectionType=type;
+ bank.bank.mated=!paired;
+ bank.name=type==='zip-tie'?'Zip tie':'Inline Powerpole';
+ const after=anchor(bankDefinition(bank));
+ bank.x+=before[0]-after[0];bank.y+=before[1]-after[1];
+}
+
 export function addInlineConnector(source,{boardId,side,point,direction,wireIds,routes,connectionType=powerpole.type}){
  const board=source.boards.find(b=>b.id===boardId);
  const wires=wireIds.map(id=>source.wires.find(w=>w.id===id));
- if(!board||wires.length<1||wires.some(w=>!w||w.harness||w.bankBreakout||w.cable||
-  !['power','can'].includes(w.kind)||w.construction&&!['pair','twisted','triple'].includes(w.construction)))
-  throw Error('Choose a bundle of ungrouped power or CAN pairs.');
- point=fitInlinePoint(point,direction,wireIds,routes,side);
+ if(!board||wires.length<1||wires.some(w=>!w||w.harness||w.bankBreakout||connectionType!=='zip-tie'&&!canUsePowerpole(w)))
+  throw Error('Choose aligned wires compatible with this bundle point.');
+ point=fitInlinePoint(point,direction,wireIds,routes,side,connectionType==='zip-tie'?3:powerpole.matedDepth);
  if(!point)throw Error('Choose a straight span with room for the connector and both wire bend radii.');
- const slots=wires.map((w,i)=>({id:'slot-'+(i+1),kind:w.kind,awg:w.awg,label:w.name,connector:connectionType,...(w.construction==='triple'?{conductors:3}:{})}));
- const {project,bank}=createConnectorBank(source,{name:'Inline connector',board:boardId,side,bank:{slots,connectionType,mated:true}});
+ const slots=wires.map((w,i)=>({id:'slot-'+(i+1),kind:w.kind,awg:w.awg,label:w.name,connector:powerpole.type,...(!['power','can'].includes(w.kind)||w.cable||w.construction==='single'?{conductors:1}:w.construction==='triple'?{conductors:3}:{})}));
+ const {project,bank}=createConnectorBank(source,{name:connectionType==='zip-tie'?'Zip tie':'Inline connector',board:boardId,side,bank:{slots,connectionType,mated:true,pitch:Math.max(4,...routes.filter(r=>wireIds.includes(r.wireId)).map(r=>(r.width||0)+.6))}});
  bank.inlineConnector={wireIds:[...wireIds]};
  placeBank(bank,board,point,face(direction),false);
  for(const peer of project.parts.filter(p=>p!==bank&&p.side===side&&p.inlineConnector&&
@@ -155,13 +187,14 @@ export function addInlineConnector(source,{boardId,side,point,direction,wireIds,
   !project.trunks?.some(t=>t.fromBank===p.id||t.toBank===p.id))){
   const peerBoard=project.boards.find(b=>b.id===peer.board),def=bankDefinition(peer);
   const origin=[peerBoard.x+peer.x+def.w/2,peerBoard.y+peer.y+def.h/2];
-  if(distance(origin,point)<powerpole.depth)continue;
+  if(distance(origin,point)<(connectionType==='zip-tie'&&peer.bank.connectionType==='zip-tie'?6:powerpole.depth))continue;
   const spans=wires.map(w=>{
    const pieces=routes.filter(r=>r.wireId===w.id);
    return pieces.length===1&&pieces[0].side===side?splitRoute(pieces[0].points,origin,point):null;
   });
   const shared=spans[0]?.middle;
   if(!shared||spans.some(s=>!s||s.middle.length!==shared.length||s.middle.some((p,i)=>!close(p,shared[i]))))continue;
+  if((connectionType==='zip-tie'||peer.bank.connectionType==='zip-tie')&&hasOtherAlignedWires(shared,wireIds,routes,side))continue;
   const reverse=spans[0].reversed,a=reverse?bank:peer,b=reverse?peer:bank,path=reverse?[...shared].reverse():shared;
   const partBy=id=>project.parts.find(p=>p.id===id);
   if(wires.some(w=>![a.board,b.board].includes(partBy(w.from.part).board)||![a.board,b.board].includes(partBy(w.to.part).board)||
@@ -172,7 +205,7 @@ export function addInlineConnector(source,{boardId,side,point,direction,wireIds,
   a.bank.mated=false;b.bank.mated=false;
   placeBank(a,project.boards.find(x=>x.id===a.board),path[0],face(path[1].map((n,i)=>n-path[0][i])),true);
   placeBank(b,project.boards.find(x=>x.id===b.board),path.at(-1),face(path.at(-2).map((n,i)=>n-path.at(-1)[i])),true);
-  const result=createTrunk(project,{name:'Inline trunk',fromBank:a.id,toBank:b.id,wireIds,points:path.slice(1,-1).map(node)});
+  const result=createTrunk(project,{name:a.bank.connectionType==='zip-tie'||b.bank.connectionType==='zip-tie'?'Wire bundle':'Inline trunk',fromBank:a.id,toBank:b.id,wireIds,points:path.slice(1,-1).map(node)});
   result.trunk.inlineOriginalPoints=structuredClone(result.trunk.points);
   for(let i=0;i<wires.length;i++){
    const wire=result.project.wires.find(w=>w.id===wires[i].id),span=spans[i];
@@ -222,4 +255,34 @@ export function reshapeInlineConnector(project,bank,board,origin,target,routes,a
  }
  placeBank(bank,board,xy(center,target[across]),face(horizontal?[1,0]:[0,1]),false);
  return true;
+}
+
+// Keep one fixed waypoint per wire at every unpaired physical bundle point.
+export function syncBundlePoints(project,positionOf){
+ const paired=new Set((project.trunks||[]).flatMap(t=>[t.fromBank,t.toBank]));
+ const points=new Map(project.parts.filter(p=>p.inlineConnector&&!paired.has(p.id)).map(p=>[p.id,p]));
+ for(const wire of project.wires){
+  for(let i=wire.points.length-1;i>=0;i--){
+   const id=wire.points[i].bundlePoint;
+   if(!id||points.get(id)?.inlineConnector.wireIds.includes(wire.id))continue;
+   delete wire.points[i].bundlePoint;
+  }
+  for(const [id,bank] of points){
+   if(!bank.inlineConnector.wireIds.includes(wire.id)||wire.harness||wire.breaks?.length)continue;
+   const from=positionOf(wire.from),to=positionOf(wire.to);
+   if(!from||!to||wire.points.some(p=>p.type==='via'))continue;
+   const board=project.boards.find(b=>b.id===bank.board),def=bankDefinition(bank),rad=bank.angle*Math.PI/180;
+   const center=[board.x+bank.x+(def.w*Math.cos(rad)-def.h*Math.sin(rad))/2,board.y+bank.y+(def.w*Math.sin(rad)+def.h*Math.cos(rad))/2];
+   const existing=wire.points.find(p=>p.bundlePoint===id);
+   if(existing){[existing.x,existing.y]=center;continue;}
+   if(wire.points.length>=1000)continue;
+   const controls=[from,...wire.points.map(p=>[p.x,p.y]),to];
+   let best=Infinity,index=0;
+   for(let i=1;i<controls.length;i++){
+    const gap=distance(center,projectPoint(controls[i-1],controls[i],center).point);
+    if(gap<best){best=gap;index=i-1;}
+   }
+   wire.points.splice(index,0,{...node(center),bundlePoint:id});
+  }
+ }
 }

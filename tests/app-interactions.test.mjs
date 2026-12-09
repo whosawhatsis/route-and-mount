@@ -129,8 +129,8 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  await window.FIRSTWiring.execute('wiring_apply_actions',{actions:pairs.map((w,i)=>({
   op:'update_wire',id:w.id,points:[[140+i*30,380+i*40],[140+i*30,560],[370-i*30,560],[370-i*30,590+i*40]].map(([x,y])=>({type:'waypoint',x,y}))
  }))});
- assert.match(get('#bundle-list').innerHTML,/Shared bundle \d+ · 3 wire sets/);
- assert.match(get('#canvas').innerHTML,/Shared bundle · 3 wire sets/);
+ assert.match(get('#bundle-list').innerHTML,/Aligned wires \d+ · 3 wire sets/);
+ assert.match(get('#canvas').innerHTML,/Aligned wires · 3 wire sets/);
 
  const match=get('#canvas').innerHTML.match(/data-bundle="(bundle:front:x:560:[^"]+)"/);
  assert.ok(match);
@@ -143,7 +143,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.equal(Object.keys((ordered.project||ordered).bundleLaneOrder).length,1);
  const doubleTap=x=>{for(let i=0;i<2;i++){pointer('pointerdown',x,560);pointer('pointerup',x,560);}};
  doubleTap(230);
- assert.match(get('#status').textContent,/Inline connector added/);
+ assert.match(get('#status').textContent,/Zip tie added/);
  const firstBankState=await window.FIRSTWiring.execute('wiring_get_project');
  const firstBank=(firstBankState.project||firstBankState).parts.find(p=>p.inlineConnector);
  const dragBankPort=(id,dx,dy,grip=false)=>{
@@ -162,9 +162,9 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.equal(slid.y,firstBank.y);
 
  doubleTap(280);
- assert.match(get('#status').textContent,/Inline connectors joined/);
+ assert.match(get('#status').textContent,/Bundle created/);
  const joined=await window.FIRSTWiring.execute('wiring_get_project');
- const inline=(joined.project||joined).trunks.find(t=>t.name==='Inline trunk');
+ const inline=(joined.project||joined).trunks.find(t=>t.name==='Wire bundle');
  assert.deepEqual(inline.wireIds,Object.values((ordered.project||ordered).bundleLaneOrder)[0]);
  assert.match(get('#canvas').innerHTML,/data-trunk=/);
  const oldBank=(joined.project||joined).parts.find(p=>p.id===inline.fromBank);
@@ -199,7 +199,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.ok(!restoredProject.trunks.some(t=>t.id===inline.id));
  assert.ok(!restoredProject.parts.some(p=>p.id===inline.fromBank));
  assert.ok(inline.wireIds.every(id=>restoredProject.wires.some(w=>w.id===id&&!w.harness)));
- assert.match(get('#canvas').innerHTML,/Shared bundle · 3 wire sets/);
+ assert.match(get('#canvas').innerHTML,/Aligned wires · 3 wire sets/);
 
 
  // A generated elbow and its neighboring saved corner must move the same vertical run.

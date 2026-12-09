@@ -92,3 +92,28 @@ test('moving an inline connector sideways reshapes both directions of its bundle
  assert.equal(bank.x+41.2/2,110);
  assert.ok(layout.wires.every((w,i)=>w.from.part===project.wires[i].from.part&&w.to.part===project.wires[i].to.part));
 });
+
+test('matching zip ties bind a span as one route unless another wire joins in between',()=>{
+ const straight=[[0,20],[200,20]],shared=routes.map(r=>({...r,points:straight}));
+ const options={boardId:'board',side:'front',direction:[1,0],wireIds:['a','b','c'],connectionType:'zip-tie'};
+ const place=(source,x,routes)=>addInlineConnector(source,{...options,point:[x,20],routes});
+ const first=place(project,35,shared);
+ assert.equal(first.bank.bank.connectionType,'zip-tie');
+ const interrupted=place(first.project,165,[...shared,{wireId:'other',side:'front',width:2,points:[[80,20],[120,20]]}]);
+ assert.equal(interrupted.trunk,undefined);
+ const bound=place(first.project,165,shared);
+ assert.deepEqual(bound.trunk.wireIds,['a','b','c']);
+ assert.equal(bound.trunk.name,'Wire bundle');
+});
+
+test('an unpaired zip tie fixes a waypoint and converts to Powerpole in place',async()=>{
+ const {syncBundlePoints,changeBundlePointType}=await import('../dist/inline-bundles.js');
+ const {bankDefinition}=await import('../dist/harness.js');
+ const input=routes.map(r=>({...r,points:[[0,20],[200,20]]}));
+ const {project:layout,bank}=addInlineConnector(project,{boardId:'board',side:'front',point:[100,20],direction:[1,0],wireIds:['a','b'],routes:input,connectionType:'zip-tie'});
+ syncBundlePoints(layout,end=>end.part==='from'?[0,20]:[200,20]);
+ for(const w of layout.wires.slice(0,2))assert.ok(w.points.some(p=>p.bundlePoint===bank.id&&p.x===100));
+ changeBundlePointType(layout,bank,'powerpole');
+ assert.equal(bank.bank.connectionType,'powerpole');
+ assert.equal(bank.x+bankDefinition(bank).w/2,100);
+});
