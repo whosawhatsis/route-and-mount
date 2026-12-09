@@ -28,3 +28,20 @@ test('Powerpole trunk conductors reach their individual housing positions at bot
  assert.deepEqual(paths.map(p=>p.at(-1)),pins[1]);
  assert.notDeepEqual(paths[0][0],paths[2][0]);
 });
+
+test('inline trunks use their member radius and retain the mating housing',async()=>{
+ const {renderBankArt}=await import('../dist/harness-ui.js');
+ const {bankDefinition}=await import('../dist/harness.js');
+ const p=fixture(),t=p.trunks[0];
+ const banks=[t.fromBank,t.toBank].map(id=>p.parts.find(b=>b.id===id));
+ for(const bank of banks){
+  Object.assign(bank.bank,{connectionType:'powerpole',mated:false});
+  bank.inlineConnector={wireIds:[...t.wireIds]};
+ }
+ const {spec}=trunkRoute(p,t);
+ assert.equal(spec.inline,true);
+ assert.equal(spec.minRadius,spec.memberMinimum);
+ assert.ok(spec.minRadius<6*spec.diameter);
+ const art=renderBankArt(bankDefinition(banks[0]),banks[0]);
+ assert.equal((art.match(/<rect /g)||[]).length,banks[0].bank.slots.length*2);
+});

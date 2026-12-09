@@ -1,5 +1,5 @@
 import {findWireBundles} from './wire-bundles.js?v=25';
-import {createConnectorBank,createTrunk,bankDefinition,powerpole,canUsePowerpole} from './harness.js?v=49';
+import {createConnectorBank,createTrunk,bankDefinition,powerpole,canUsePowerpole} from './harness.js?v=51';
 
 const EPS=.05;
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -213,7 +213,7 @@ export function addInlineConnector(source,{boardId,side,point,direction,wireIds,
   !project.trunks?.some(t=>t.fromBank===p.id||t.toBank===p.id))){
   const peerBoard=project.boards.find(b=>b.id===peer.board),def=bankDefinition(peer);
   const origin=[peerBoard.x+peer.x+def.w/2,peerBoard.y+peer.y+def.h/2];
-  if(distance(origin,point)<(connectionType==='zip-tie'&&peer.bank.connectionType==='zip-tie'?6:powerpole.depth))continue;
+  if(distance(origin,point)<(connectionType==='zip-tie'&&peer.bank.connectionType==='zip-tie'?6:powerpole.matedDepth))continue;
   const spans=wires.map(w=>{
    const pieces=routes.filter(r=>r.wireId===w.id);
    return pieces.length===1&&pieces[0].side===side?splitRoute(pieces[0].points,origin,point):null;
@@ -265,21 +265,49 @@ export function reshapeInlineConnector(project,bank,board,origin,target,routes,a
  const runs=ids.map(id=>routes.filter(r=>r.wireId===id));
  if(runs.some(r=>r.length!==1||r[0].side!==bank.side))return false;
  const radius=Math.max(...runs.map(([run])=>run.radius||0));
- if(Math.abs(target[across]-origin[across])<Math.max(EPS,2*radius))return false;
+ const shift=target[across]-origin[across];
+ if(Math.abs(shift)<EPS||bank.bank.connectionType==='zip-tie'&&Math.abs(shift)<2*radius)return false;
  let low=-Infinity,high=Infinity;
+ const sections=[];
  for(const [run] of runs){
   const controls=clean(run.points);
   const i=controls.findIndex((b,i)=>i>0&&Math.abs(b[across]-origin[across])<EPS&&
    Math.abs(controls[i-1][across]-origin[across])<EPS&&
    origin[axis]>=Math.min(b[axis],controls[i-1][axis])-EPS&&origin[axis]<=Math.max(b[axis],controls[i-1][axis])+EPS);
   if(i<0)return false;
+  sections.push({controls,i});
   low=Math.max(low,Math.min(controls[i-1][axis],controls[i][axis])+2*radius);
   high=Math.min(high,Math.max(controls[i-1][axis],controls[i][axis])-2*radius);
  }
  const shape=bankDefinition(bank),margin=(horizontal?shape.w:shape.h)/2+radius;
- if(high-low<2*margin)return false;
- const center=Math.max(low+margin,Math.min(high-margin,target[axis]));
  const xy=(along,cross)=>horizontal?[along,cross]:[cross,along];
+ // Reuse the adjacent bends whenever the span already has a free corner at both ends.
+ const reuse=sections.every(({controls,i})=>i>=2&&i+1<controls.length&&
+  [[i-2,i-1],[i+1,i]].every(([prior,next])=>{
+   const a=controls[prior],b=controls[next],d=b[across]-a[across];
+   return Math.abs(a[axis]-b[axis])<EPS&&Math.sign(d)*(d+shift)>=radius;
+  }));
+ if(reuse){
+  const start=Math.max(...sections.map(({controls,i})=>Math.min(controls[i-1][axis],controls[i][axis])))+margin;
+  const end=Math.min(...sections.map(({controls,i})=>Math.max(controls[i-1][axis],controls[i][axis])))-margin;
+  if(start<=end){
+   const center=xy(Math.max(start,Math.min(end,target[axis])),target[across]);
+   if(!allowed(center))return false;
+   for(const [j,{controls,i}] of sections.entries()){
+    const wire=wires[j],original=wire.points;
+    wire.points=controls.slice(1,-1).map((p,k)=>{
+     const q=[...p],old=original.find(n=>close([n.x,n.y],p));
+     if(k===i-2||k===i-1)q[across]+=shift;
+     return {...old,...node(q)};
+    });
+    delete wire.routing;
+   }
+   placeBank(bank,board,center,face(horizontal?[1,0]:[0,1]),false);
+   return true;
+  }
+ }
+ if(high-low<2*margin||Math.abs(shift)<2*radius)return false;
+ const center=Math.max(low+margin,Math.min(high-margin,target[axis]));
  const a=xy(center-margin,origin[across]),b=xy(center+margin,origin[across]);
  const shifted=[a,xy(center-margin,target[across]),xy(center+margin,target[across]),b];
  if(!shifted.every(allowed)||!allowed(xy(center,target[across])))return false;

@@ -67,3 +67,28 @@ export function materializeRouteRun(wire,run,controlIndex){
  wire.breaks=(wire.breaks||[]).map(i=>i>=endIndex?i+delta:i);
  return startIndex+slot;
 }
+
+// A moved connector carries its normal exit sideways; forward motion only
+// carries the first transverse leg once the remaining lead reaches its radius.
+export function moveRouteWithParts(input,{delta,selected=[],fromDirection,toDirection,minLead=0}){
+ const points=input.map(p=>[...p]),moved=new Set(selected);
+ for(const i of moved)points[i]=points[i].map((n,axis)=>n+delta[axis]);
+ const follow=(direction,step)=>{
+  if(!direction||!direction.some(n=>Math.abs(n)<EPS))return;
+  const along=Math.abs(direction[0])>.99?0:1,across=1-along,sign=Math.sign(direction[along]);
+  if(!sign)return;
+  const endpoint=step===1?0:points.length-1,port=input[endpoint];
+  let bend=endpoint+step;
+  while(bend+step!==endpoint&&bend+step>=0&&bend+step<input.length&&
+   Math.abs(input[bend+step][across]-port[across])<EPS)bend+=step;
+  if(bend<=0||bend>=points.length-1)return;
+  const cross=port[across]+delta[across],limit=port[along]+delta[along]+sign*minLead;
+  const was=points[bend][along],axialPush=sign*Math.max(0,sign*(limit-was));
+  for(let i=endpoint+step;i!==bend+step;i+=step)points[i][across]=cross;
+  if(Math.abs(axialPush)<EPS)return;
+  for(let i=bend;i>0&&i<points.length-1&&Math.abs(input[i][along]-input[bend][along])<EPS;i+=step)
+   points[i][along]=was+axialPush;
+ };
+ follow(fromDirection,1);follow(toDirection,-1);
+ return points;
+}

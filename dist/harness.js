@@ -9,7 +9,7 @@ export function powerpoleColors(slot){
  return slot.kind==='can'?['#f3d851','#4ebd79']:slot.conductors===3?['#ed625e','#18212b','#f2f4f7']:['#ed625e','#18212b'];
 }
 const clone=x=>structuredClone(x),fail=m=>{throw Error(m);};
-const kinds=['power','can'],wireKinds=[...kinds,'ethernet','signal'],gauges=['6','10','12','14','16','18','20','22','24'];
+const kinds=['power','can'],wireKinds=[...kinds,'ethernet','signal'],gauges=['4','6','10','12','14','16','18','20','22','24'];
 const find=(items,id,label)=>items.find(x=>x.id===id)||fail(`${label} "${id}" does not exist.`);
 const unique=(ids,label)=>{if(new Set(ids).size!==ids.length)fail(`${label} must not contain duplicates.`);};
 const number=(v,label,positive=false)=>{if(!Number.isFinite(v)||(positive?v<=0:v<0))fail(`${label} must be ${positive?'positive':'non-negative'}.`);};

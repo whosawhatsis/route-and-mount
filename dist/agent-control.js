@@ -1,14 +1,14 @@
 import {rawDefinition} from './custom-parts.js?v=12';
 import {swapEquivalentPort} from './port-swaps.js?v=12';
-import {updateTrunkCircuits} from './harness.js?v=49';
+import {updateTrunkCircuits} from './harness.js?v=51';
 import {attachPartToBoard} from './board-placement.js?v=12';
 import {moveBoardWithRoutes} from './board-routing.js?v=23';
 import {duplicateBoard,suggestExternalConnections,validateCopyAssignments} from './board-duplication.js?v=23';
 import {validateCANSettings,canCapabilities} from './can-devices.js?v=12';
-import {createConnectorBank,createTrunk,reorderTrunk,detachTrunk,validateHarnesses} from './harness.js?v=49';
-import {validateProject,rectangle} from './geometry.js?v=12';
+import {createConnectorBank,createTrunk,reorderTrunk,detachTrunk,validateHarnesses} from './harness.js?v=51';
+import {validateProject,rectangle} from './geometry.js?v=51';
 import {definition} from './library.js?v=12';
-import {buildConnections,reassignClassOutputs,connectionClasses} from './connections.js?v=12';
+import {buildConnections,reassignClassOutputs,connectionClasses} from './connections.js?v=51';
 import {autorouteProject} from './orthogonal.js?v=12';
 
 const object=v=>v&&typeof v==='object'&&!Array.isArray(v);

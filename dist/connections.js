@@ -1,8 +1,9 @@
+import {batteryEndpointError,applyBatteryFeed} from './battery-feeds.js';
 import {minimumGauge,protectionType,gaugeAllowed} from './fuse-rules.js?v=12';
 import {rawDefinition} from './custom-parts.js?v=12';
 import {bankDefinition} from './harness.js?v=14';
 const KINDS=['power','can','ethernet','signal'];
-const GAUGES=['6','10','12','14','16','18','20','22','24'];
+const GAUGES=['4','6','10','12','14','16','18','20','22','24'];
 const CONSTRUCTIONS=['single','pair','twisted','triple'];
 const MAX_REQUESTS=1000;
 export const breakerRatings=[5,10,15,20,25,30,40];
@@ -181,7 +182,8 @@ export function buildConnections(source,library,requests,options={}){
   if(cls)w.fromClass={part:from.id,class:cls.id};if(r.breakerAmps!==undefined)w.breakerAmps=r.breakerAmps;if(r.currentA!==undefined)w.currentA=r.currentA;if(r.voltage!==undefined)w.voltage=r.voltage;
   project.wires.push(w);report.added++;
  }
- report.pending=pending.filter(row=>row.cls&&!row.fromPort).length;return{project,report};
+ report.pending=pending.filter(row=>row.cls&&!row.fromPort).length;for(const w of project.wires){const error=batteryEndpointError(project,w.from,w.to);if(error)throw Error(error);applyBatteryFeed(project,w);}
+ return{project,report};
 }
 
 export function reassignClassOutputs(source,library,options={}){
