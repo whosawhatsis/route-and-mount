@@ -632,6 +632,19 @@ svg.addEventListener('pointermove',event=>{
   const trunk=drag.kind==='trunk-handle',owner=trunk?project.trunks.find(t=>t.id===drag.id):wireBy(drag.id),edit=trunk?owner:routeEditor(owner);
   if(!drag.changed){
    if(Math.hypot(event.clientX-drag.client[0],event.clientY-drag.client[1])<4)return;
+   if(!trunk&&!drag.insertion&&drag.run){
+    const control=drag.run.controls[drag.controlIndex];
+    const lead=['from','to'].map(end=>componentLead(owner,drag.run,end)).find(candidate=>
+     candidate&&length([control.point,candidate.turn])<1e-6);
+    if(lead){
+     const delta=pos.map((n,i)=>Math.abs(n-drag.start[i]));
+     if(delta[1-lead.along]>delta[lead.along]&&connectorLeadPeers(lead).length){
+      lastRoutePointTap=null;
+      drag={kind:'connector-lead',lead,start:drag.start,target:pos};
+      return;
+     }
+    }
+   }
    snapshot();lastRoutePointTap=null;
    if(drag.run)drag.index=materializeRouteRun(edit,drag.run,drag.controlIndex);
    if(drag.insertion){
@@ -1017,11 +1030,8 @@ function hitConnectorLead(pos){
  return nearest;
 }
 
-function bundleConnectorLead(lead,start,target){
- const {along,port,turn}=lead,across=1-along,grid=Number($('#grid').value);
- const coordinate=target[across];
- if(Math.abs(coordinate-start[across])<.5)return;
- const candidates=[];
+function connectorLeadPeers(lead){
+ const {along,port,turn}=lead,candidates=[];
  for(const w of project.wires)for(const run of unbundledPlan(w).runs){
   if(run.side!==lead.run.side)continue;
   for(const end of ['from','to']){
@@ -1031,7 +1041,14 @@ function bundleConnectorLead(lead,start,target){
  }
  const overlap=other=>Math.min(Math.max(port[along],turn[along]),Math.max(other.port[along],other.turn[along]))-
   Math.max(Math.min(port[along],turn[along]),Math.min(other.port[along],other.turn[along]));
- const peers=candidates.filter(other=>other.w.id!==lead.w.id&&overlap(other)>0)
+ return candidates.filter(other=>other.w.id!==lead.w.id&&overlap(other)>0);
+}
+
+function bundleConnectorLead(lead,start,target){
+ const {port}=lead,across=1-lead.along,grid=Number($('#grid').value),coordinate=target[across];
+ if(Math.abs(coordinate-start[across])<.5)return;
+ const candidates=connectorLeadPeers(lead);
+ const peers=candidates
   .map(other=>({other,distance:Math.min(Math.abs(other.port[across]-coordinate),
    ...other.run.controls.filter(c=>c.sourceIndex!=null&&routeEditor(other.w,other.run.section||wireSection).points[c.sourceIndex-1]?.leadMerge).map(c=>Math.abs(c.point[across]-coordinate)))}))
   .sort((a,b)=>a.distance-b.distance);
