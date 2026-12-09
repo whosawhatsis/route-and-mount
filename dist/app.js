@@ -484,7 +484,22 @@ svg.addEventListener('pointerdown',event=>{
   const end=port&&(layer==='both'||layer===(component.side||'front'))?{part:component.id,port:port.dataset.port}:null;
   beginBankDrag(component,pos,event,end);return;
  }
- if(port&&(layer==='both'||layer===(component?.side||'front'))){activateCanvasPort({part:port.dataset.part,port:port.dataset.port});return;}
+ if(port&&(layer==='both'||layer===(component?.side||'front'))){
+  const end={part:port.dataset.part,port:port.dataset.port};
+  if(component.type==='pdh'&&!draft&&!reconnecting){
+   const occupants=endpointOccupants(project,end);
+   if(occupants.length===1){
+    const {wire,end:which}=occupants[0],w=wireBy(wire);
+    const lead=unbundledPlan(w).runs.map(run=>componentLead(w,run,which))
+     .find(candidate=>candidate?.endpoint.part===end.part&&candidate.endpoint.port===end.port);
+    if(lead){
+     drag={kind:'connector-lead',lead,start:pos,port:end,client:[event.clientX,event.clientY]};
+     svg.setPointerCapture(event.pointerId);return;
+    }
+   }
+  }
+  activateCanvasPort(end);return;
+ }
 
  if(event.button===0&&!part&&!draft&&!reconnecting&&
   !event.target.closest('[data-handle], [data-trunk-handle], [data-trunk-midpoint], [data-rotate-handle]')){
@@ -608,7 +623,10 @@ svg.addEventListener('pointermove',event=>{
  }
  if(drag.kind==='pan'){const matrix=svg.getScreenCTM().inverse(),p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix);view[0]+=drag.start[0]-p.x;view[1]+=drag.start[1]-p.y;renderCanvas();return;}
  if(drag.kind==='rotate'){const p=partBy(drag.id),d=definition(p),b=boardBy(p.board);const rotation=rotationAtPointer(drag.center,pos,drag.radius);p.angle=rotation.angle;drag.step=rotation.step;const delta=transform([d.w/2,d.h/2],0,0,p.angle);p.x=drag.center[0]-b.x-delta[0];p.y=drag.center[1]-b.y-delta[1];}
- else if(drag.kind==='connector-lead'){drag.target=pos;}
+ else if(drag.kind==='connector-lead'){
+  if(drag.port&&!drag.target&&Math.hypot(event.clientX-drag.client[0],event.clientY-drag.client[1])<2)return;
+  drag.target=pos;
+ }
  else if(drag.kind==='wire-run'){const w=wireBy(drag.id),edit=routeEditor(w),perp=drag.axis==='x'?1:0,delta=snapBundleCoordinate(drag.coordinate+pos[perp]-drag.start[perp],Number($('#grid').value),drag,routingReferences)-drag.coordinate;clearRoute(w);edit.points=drag.nodes.map((n,i)=>drag.indices.includes(i)?{...n,[perp?'y':'x']:n[perp?'y':'x']+delta}:{...n});edit.breaks=[...drag.breaks];drag.changed=true;}
  else if(drag.kind==='trunk-handle'||drag.kind==='handle'){
   const trunk=drag.kind==='trunk-handle',owner=trunk?project.trunks.find(t=>t.id===drag.id):wireBy(drag.id),edit=trunk?owner:routeEditor(owner);
@@ -643,8 +661,16 @@ function endDrag(event){
  if(!drag)return;
  if(drag.kind==='pan'){drag=null;return;}
  if(drag.kind==='connector-lead'){
-  if(event?.type!=='pointercancel'&&drag.target)bundleConnectorLead(drag.lead,drag.start,drag.target);
-  drag=null;update();return;
+  const {lead,start,target,port}=drag;
+  drag=null;
+  if(event?.type==='pointercancel'){render();return;}
+  if(target){
+   const release=Number.isFinite(event?.clientX)&&Number.isFinite(event?.clientY)?pointer(event):target;
+   bundleConnectorLead(lead,start,release);update();
+  }
+  else if(port)activateCanvasPort(port);
+  else render();
+  return;
  }
  if(drag.kind==='box'){
   const box=drag.current&&selectionBox(drag.start,drag.current);
@@ -993,8 +1019,8 @@ function hitConnectorLead(pos){
 
 function bundleConnectorLead(lead,start,target){
  const {along,port,turn}=lead,across=1-along,grid=Number($('#grid').value);
- const coordinate=port[across]+target[across]-start[across];
- if(Math.abs(coordinate-port[across])<.5)return;
+ const coordinate=target[across];
+ if(Math.abs(coordinate-start[across])<.5)return;
  const candidates=[];
  for(const w of project.wires)for(const run of unbundledPlan(w).runs){
   if(run.side!==lead.run.side)continue;
