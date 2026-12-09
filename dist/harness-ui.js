@@ -1,5 +1,5 @@
 import {conductorTrace} from './conductor-geometry.js?v=34';
-import {powerpole,bankDefinition,createConnectorBank,createTrunk,detachTrunk,updateTrunkCircuits,validateHarnesses} from './harness.js?v=35';
+import {powerpole,bankDefinition,createConnectorBank,createTrunk,detachTrunk,updateTrunkCircuits,validateHarnesses} from './harness.js?v=49';
 import {roundedRoute,wireSpec,resolveNode,offsetPolyline} from './routing.js?v=35';
 import {buildCornerRoute} from './corner-routing.js?v=24';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -67,10 +67,15 @@ export function renderTrunkSVG(project,value,selected,fmt=fmtDefault){const t=tr
  const toPins=t.wireIds.flatMap((_,i)=>powerpoleContacts(project,b,b.bank.slots[i].id,'trunk'));
  const fromDirection=matingPose(project,a.id).dir,toDirection=matingPose(project,b.id).dir;
  const jacket=fromPins.length||toPins.length?jacketPath(curve.samples,fromPins.length?24:0,toPins.length?24:0):curve.path;
+ const pinOrder=pins=>{
+  const first=pins[0],last=pins.at(-1),normal=[-fromDirection[1],fromDirection[0]];
+  return first&&last?Math.sign((last[0]-first[0])*normal[0]+(last[1]-first[1])*normal[1]):0;
+ };
+ const laneSign=pinOrder(fromPins)||1;
  let lane=-route.conductors.reduce((n,c)=>n+c.width+.3,0)/2;
  const strands=route.conductors.map((c,i)=>{
   const offset=lane+c.width/2;lane+=c.width+.3;
-  const points=fromPins.length||toPins.length?conductorTrace(curve.samples,offset,{fromPin:fromPins[i],toPin:toPins[i],fromDirection,toDirection,fanLength:24}):offsetPolyline(curve.samples,offset);
+  const points=fromPins.length||toPins.length?conductorTrace(curve.samples,offset*laneSign,{fromPin:fromPins[i],toPin:toPins[i],fromDirection,toDirection,fanLength:24}):offsetPolyline(curve.samples,offset);
   return `<polyline points="${points.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${esc(c.color)}" stroke-width="${c.width}" pointer-events="none"/>`;
  }).join('');return`<g data-trunk="${esc(t.id)}" class="trunk-assembly"><path d="${jacket}" fill="none" stroke="${active?'#8bdcc2':'#56697b'}" stroke-width="${width+2}" stroke-linecap="round"/><path d="${jacket}" fill="none" stroke="#273646" stroke-width="${width}" stroke-linecap="round"/>${strands}<path d="${curve.path}" fill="none" stroke="transparent" stroke-width="${Math.max(width+8,16)}" pointer-events="stroke"/>${route.breakMarkers.map(m=>`<g class="trunk-break" transform="translate(${m.point[0]},${m.point[1]})"><path d="M-5-7L-1 7M1-7L5 7" stroke="#e9bf65" stroke-width="2"/><title>Schematic length break; physical trunk length is independent</title></g>`).join('')}<g transform="translate(${middle[0]},${middle[1]-width/2-15})"><rect x="-67" y="-13" width="134" height="27" rx="4" fill="#14212e" stroke="${active?'#8bdcc2':'#708295'}"/><text text-anchor="middle" y="-2" fill="#e6edf4" font-size="5">${esc(t.name)} · ${t.wireIds.length} pairs</text><text text-anchor="middle" y="7" fill="#aebfce" font-size="4.3">${tied?'Secured bundle · '+esc(fmt(curve.length)):'Schematic removable · '+(t.lengthMM===null?'// length unknown':esc(fmt(t.lengthMM)))}</text></g></g>`;}catch{return'';}}
 export function installHarnessUI(api){

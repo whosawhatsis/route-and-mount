@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 class Element{
  constructor(id=''){this.id=id;this.children=[];this.hidden=id==='#canvas-menu';this.dataset={};this.value='';this.innerHTML='';this.textContent='';this.checked=true;this.style={};this.listeners={};this.classList={toggle(){},add(){},remove(){},contains(){return false;}};}
  append(child){this.children.push(child);}replaceChildren(){this.children=[];}get firstElementChild(){return this.children[0];}
- addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(name,value){(this.attributes??={})[name]=value;}getAttribute(name){return this.attributes?.[name]??null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-wire]'&&this.dataset.wire)return this;if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='[data-bank-grip]'&&this.dataset.bankGrip)return this;if(selector==='[data-handle]'&&this.dataset.handle!==undefined)return this;if(selector==='[data-midpoint]'&&this.dataset.midpoint!==undefined)return this;if(selector==='button'&&this.button)return this;return null;}
+ addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(name,value){(this.attributes??={})[name]=value;}getAttribute(name){return this.attributes?.[name]??null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-wire]'&&this.dataset.wire)return this;if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-shared-corner]'&&this.dataset.sharedCorner)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='[data-bank-grip]'&&this.dataset.bankGrip)return this;if(selector==='[data-handle]'&&this.dataset.handle!==undefined)return this;if(selector==='[data-midpoint]'&&this.dataset.midpoint!==undefined)return this;if(selector==='button'&&this.button)return this;return null;}
 }
 test('app renders, highlights valid terminations, picks up occupied ports and selects fuse gauges',async()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
@@ -381,5 +381,49 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.equal(new Set(afterLeadDrag.map(w=>w.points[0].leadMerge)).size,1);
  assert.deepEqual(afterLeadDrag.map(w=>w.points[1].x),[1940,1940,1940]);
  assert.match(canvas.innerHTML,/data-bundle="bundle:front:y:1940:/);
+
+ // Select a shared run with a common bend and drag both wires by its handle.
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:leads.slice(0,2).map(w=>({
+  op:'update_wire',id:w.id,points:[[1990,360],[2090,360],[2090,230],[2200,230]]
+    .map(([x,y])=>({type:'waypoint',x,y}))
+ }))});
+ const shared=canvas.innerHTML.match(/data-bundle="(bundle:front:x:360:[^"]+)"/);
+ assert.ok(shared);
+ const bundleTarget=new Element();bundleTarget.dataset.bundle=shared[1];
+ send('pointerdown',bundleTarget,2030,360);
+ send('pointerup',bundleTarget,2030,360);
+ assert.match(canvas.innerHTML,/data-shared-corner="2090,360"/);
+ const sharedHandle=new Element();sharedHandle.dataset.sharedCorner='2090,360';
+ send('pointerdown',sharedHandle,2090,360);
+ send('pointermove',sharedHandle,2120,360);
+ send('pointerup',sharedHandle,2120,360);
+ assert.ok((await readLeads()).slice(0,2).every(w=>w.points.some(p=>p.x===2120&&p.y===360)));
+
+ // The box intersects the middles of two parallel wires, outside their board.
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:leads.slice(0,2).map((w,i)=>({
+  op:'update_wire',id:w.id,points:[[xs[i],60+i*15],[2180+i*10,60+i*15]]
+   .map(([x,y])=>({type:'waypoint',x,y}))
+ }))});
+ const wireTargets=leads.slice(0,2).map(w=>{const element=new Element();element.dataset.wire=w.id;return element;});
+ for(const fn of canvas.listeners.contextmenu||[])fn({...event,target:wireTargets[0],clientX:2050,clientY:60});
+ assert.deepEqual(get('#canvas-menu').children.map(b=>b.textContent),['Add zip tie here']);
+ send('pointerdown',wireTargets[0],2050,60);
+ send('pointerup',wireTargets[0],2050,60);
+ for(const fn of canvas.listeners.pointerdown||[])fn({...event,target:wireTargets[1],clientX:2050,clientY:75,shiftKey:true});
+ assert.match(get('#inspector').innerHTML,/2 wires selected/);
+ const empty=new Element();
+ send('pointerdown',empty,2040,50);
+ send('pointermove',empty,2060,80);
+ send('pointerup',empty,2060,80);
+ assert.match(get('#inspector').innerHTML,/2 wires selected/);
+ for(const fn of canvas.listeners.contextmenu||[])fn({...event,target:empty,clientX:2050,clientY:60});
+ const tie=get('#canvas-menu').children.find(b=>b.textContent==='Zip tie selected wires here');
+ assert.ok(tie);
+ for(const fn of tie.listeners.click||[])fn();
+ assert.match(get('#status').textContent,/Zip tie added/);
+ const tiedState=await window.FIRSTWiring.execute('wiring_get_project');
+ const offBoardTie=tiedState.project.parts.find(p=>p.inlineConnector?.wireIds.includes(leads[0].id));
+ assert.ok(offBoardTie.y<0);
+ assert.deepEqual(new Set(offBoardTie.inlineConnector.wireIds),new Set(leads.slice(0,2).map(w=>w.id)));
 
 });

@@ -14,7 +14,7 @@ const find=(items,id,label)=>items.find(x=>x.id===id)||fail(`${label} "${id}" do
 const unique=(ids,label)=>{if(new Set(ids).size!==ids.length)fail(`${label} must not contain duplicates.`);};
 const number=(v,label,positive=false)=>{if(!Number.isFinite(v)||(positive?v<=0:v<0))fail(`${label} must be ${positive?'positive':'non-negative'}.`);};
 const nextId=(p,prefix)=>{const used=new Set([...(p.parts||[]),...(p.wires||[]),...(p.trunks||[]),...(p.boards||[])].map(x=>x.id));let i=1;while(used.has(prefix+i))i++;return prefix+i;};
-function config(value){if(!value||typeof value!=='object'||Array.isArray(value))fail('Bank configuration must be an object.');const b=value.bank===undefined?value:value.bank;if(!b||typeof b!=='object'||Array.isArray(b))fail('Bank configuration must be an object.');if(b.slots!==undefined&&!Array.isArray(b.slots))fail('Bank slots must be an array.');return{slots:clone(b.slots??[]),face:b.face??'right',pitch:b.pitch??15.9,depth:b.depth??27.8,...(b.connectionType?{connectionType:b.connectionType,mated:!!b.mated}:{})};}
+function config(value){if(!value||typeof value!=='object'||Array.isArray(value))fail('Bank configuration must be an object.');const b=value.bank===undefined?value:value.bank;if(!b||typeof b!=='object'||Array.isArray(b))fail('Bank configuration must be an object.');if(b.slots!==undefined&&!Array.isArray(b.slots))fail('Bank slots must be an array.');return{slots:clone(b.slots??[]),face:b.face??'right',pitch:b.pitch??15.9,depth:b.depth??27.8,...(b.reverseSlots===true?{reverseSlots:true}:{}),...(b.connectionType?{connectionType:b.connectionType,mated:!!b.mated}:{})};}
 const label=(value,name,optional=false)=>{if(optional&&value===undefined)return;if(typeof value!=='string'||value.length>120)fail(`${name} must be text up to 120 characters.`);};
 function checkBank(part){
  const b=config(part);if(b.connectionType&&![powerpole.type,'zip-tie'].includes(b.connectionType))fail('Choose a supported wire-to-wire connector type.');if(!['left','right','top','bottom'].includes(b.face))fail(`${part.id||'Bank'} has an invalid mating face.`);number(b.pitch,'Bank pitch',true);number(b.depth,'Bank depth',true);if(b.pitch>1000||b.depth>1000)fail('Bank pitch and depth must be at most 1000 mm.');if(b.slots.length>64)fail('Bank slots must contain at most 64 circuits.');label(part.name,'Bank label',true);for(const slot of b.slots)if(!slot||typeof slot!=='object')fail('Bank slots must be objects.');unique(b.slots.map(s=>s.id),'Bank slot IDs');
@@ -27,7 +27,7 @@ export function bankDefinition(partOrConfig){
   span=columns*pitch,depth=physical?(b.mated?powerpole.matedDepth:powerpole.depth):tied?3:b.depth,w=vertical?depth:span,h=vertical?span:depth;
  const outward={left:[-1,0],right:[1,0],top:[0,-1],bottom:[0,1]}[b.face],ports=[],retiredPorts=[];
  b.slots.forEach((slot,i)=>{
-  const t=single?span/2:(i+.5)*pitch,dx=-outward[0],dy=-outward[1],x=vertical?(dx>0?w:0):t,y=vertical?t:(dy>0?h:0);
+  const t=single?span/2:((b.reverseSlots?b.slots.length-1-i:i)+.5)*pitch,dx=-outward[0],dy=-outward[1],x=vertical?(dx>0?w:0):t,y=vertical?t:(dy>0?h:0);
   const colors=powerpoleColors(slot),labels=slot.kind==='can'?['CAN H','CAN L']:slot.conductors===3?['U','V','W']:['+','−'];
   const pins=colors.map((color,j)=>{
    const offset=(j-(colors.length-1)/2)*(physical?(single?pitch:0):3);
@@ -41,7 +41,7 @@ export function bankDefinition(partOrConfig){
  ports.push({id:'trunk',label:`Combined trunk · ${b.slots.length} circuits`,x:vertical?(outward[0]>0?w:0):w/2,y:vertical?h/2:(outward[1]>0?h:0),
   dx:outward[0],dy:outward[1],kind:'signal',bankRole:'trunk',protocol:'trunk',connector:'combined-trunk',
   conductors:b.slots.reduce((n,s)=>n+(s.conductors||2),0)});
- const housingColors=physical?b.slots.flatMap(s=>single?powerpoleColors(s):powerpoleColors(s).slice(0,1)):null;
+ const housingColors=physical?(b.reverseSlots?[...b.slots].reverse():b.slots).flatMap(s=>single?powerpoleColors(s):powerpoleColors(s).slice(0,1)):null;
  return{name:partOrConfig.name||'Removable connector bank',category:'Connectors',w,h,ports,retiredPorts,color:'#a6afb9',
   outline:[[0,0],[w,0],[w,h],[0,h]],housingColors,housingPitch:pitch,housingVertical:vertical,
   accuracy:tied?'Zip tie · bundle point':physical?'Anderson PP15/45 housing dimensions':'Schematic paired connector bank · provisional assembly dimensions',
