@@ -22,7 +22,7 @@ test('both battery sizes enforce single-conductor polarity, path, and gauge thro
   const supply=ends('pdh','battery-positive'),ground=ends('pdh','battery-negative');
   const project={parts:[{id:'battery',type},{id:'breaker',type:'breaker',breakerTerminals:'in-is-line'},{id:'pdh',type:'pdh'}],
    wires:[[positive,line],[load,supply],[negative,ground]].map(([from,to])=>({from,to,kind:'power',awg:'12'}))};
-  assert.equal(library[type].ports.length,2);
+  assert.deepEqual(library[type].ports.map(p=>[p.polarity,p.connector,p.conductors]),[['+','pigtail',1],['−','pigtail',1]]);
   assert.match(batteryEndpointError(project,positive,supply),/LINE/);
   assert.match(batteryEndpointError(project,negative,line),/directly/);
   assert.match(batteryEndpointError(project,line,supply),/LOAD/);
