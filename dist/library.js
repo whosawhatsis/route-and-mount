@@ -108,8 +108,8 @@ for(const [model,awg,w,h,pitch,source] of [
  library['battery-'+model.toLowerCase()]={...old,legacyOnly:false,name:'Anderson '+model+' battery connector',
   short:model+' · '+awg+' AWG',category:'Battery connectors',w,h,source,geometrySource:source,
   catalog:false,supplemental:true,verifiedEnvelope:true,accuracy:'Anderson housing drawing · schematic lead exits',ports:[
-   {...port('positive','Battery + · to main breaker',w,(h-pitch)/2,'power'),role:'output',polarity:'+',conductors:1,connector:'anderson-powerpole'},
-   {...port('negative','Battery − · to power distribution',w,(h+pitch)/2,'power'),role:'output',polarity:'−',conductors:1,connector:'anderson-powerpole'}
+   {...port('positive','Battery + · to main breaker',w,(h-pitch)/2,'power'),role:'output',polarity:'+',conductors:1,connector:'pigtail',pigtail:true},
+   {...port('negative','Battery − · to power distribution',w,(h+pitch)/2,'power'),role:'output',polarity:'−',conductors:1,connector:'pigtail',pigtail:true}
   ]};
 }
 for(const [id,def] of Object.entries(library)){
