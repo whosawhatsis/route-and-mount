@@ -1,4 +1,4 @@
-import {leadBundleGeometry} from './lead-bundling.js';
+import {leadBundleGeometry} from './lead-bundling.js?v=42';
 import {replacementPorts,replacePart} from './replace-part.js?v=38';
 import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector,reshapeInlineConnector,changeBundlePointType,syncBundlePoints} from './inline-bundles.js?v=35';
 import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=32';
@@ -951,13 +951,16 @@ function componentLead(w,run,end){
  const port=portPosition(endpoint),direction=portDirection(endpoint);
  if(!port||!direction||!direction.some(n=>Math.abs(n)<1e-6))return null;
  const along=Math.abs(direction[0])>.99?0:1,sign=Math.sign(direction[along]);
- const controls=from?run.controls:[...run.controls].reverse(),group=edit.points.at(from?0:-1)?.leadMerge;
+ const controls=from?run.controls:[...run.controls].reverse(),marker=edit.points.at(from?0:-1);
  const original=controls.filter(c=>c.sourceIndex==null||!edit.points[c.sourceIndex-1]?.leadMerge);
  let index=1;
  while(index+1<original.length&&Math.abs(original[index+1].point[1-along]-port[1-along])<1e-6)index++;
+ if(marker?.leadTurn){
+  original.splice(1,0,{point:marker.leadTurn,sourceIndex:null});index=1;
+ }
  const turn=original[index]?.point;
  if(!turn||Math.abs(turn[1-along]-port[1-along])>1e-6||(turn[along]-port[along])*sign<=5)return null;
- return {w,run,end,endpoint,port,turn,along,sign,group,original,radius:wireSpec(w).centerRadius};
+ return {w,run,end,endpoint,port,turn,along,sign,group:marker?.leadMerge,original,turnIndex:index,next:original[index+1]?.point,radius:wireSpec(w).centerRadius};
 }
 
 function bundleConnectorLead(lead,start,target){
@@ -988,7 +991,8 @@ function bundleConnectorLead(lead,start,target){
  const edits=leads.map((c,i)=>{
   const edit=routeEditor(c.w,c.run.section||wireSection),from=c.end==='from',first=c.run.startIndex,last=c.run.endIndex-1;
   const fan=layout.points[i].map(([x,y])=>({type:'waypoint',x,y,leadMerge:group}));
-  const original=c.original.slice(1,-1).map(({point:[x,y],sourceIndex})=>({...edit.points[sourceIndex-1],type:'waypoint',x,y}));
+  if(layout.reuseTurn)fan[0].leadTurn=c.turn;
+  const original=c.original.slice(c.turnIndex+Number(!!layout.reuseTurn),-1).map(({point:[x,y],sourceIndex})=>({...edit.points[sourceIndex-1],type:'waypoint',x,y}));
   const replacement=from?[...fan,...original]:[...fan,...original].reverse();
   return {c,edit,first,last,replacement};
  });
@@ -1018,7 +1022,26 @@ function beginWireDrag(w,pos){
  }
  const segment=segments.sort((a,b)=>a.d-b.d)[0];
  if(!segment)return;
- if(segment.lead){drag={kind:'connector-lead',lead:segment.lead,start:pos};return;}
+ if(segment.lead){
+  // Adjacent PDH wire hit areas can overlap. Use the closest visible lead.
+  let lead=segment.lead,best=segment.d;
+  for(const other of project.wires){
+   if(other===w||![other.from.part,other.to.part].includes(lead.endpoint.part))continue;
+   for(const run of unbundledPlan(other).runs){
+    if(run.side!==segment.run.side)continue;
+    for(const end of ['from','to']){
+     const candidate=componentLead(other,run,end);
+     if(candidate?.endpoint.part!==lead.endpoint.part)continue;
+     const controls=run.controls;
+     const inner=controls[end==='from'?1:controls.length-2].point;
+     const distance=pointSegment(pos,candidate.port,inner);
+     if(distance+1e-6<best){lead=candidate;best=distance;}
+    }
+   }
+  }
+  selected={kind:'wire',id:lead.w.id};
+  drag={kind:'connector-lead',lead,start:pos};return;
+ }
 
  if([segment.a,segment.b].some(c=>routeEditor(w,segment.run.section||wireSection).points[c.sourceIndex-1]?.bundlePoint))return;if(segment.run.section)wireSection=segment.run.section;const e=routeEditor(w),nodes=structuredClone(e.points),locked=new Set(cornerContext(w).lockedIndices);let breaks=[...(e.breaks||[])],ai=segment.a.sourceIndex-1,bi=segment.b.sourceIndex-1;const editable=i=>Number.isInteger(i)&&i>=0&&i<nodes.length&&!locked.has(i)&&nodes[i].type!=='via',aEditable=editable(ai),bEditable=editable(bi);snapshot();if(!aEditable){ai=Math.max(0,Math.min(nodes.length,Number.isInteger(bi)&&bi>=0?bi:nodes.length));nodes.splice(ai,0,{type:'waypoint',x:segment.a.point[0],y:segment.a.point[1]});breaks=insertBreaks(breaks,ai);if(Number.isInteger(bi)&&bi>=ai)bi++;}if(!bEditable){bi=ai+1;nodes.splice(bi,0,{type:'waypoint',x:segment.b.point[0],y:segment.b.point[1]});breaks=insertBreaks(breaks,bi);}drag={kind:'wire-run',id:w.id,start:pos,axis:segment.axis,side:segment.run.side,from:segment.a.point,to:segment.b.point,coordinate:segment.axis==='x'?segment.a.point[1]:segment.a.point[0],nodes,indices:[ai,bi],breaks};}
 
