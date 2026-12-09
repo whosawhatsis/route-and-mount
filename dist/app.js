@@ -631,8 +631,8 @@ svg.addEventListener('pointermove',event=>{
  else if(drag.kind==='trunk-handle'||drag.kind==='handle'){
   const trunk=drag.kind==='trunk-handle',owner=trunk?project.trunks.find(t=>t.id===drag.id):wireBy(drag.id),edit=trunk?owner:routeEditor(owner);
   if(!drag.changed){
-   if(Math.hypot(event.clientX-drag.client[0],event.clientY-drag.client[1])<4)return;
-   if(!trunk&&!drag.insertion&&drag.run){
+   const travel=Math.hypot(event.clientX-drag.client[0],event.clientY-drag.client[1]);
+   if(travel>=1&&!trunk&&!drag.insertion&&drag.run){
     const control=drag.run.controls[drag.controlIndex];
     const lead=['from','to'].map(end=>componentLead(owner,drag.run,end)).find(candidate=>
      candidate&&length([control.point,candidate.turn])<1e-6);
@@ -645,6 +645,7 @@ svg.addEventListener('pointermove',event=>{
      }
     }
    }
+   if(travel<4)return;
    snapshot();lastRoutePointTap=null;
    if(drag.run)drag.index=materializeRouteRun(edit,drag.run,drag.controlIndex);
    if(drag.insertion){

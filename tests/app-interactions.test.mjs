@@ -7,7 +7,8 @@ class Element{
 test('app renders, highlights valid terminations, picks up occupied ports and selects fuse gauges',async()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
  globalThis.document={getElementById:()=>null,createElement:()=>new Element(),body:{append(){},appendChild(){}},querySelector:s=>get(s),querySelectorAll:()=>[],addEventListener:(e,f)=>get('document').addEventListener(e,f)};
- globalThis.window={innerWidth:1400,innerHeight:900};globalThis.localStorage={getItem:()=>null,setItem(){}};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>{};globalThis.DOMPoint=class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return this;}};
+ let pointerScale=1;
+ globalThis.window={innerWidth:1400,innerHeight:900};globalThis.localStorage={getItem:()=>null,setItem(){}};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>{};globalThis.DOMPoint=class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return{x:this.x*pointerScale,y:this.y*pointerScale};}};
  get('#grid').value='10';get('#appearance').value='boxes';get('#catalog-scope').value='named';
  await import('../dist/app.js');
  assert.match(get('#canvas').innerHTML,/data-port/);
@@ -346,9 +347,12 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.ok(leadCorner);
  const leadHandle=new Element();leadHandle.dataset=leadCorner;
  const midpointX=(xs[0]+xs[1])/2;
- send('pointerdown',leadHandle,leadCorner.x,leadCorner.y);
- send('pointermove',leadHandle,midpointX,leadCorner.y);
- send('pointerup',leadHandle,midpointX,leadCorner.y);
+ // At low zoom the full move to the midpoint is under four screen pixels.
+ pointerScale=4;
+ send('pointerdown',leadHandle,leadCorner.x/4,leadCorner.y/4);
+ send('pointermove',leadHandle,midpointX/4,leadCorner.y/4);
+ send('pointerup',leadHandle,midpointX/4,leadCorner.y/4);
+ pointerScale=1;
  let afterLeadDrag=await readLeads();
  assert.deepEqual(afterLeadDrag.slice(0,2).map(w=>w.points[1].x),[1930,1930]);
  assert.deepEqual(afterLeadDrag.slice(0,2).map(w=>w.points[0].x),xs.slice(0,2));
