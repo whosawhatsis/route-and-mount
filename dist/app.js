@@ -37,7 +37,7 @@ try{const saved=localStorage.getItem('fw-project');if(saved)project=validateProj
 $('#units').value=units;
 const svg=$('#canvas'),factor=()=>units==='in'?25.4:1,fmt=n=>`${(n/factor()).toFixed(units==='in'?2:1)} ${units}`,inputNum=n=>(n/factor()).toFixed(3).replace(/\.?0+$/,''),snap=n=>$('#snap').checked?Math.round(n/Number($('#grid').value))*Number($('#grid').value):n;
 const boardBy=id=>project.boards.find(b=>b.id===id),partBy=id=>project.parts.find(p=>p.id===id),wireBy=id=>project.wires.find(w=>w.id===id);
-function chosen(){return selected?(selected.kind==='part'?partBy(selected.id):selected.kind==='board'?boardBy(selected.id):selected.kind==='bundle'?wireBundles.find(b=>b.id===selected.id):selected.kind==='trunk'?(project.trunks||[]).find(t=>t.id===selected.id):wireBy(selected.id)):null;}
+function chosen(){return selected?(selected.kind==='parts'?project.parts.filter(p=>selected.ids.includes(p.id)):selected.kind==='part'?partBy(selected.id):selected.kind==='board'?boardBy(selected.id):selected.kind==='bundle'?wireBundles.find(b=>b.id===selected.id):selected.kind==='trunk'?(project.trunks||[]).find(t=>t.id===selected.id):wireBy(selected.id)):null;}
 function snapshot(){history.push(JSON.stringify(project));if(history.length>60)history.shift();future=[];}
 function save(){clearTimeout(saveTimer);if(pickupRollback)return;saveTimer=setTimeout(()=>{if(pickupRollback)return;try{localStorage.setItem('fw-project',JSON.stringify(project));$('#save-state').textContent='Saved on this device';}catch{$('#save-state').textContent='Storage full — save project file';}},150);}
 function update(){syncBundlePoints(project,portPosition);prepopulatePower(project,library);save();render();}
@@ -196,6 +196,23 @@ function bankGripMarkup(bank,scale){
  return `<path d="M${anchor} L${center}" class="bank-grip-stem"/><g class="bank-grip" data-bank-grip="${esc(bank.id)}" transform="translate(${x} ${y}) scale(${gripScale})"><title>Drag ${esc(bank.name)}</title><rect x="-10" y="-8" width="20" height="16" rx="4"/><path d="M-4 -2H4 M-4 2H4"/></g>`;
 }
 
+let spaceHeld=false,spacePanned=false,placementPointer=null,pointerOnCanvas=false;
+function previewArt(def,type){
+ const art=renderComponentArt(def,type);
+ if(art)return art;
+ const size=Math.min(def.w,def.h);
+ return `<path d="${svgPath([def.outline||rectangle(def.w,def.h)])}" fill="#2c3b49" stroke="${esc(def.color)}" stroke-width="${size*.045}"/>${
+  def.ports.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="${size*.055}" fill="${kinds[p.kind].color}"/>`).join('')}`;
+}
+function placementAt(point){
+ const def=library[placing],board=boardAt(point);
+ const x=point[0]-def.w/2,y=point[1]-def.h/2;
+ return board?{board,x:snap(x-board.x),y:snap(y-board.y)}:{board:null,x,y};
+}
+function selectionBox(a,b){
+ return {x:Math.min(a[0],b[0]),y:Math.min(a[1],b[1]),w:Math.abs(a[0]-b[0]),h:Math.abs(a[1]-b[1])};
+}
+
 function renderCanvas(){
  const sharpRoutes=[];for(const w of project.wires){const p=unbundledPlan(w);for(const run of p.runs)if((run.controlPoints||run.points).length<=20000)sharpRoutes.push({wireId:w.id,side:run.side,points:run.controlPoints||run.points,width:p.spec.od*p.spec.count+p.spec.gap*(p.spec.count-1),radius:p.spec.centerRadius});}routingReferences=sharpRoutes;
  const gridSpacing=Number($('#grid').value);
@@ -204,7 +221,7 @@ function renderCanvas(){
  const oldBundle=selected?.kind==='bundle'?wireBundles.find(b=>b.id===selected.id):null;
  wireBundles=routingBundles;if(oldBundle&&!wireBundles.some(b=>b.id===selected.id)){const candidates=wireBundles.filter(b=>b.side===oldBundle.side&&b.axis===oldBundle.axis&&b.wireIds.some(id=>oldBundle.wireIds.includes(id))&&(b.axis==='polyline'?b.points.some(p=>oldBundle.points.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<.05)):Math.abs(b.coordinate-oldBundle.coordinate)<.05&&Math.min(b.end,oldBundle.end)>Math.max(b.start,oldBundle.start)));candidates.sort((a,b)=>b.wireIds.filter(id=>oldBundle.wireIds.includes(id)).length-a.wireIds.filter(id=>oldBundle.wireIds.includes(id)).length);if(candidates[0])selected.id=candidates[0].id;}
  const problems=issues(),invalid=new Set(problems.flatMap(x=>x.ids));const grid=Number($('#grid').value);
- svg.setAttribute('viewBox',view.join(' '));svg.style.cursor=placing?'copy':(draft||reconnecting)?'crosshair':'default';
+ svg.setAttribute('viewBox',view.join(' '));svg.style.cursor=spaceHeld?'grab':placing?'copy':(draft||reconnecting)?'crosshair':'default';
  let out=`<defs><pattern id="grid-pattern" width="${grid}" height="${grid}" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r=".65" fill="#3a4a5b"/></pattern></defs><rect x="${view[0]}" y="${view[1]}" width="${view[2]}" height="${view[3]}" fill="url(#grid-pattern)"/>`;
  for(const b of project.boards){const bb=bounds(b.outline),sel=selected?.id===b.id;out+=`<g transform="translate(${b.x} ${b.y})"><path data-board="${esc(b.id)}" class="board-shape ${sel?'selected':''}" d="${svgPath([b.outline,...b.holes])}" fill-rule="evenodd"/><text data-board="${esc(b.id)}" data-board-drag="true" class="board-title" x="${bb.minX}" y="${bb.minY-16}">${esc(b.name)}</text><text class="dimension" x="${bb.minX}" y="${bb.maxY+17}">${esc(fmt(bb.maxX-bb.minX))} × ${esc(fmt(bb.maxY-bb.minY))}</text></g>`;}
  for(const t of project.trunks||[])out+=renderTrunkSVG(project,t,selected,fmt);
@@ -218,7 +235,7 @@ function renderCanvas(){
  // Draw the opposite face underneath the active face so its visible bodies
  // remain editable without intercepting foreground components.
  const partsInPaintOrder=layer==='both'?project.parts:[...project.parts].sort((a,b)=>Number((a.side||'front')===layer)-Number((b.side||'front')===layer));
- for(const p of partsInPaintOrder){const def=definition(p),g=globalPart(p),sel=selected?.id===p.id,side=p.side||'front',otherFace=layer!=='both'&&layer!==side,art=p.type==='connector-bank'?renderBankArt(def,p):$('#appearance').value==='illustrated'?renderComponentArt(def,p.type):'';
+ for(const p of partsInPaintOrder){const def=definition(p),g=globalPart(p),sel=selected?.id===p.id||selected?.kind==='parts'&&selected.ids.includes(p.id),side=p.side||'front',otherFace=layer!=='both'&&layer!==side,art=p.type==='connector-bank'?renderBankArt(def,p):$('#appearance').value==='illustrated'?renderComponentArt(def,p.type):'';
  out+=`<g data-part="${esc(p.id)}" transform="translate(${g.x} ${g.y}) rotate(${p.angle})" style="opacity:${sideOpacity(side)}" class="component ${otherFace?'opposite-face':''} ${sideClass(side)} ${sel?'selected':''} ${invalid.has(p.id)?'invalid':''}"><title>${esc(p.name)} · ${esc(def.accuracy)}</title><path class="part-body" d="${svgPath([def.outline||rectangle(def.w,def.h)])}" stroke="${def.color}"/>${art}${def.bodyOutline?`<path class="body-outline" d="${svgPath([def.bodyOutline])}"/>`:''}${(def.holes||[]).map(h=>`<circle class="mount-hole" cx="${h.x}" cy="${h.y}" r="${h.d/2}"/>`).join('')}<rect opacity="${art?0:1}" x="4" y="4" width="${Math.max(0,def.w-8)}" height="3" fill="${def.color}" opacity=".65" rx="1"/><text visibility="${art?'hidden':'visible'}" class="part-name" x="${def.w/2}" y="${def.h/2-1}" textLength="${Math.min(def.w-8,(def.short||def.name).length*5)}" lengthAdjust="spacingAndGlyphs">${esc(p.inlineConnector?'INLINE':def.short||def.name)}</text><text visibility="${art?'hidden':'visible'}" class="part-meta" x="${def.w/2}" y="${def.h/2+11}">${esc(def.maker.toUpperCase())}${side==='back'?' · BACK':''}</text>`;
  if(art&&/VH.?109/i.test(def.name))out+=`<text class="part-name" pointer-events="none" x="${def.w/2}" y="${def.h/2}" fill="#edf2f7">VH-109</text>`;
  if(canCapabilities(def,p.type).addressable)out+=`<g class="can-id-badge" pointer-events="none"><rect x="${Math.max(1,def.w/2-16)}" y="${Math.max(1,def.h/2+6)}" width="32" height="9" rx="2"/><text x="${def.w/2}" y="${Math.max(1,def.h/2+6)+6.5}" text-anchor="middle">CAN ${p.canId??'?'} </text></g>`;
@@ -266,9 +283,17 @@ function renderCanvas(){
  if(pixelScale>0)for(const p of project.parts){
   if(p.type==='connector-bank'&&(layer==='both'||layer===(p.side||'front')))out+=bankGripMarkup(p,pixelScale);
  }
+ if(placing&&placementPointer){
+  const {board,x,y}=placementAt(placementPointer),def=library[placing];
+  out+=`<g class="placement-ghost" opacity="${board?'.78':'.42'}" transform="translate(${(board?.x||0)+x} ${(board?.y||0)+y})">${previewArt(def,placing)}<path d="${svgPath([def.outline||rectangle(def.w,def.h)])}" fill="none" stroke="${board?'#9be4bc':'#ec8e83'}" stroke-width="1.5"/></g>`;
+ }
+ if(drag?.kind==='box'&&drag.current){
+  const {x,y,w,h}=selectionBox(drag.start,drag.current);
+  out+=`<rect class="selection-box" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+ }
  svg.innerHTML=out;
  $('#zoom-level').textContent=Math.round(892/view[2]*100)+'%';$('#summary').textContent=`${project.boards.length} boards · ${project.parts.length} parts · ${project.wires.length} routes`;
- $('#via-tool').classList.toggle('active',viaMode);$('#mode-hint').textContent=reconnecting?'Click a matching connector to reconnect the selected route':viaMode?'Click a board to add a through-hole and switch route side':placing?`Place ${library[placing].name} on a board · Esc cancels`:draft?'Click to set corners · Space flips elbow order · click a matching port to finish':'Click a port to route · drag empty space to pan';
+ $('#via-tool').classList.toggle('active',viaMode);$('#mode-hint').textContent=reconnecting?'Click a matching connector to reconnect the selected route':viaMode?'Click a board to add a through-hole and switch route side':placing?`Place ${library[placing].name} on a board · Esc cancels`:draft?'Click to set corners · Space flips elbow order · click a matching port to finish':'Drag background to select · Space + drag to pan';
  $('#check-count').textContent=problems.length?`${problems.length} issues`:'Clear';$('#checks').innerHTML=problems.length?problems.slice(0,8).map(x=>`<div class="check warning">△ ${esc(x.message)}</div>`).join('')+(problems.length>8?`<p class="muted">And ${problems.length-8} more…</p>`:''):'<div class="check ok">✓ No placement or planar bend issues.</div>';$('#checks').innerHTML+='<p class="note">Geometry checks only. Bend checks use the selected diameter/radius. Hole entry bends, connector exits, height and electrical legality still need review.</p>';
 }
 function renderLists(){
@@ -282,7 +307,7 @@ function renderLists(){
 function selectField(label,name,value,options){return`<label class="field">${label}<select data-field="${name}">${options.map(([v,t])=>`<option value="${esc(v)}" ${String(v)===String(value)?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;}
 function field(label,name,value,type='number',extra=''){return`<label class="field">${label}<input data-field="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;}
 function renderInspector(){
- const o=chosen();let out='';if(!o){$('#inspector').innerHTML=`<div class="empty-icon">⌖</div><div class="selection-name">Your electronics,<br>in place.</div><p class="muted">Select a component, board, or wire to edit its properties. Use the side selector for front/back routing.</p><div class="metric"><span>Assembly</span><strong>${project.boards.length} boards</strong></div><div class="metric"><span>Known route plans</span><strong>${esc(fmt(project.wires.reduce((n,w)=>n+plan(w).knownLength,0)))}</strong></div><p class="note">Start with the example or add your own boards. Changes save automatically in this browser. Save a project file to keep a portable copy.</p><button id="load-example" class="full">Reload example</button>`;return;}
+ const o=chosen();let out='';if(selected?.kind==='parts'){ $('#inspector').innerHTML=`<div class="selection-name">${o.length} components selected</div><p class="muted">Drag a selected component to move the selection.</p>`;return;}if(!o){$('#inspector').innerHTML=`<div class="empty-icon">⌖</div><div class="selection-name">Your electronics,<br>in place.</div><p class="muted">Select a component, board, or wire to edit its properties. Use the side selector for front/back routing.</p><div class="metric"><span>Assembly</span><strong>${project.boards.length} boards</strong></div><div class="metric"><span>Known route plans</span><strong>${esc(fmt(project.wires.reduce((n,w)=>n+plan(w).knownLength,0)))}</strong></div><p class="note">Start with the example or add your own boards. Changes save automatically in this browser. Save a project file to keep a portable copy.</p><button id="load-example" class="full">Reload example</button>`;return;}
  if(selected.kind==='part'){
  const def=definition(o);out=`<div class="selection-kind">${esc(def.category)}</div><div class="selection-name">${esc(def.name)}</div><div class="selection-subtitle">${esc(def.maker)} · ${esc(fmt(def.w))} × ${esc(fmt(def.h))}</div>${field('Label','name',o.name,'text','maxlength="80"')}<label class="field">Board<select data-field="board">${project.boards.map(b=>`<option value="${esc(b.id)}" ${b.id===o.board?'selected':''}>${esc(b.name)}</option>`).join('')}</select></label><div class="two-col">${field(`X (${units})`,'x',inputNum(o.x),'number','step="any"')}${field(`Y (${units})`,'y',inputNum(o.y),'number','step="any"')}</div><div class="two-col">${field(`Envelope W (${units})`,'w',inputNum(def.w),'number','min="0.1" step="any" '+(def.verifiedPorts||o.type==='connector-bank'?'disabled':''))}${field(`Envelope H (${units})`,'h',inputNum(def.h),'number','min="0.1" step="any" '+(def.verifiedPorts||o.type==='connector-bank'?'disabled':''))}</div>${selectField('Mounting side','side',o.side||'front',[['front','Front'],['back','Back']])}${field('Rotation (degrees)','angle',o.angle,'number','step="1"')}<button id="rotate-drag" class="full">Rotate with handle</button><div class="actions"><button id="rotate">Rotate 45°</button><button id="duplicate">Duplicate</button><button id="delete" class="danger">Delete</button></div><p class="note">${esc(def.accuracy)}. ${!def.verifiedEnvelope?'Set the envelope from vendor CAD for meaningful clearance checks. ':''}${def.source?` <a href="${esc(def.source)}" target="_blank" rel="noopener">Catalog / reference</a>`:''}</p>${def.catalog?`<div class="catalog-status">${esc(def.status)} · ${esc(def.rule)}${def.nextSeason?`<br><span>${esc(def.nextSeason)}</span>`:''}</div><p class="note">${esc(def.partNumbers||'No part number specified')}${def.note?'<br>'+esc(def.note):''}${def.nextSeasonSource?`<br><a href="${esc(def.nextSeasonSource)}" target="_blank" rel="noopener">2027 announcement</a>`:''}</p>`:''}${def.cadSource?`<p class="note"><a href="${esc(def.cadSource)}" target="_blank" rel="noopener">Vendor CAD / drawing</a><br>${esc(def.provenance||'See CAD source for geometry provenance.')}<br>Connector group anchors are not complete pinout models. Z-facing entries and terminal fan-outs require clearance review.</p>`:''}<h2 style="margin:22px 0 10px">${def.verifiedPorts?'CAD connector positions':'Provisional connection anchors'}</h2>${pBankControls(o,def)}${breakerSettingsForm(o,def)}${switchSettingsForm(o,def)}${canSettingsForm(o,def)}${def.ports.map(t=>`<button class="port-option" data-start-port="${esc(t.id)}">${esc(t.label)}<small class="connector-type-label">${esc(connectorType(t))}</small><span style="color:${kinds[t.kind].color}">${kinds[t.kind].label}</span></button>`).join('')}`;
  }else if(selected.kind==='bundle'){out=bundleInspector(o);
@@ -315,7 +340,7 @@ function renderLibrary(){
   return scopeMatch&&`${d.name} ${d.maker} ${d.category} ${d.partNumbers||''} ${d.rule||''}`.toLowerCase().includes(q);
  }).sort((a,b)=>{const order=['Control','Power distribution','Motor control','Networking','Power regulation','Circuit protection','Servo power','Pneumatics','Indicators','Motors','Batteries','Connectors','MXP accessories'];const rank=c=>order.includes(c)?order.indexOf(c):99;return rank(a[1].category)-rank(b[1].category)||a[1].category.localeCompare(b[1].category)||a[1].name.localeCompare(b[1].name);});
  $('#part-count').textContent=entries.length+' shown';
- $('#library').innerHTML=entries.map(([key,d])=>{let heading=d.category!==category?`<div class="category-title">${esc(d.category)}</div>`:'';category=d.category;return heading+`<button class="part-card ${placing===key?'chosen':''}" data-add="${key}" title="${esc(d.name+' · '+(d.partNumbers||'')+' · '+(d.accuracy||''))}"><span class="part-icon" style="color:${d.color}">${esc(d.maker.slice(0,3).toUpperCase())}</span><span><strong>${esc(d.short||d.name)}</strong><small>${d.verifiedPorts?'CAD · ':''}${d.status==='2027 announced'?'2027 announced':d.nextSeason?'2027 change':d.generic?'Generic allowance':d.customizable?'Customizable footprint':d.supplemental?'Vendor library · verify season':d.catalog?'2026 manual':'Layout aid'}${d.verifiedEnvelope?' · '+esc(fmt(d.w))+' × '+esc(fmt(d.h)):''}</small></span><span class="plus">＋</span></button>`;}).join('')||'<p class="muted">No matching parts.</p>';
+ $('#library').innerHTML=entries.map(([key,d])=>{let heading=d.category!==category?`<div class="category-title">${esc(d.category)}</div>`:'';category=d.category;return heading+`<button class="part-card ${placing===key?'chosen':''}" data-add="${key}" title="${esc(d.name+' · '+(d.partNumbers||'')+' · '+(d.accuracy||''))}"><svg class="part-icon" aria-hidden="true" viewBox="-2 -2 ${d.w+4} ${d.h+4}">${previewArt(d,key)}</svg><span><strong>${esc(d.short||d.name)}</strong><small>${d.verifiedPorts?'CAD · ':''}${d.status==='2027 announced'?'2027 announced':d.nextSeason?'2027 change':d.generic?'Generic allowance':d.customizable?'Customizable footprint':d.supplemental?'Vendor library · verify season':d.catalog?'2026 manual':'Layout aid'}${d.verifiedEnvelope?' · '+esc(fmt(d.w))+' × '+esc(fmt(d.h)):''}</small></span><span class="plus">＋</span></button>`;}).join('')||'<p class="muted">No matching parts.</p>';
 }
 function setTab(name){tab=name;for(const button of document.querySelectorAll('[data-tab]'))button.classList.toggle('active',button.dataset.tab===name);for(const name of['parts','boards','routes'])$('#'+name+'-panel').hidden=name!==tab;}
 function setTool(name){if(pickupRollback){project=pickupRollback;pickupRollback=null;}tool=name;placing=null;draft=null;viaMode=false;reconnecting=null;renderLibrary();renderCanvas();}
@@ -415,12 +440,17 @@ document.addEventListener('keydown',event=>{
 
 svg.addEventListener('pointerdown',event=>{
  if(event.button!==0&&event.button!==1)return;const pos=pointer(event);svg.focus();const port=event.target.closest('[data-port]'),part=event.target.closest('[data-part]'),board=event.target.closest('[data-board]'),wire=event.target.closest('[data-wire]'),trunk=event.target.closest('[data-trunk]'),external=event.target.closest('[data-external]'),bundle=event.target.closest('[data-bundle]');
+ if(spaceHeld||event.button===1){
+  event.preventDefault();spacePanned=spaceHeld;drag={kind:'pan',start:pos};
+  svg.setPointerCapture(event.pointerId);return;
+ }
  const grip=event.target.closest('[data-bank-grip]');
  if(grip&&event.button===0){
   event.preventDefault();
   beginBankDrag(partBy(grip.dataset.bankGrip),pos,event);return;
  }
- if(placing){const b=project.boards.findLast(b=>contains([pos[0]-b.x,pos[1]-b.y],b.outline)&&!b.holes.some(h=>contains([pos[0]-b.x,pos[1]-b.y],h)));if(!b){toast('Click inside a board to place the component.');return;}snapshot();const p={id:id(),type:placing,name:library[placing].name,board:b.id,x:snap(pos[0]-b.x),y:snap(pos[1]-b.y),angle:0,side:layer==='back'?'back':'front'};project.parts.push(p);selected={kind:'part',id:p.id};setTool('select');update();status(p.name+' placed.');return;}
+ if(placing){const {board,x,y}=placementAt(pos);if(!board){toast('Click inside a board to place the component.');return;}snapshot();const p={id:id(),type:placing,name:library[placing].name,board:board.id,x,y,angle:0,side:layer==='back'?'back':'front'};project.parts.push(p);selected={kind:'part',id:p.id};setTool('select');update();status(p.name+' placed.');return;}
+
  if(viaMode){addVia(pos);return;}if(external&&!draft){moduleUI.reviewExternal(undefined,external.dataset.external);return;}
  const component=partBy(port?.dataset.part||part?.dataset.part);
  if(event.button===0&&component?.type==='connector-bank'&&!draft&&!reconnecting){
@@ -467,7 +497,9 @@ svg.addEventListener('pointerdown',event=>{
    insertion:corner?null:[Number(target.dataset.x),Number(target.dataset.y)]};
   svg.setPointerCapture(event.pointerId);return;
  }
- if(part){selected={kind:'part',id:part.dataset.part};const p=chosen();snapshot();drag={kind:'part',id:p.id,start:pos,x:p.x,y:p.y};}
+ if(part&&selected?.kind==='parts'&&selected.ids.includes(part.dataset.part)){
+  snapshot();drag={kind:'parts',start:pos,parts:chosen().map(p=>({id:p.id,x:p.x,y:p.y}))};
+ }else if(part){selected={kind:'part',id:part.dataset.part};const p=chosen();snapshot();drag={kind:'part',id:p.id,start:pos,x:p.x,y:p.y};}
  else if(board){selected={kind:'board',id:board.dataset.board};if(event.target.hasAttribute('data-board-drag')){const b=chosen();snapshot();drag={kind:'board',id:b.id,start:pos,x:b.x,y:b.y};}}
  else if(wire){
   const id=wire.dataset.wire,now=performance.now(),tap=lastWireTap;
@@ -480,11 +512,23 @@ svg.addEventListener('pointerdown',event=>{
  }
  else if(trunk){selected={kind:'trunk',id:trunk.dataset.trunk};}
  else selected=null;
- if(!drag&&!part&&!wire&&!trunk&&!external&&!bundle&&!event.target.hasAttribute('data-board-drag'))drag={kind:'pan',start:pos};
+ if(!drag&&!part&&!wire&&!trunk&&!external&&!bundle&&!event.target.hasAttribute('data-board-drag'))drag={kind:'box',start:pos,board:board?.dataset.board,passed:false,client:[event.clientX,event.clientY]};
  if(drag)svg.setPointerCapture(event.pointerId);render();
 });
 svg.addEventListener('pointermove',event=>{
- const pos=pointer(event);if(reconnecting){const port=event.target.closest('[data-port]');reconnecting.cursor=port?portPosition(port.dataset)||pos:pos;renderCanvas();}if(draft){draft.cursor=pos;renderCanvas();}
+ const pos=pointer(event);pointerOnCanvas=true;
+ if(placing){placementPointer=pos;renderCanvas();}
+ if(drag?.kind==='box'){
+  drag.passed||=Math.hypot(event.clientX-drag.client[0],event.clientY-drag.client[1])>=4;
+  if(drag.passed){drag.current=pos;renderCanvas();}
+  return;
+ }
+ if(drag?.kind==='parts'){
+  const dx=snap(pos[0]-drag.start[0]),dy=snap(pos[1]-drag.start[1]);
+  for(const origin of drag.parts){const part=partBy(origin.id);part.x=origin.x+dx;part.y=origin.y+dy;}
+  renderCanvas();return;
+ }
+ if(reconnecting){const port=event.target.closest('[data-port]');reconnecting.cursor=port?portPosition(port.dataset)||pos:pos;renderCanvas();}if(draft){draft.cursor=pos;renderCanvas();}
  if(!drag)return;if(lastRoutePointTap&&Math.hypot(event.clientX-lastRoutePointTap.x,event.clientY-lastRoutePointTap.y)>9)lastRoutePointTap=null;
  if(drag.kind==='bundle-lane'){
   const offset=drag.offset+(pos[drag.coordinate]-drag.start)*drag.sign;
@@ -560,6 +604,19 @@ svg.addEventListener('pointermove',event=>{
 });
 function endDrag(event){
  if(!drag)return;
+ if(drag.kind==='pan'){drag=null;return;}
+ if(drag.kind==='box'){
+  const box=drag.current&&selectionBox(drag.start,drag.current);
+  if(box&&event?.type!=='pointercancel'){
+   const ids=project.parts.filter(part=>{
+    if(layer!=='both'&&(part.side||'front')!==layer)return false;
+    const rect=bounds(partPoly(part));
+    return rect.minX<=box.x+box.w&&rect.maxX>=box.x&&rect.minY<=box.y+box.h&&rect.maxY>=box.y;
+   }).map(part=>part.id);
+   selected=ids.length>1?{kind:'parts',ids}:ids.length?{kind:'part',id:ids[0]}:null;
+  }
+  drag=null;render();return;
+ }
  if(drag.kind==='bank'&&!drag.moved){
   const end=drag.end;drag=null;
   if(end&&event?.type!=='pointercancel')activateCanvasPort(end);
@@ -584,7 +641,7 @@ function endDrag(event){
    if(cuts)status('Collapsed the overlapping route into a continuous run.');
   }
  }
- if(['part','rotate','board'].includes(drag.kind))for(const w of project.wires)clearRoute(w);
+ if(['part','parts','rotate','board'].includes(drag.kind))for(const w of project.wires)clearRoute(w);
  drag=null;update();
 }
 svg.addEventListener('pointerup',endDrag);svg.addEventListener('pointercancel',endDrag);
@@ -596,7 +653,7 @@ function undo(){if(pickupRollback){project=pickupRollback;pickupRollback=null;re
 function redo(){if(!future.length)return;history.push(JSON.stringify(project));project=JSON.parse(future.pop());draft=null;update();}
 async function confirmAction(message){$('#confirm-message').textContent=message;$('#confirm-dialog').showModal();return new Promise(resolve=>$('#confirm-dialog').addEventListener('close',()=>resolve($('#confirm-dialog').returnValue==='yes'),{once:true}));}
 function releaseTrunks(predicate){for(const t of [...(project.trunks||[])])if(predicate(t))project=detachTrunk(project,t.id).project;}
-async function removeSelected(){const o=chosen();if(!o)return;
+async function removeSelected(){const o=chosen();if(!o||selected.kind==='parts')return;
  if(selected.kind==='trunk'){snapshot();project=detachTrunk(project,o.id).project;}
  else if(selected.kind==='board'){
   if(project.boards.length===1)return;const parts=project.parts.filter(p=>p.board===o.id);
@@ -626,7 +683,7 @@ document.addEventListener('click',event=>{
   const bank=chosen();
   convertBundlePoint(bank,button.dataset.bundlePointType);return;
  }
- if(button.dataset.clearTrunkPoints){const t=(project.trunks||[]).find(t=>t.id===button.dataset.clearTrunkPoints);if(t){snapshot();const context=trunkCornerContext(t);t.points=nextCornerPath(context.fromAnchor,context.toAnchor,'horizontal-first',Number($('#grid').value)).points.slice(1,-1).map(([x,y])=>({type:'waypoint',x,y}));t.breaks=[];update();}return;}if(button.id==='review-module-copies'&&selected?.kind==='board'){moduleUI.reviewBoard(selected.id,Number($('#module-copy-count').value));return;}if(d.tab)setTab(d.tab);if(d.add){setTool('select');placing=d.add;renderLibrary();renderCanvas();status('Click a board to place '+library[placing].name+'.');}
+ if(button.dataset.clearTrunkPoints){const t=(project.trunks||[]).find(t=>t.id===button.dataset.clearTrunkPoints);if(t){snapshot();const context=trunkCornerContext(t);t.points=nextCornerPath(context.fromAnchor,context.toAnchor,'horizontal-first',Number($('#grid').value)).points.slice(1,-1).map(([x,y])=>({type:'waypoint',x,y}));t.breaks=[];update();}return;}if(button.id==='review-module-copies'&&selected?.kind==='board'){moduleUI.reviewBoard(selected.id,Number($('#module-copy-count').value));return;}if(d.tab)setTab(d.tab);if(d.add){setTool('select');placementPointer=null;placing=d.add;renderLibrary();renderCanvas();status('Click a board to place '+library[placing].name+'.');}
  if(d.chooseBundle)choose('bundle',d.chooseBundle);if(d.chooseBoard)choose('board',d.chooseBoard);if(d.chooseWire)choose('wire',d.chooseWire);if(d.startPort)startPort(selected.id,d.startPort);if(d.reconnect){const wire=selected.id;setTool('select');reconnecting={wire,end:d.reconnect};toast('Click a matching real connector for this endpoint.');}if(d.break!==undefined&&selected?.kind==='wire'){snapshot();const w=routeEditor(chosen()),i=Number(d.break);w.breaks=w.breaks.includes(i)?w.breaks.filter(x=>x!==i):[...w.breaks,i];update();}if(d.removeVia!==undefined){snapshot();removeNode(chosen(),Number(d.removeVia));update();}
  const actions={'undo':undo,'redo':redo,'zoom-in':()=>zoom(.8),'zoom-out':()=>zoom(1.25),'fit':fitView,'rotate':rotate,'rotate-drag':()=>{svg.focus();toast('Drag the rotation handle. Inside the ring snaps to absolute 45°; outside allows 1° increments.');},'via-tool':()=>{if(!draft&&selected?.kind!=='wire'){toast('Start or select a route first.');return;}viaMode=!viaMode;renderCanvas();},'wire-via':()=>{viaMode=true;renderCanvas();},'interboard-breaks':()=>{const w=routeEditor(chosen()),segments=plan(w).segments.filter(s=>{const a=boardAt(s.from,true),b=boardAt(s.to,true);return a&&b&&a.id!==b.id;});if(!segments.length){toast('No segment directly joins two board outlines. Use the segment Length break buttons.');return;}snapshot();w.breaks=[...new Set([...w.breaks,...segments.map(s=>s.index)])];update();},'duplicate':duplicate,'delete':removeSelected,'simplify-route':()=>{const w=chosen(),e=routeEditor(w);if(!portPosition(e.from)||!portPosition(e.to)){toast('Assign the connection endpoints before simplifying.');return;}snapshot();const cuts=collapseRouteLoops(e,portPosition(e.from),portPosition(e.to),project.boards),result=simplifyRoutePoints(e,portPosition(e.from),portPosition(e.to),project.boards);if(cuts||result.removed)clearRoute(w);update();toast(cuts?'Collapsed overlapping loops.':result.removed?`Removed ${result.removed} redundant route point${result.removed===1?'':'s'}.`:'No redundant bends. Double-click a bend or via to remove it explicitly.');},'clear-points':()=>{snapshot();clearRoute(chosen());const e=routeEditor(chosen()),context=cornerContext(chosen());e.points=nextCornerPath(context.fromAnchor,context.toAnchor,'horizontal-first',Number($('#grid').value)).points.slice(1,-1).map(([x,y])=>({type:'waypoint',x,y}));e.breaks=[];update();},'add-board':()=>$('#board-dialog').showModal(),'import-board':()=>{$('#cad-error').textContent='';$('#cad-dialog').showModal();},'open-project':()=>$('#project-file').click(),'save-project':downloadProject,'load-example':async()=>{if(await confirmAction('Replace this layout with the starter example? Save a project file first to keep a separate copy. You can undo this.')){snapshot();project=validateProject(demo(),library);selected=null;setTool('select');update();fitView();}},'sample-cad':loadShapedExample};actions[button.id]?.();if(button.classList.contains('close-dialog'))button.closest('dialog').close();
 });
@@ -637,7 +694,20 @@ $('#cad-form').addEventListener('submit',async event=>{event.preventDefault();co
 function loadShapedExample(){addContours([{outline:[[0,0],[350,0],[350,100],[250,100],[250,300],[0,300]],holes:[[[40,150],[100,150],[100,220],[40,220]]]},{outline:rectangle(150,300).map(p=>[p[0]+400,p[1]]),holes:[]}],'Shaped panel');}
 function downloadProject(){if(pickupRollback){toast('Finish placing the picked-up endpoint, or press Esc, before saving.');return;}const blob=new Blob([JSON.stringify(project,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='first-wiring-project.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('Project file downloaded.');}
 $('#project-file').addEventListener('change',async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>10e6)throw Error('Choose a project file smaller than 10 MB.');const loaded=validateProject(JSON.parse(await file.text()),library);if(await confirmAction('Open this project and replace the current layout? You can undo this.')){snapshot();project=loaded;selected=null;setTool('select');update();fitView();toast('Project opened.');}}catch(error){toast(error.message);}event.target.value='';});
-document.addEventListener('keydown',event=>{if(event.target.closest('input,select,textarea,dialog'))return;const key=event.key.toLowerCase();if((event.metaKey||event.ctrlKey)&&key==='z'){event.preventDefault();event.shiftKey?redo():undo();return;}if(key===' '&&draft){event.preventDefault();draft.posture=draft.posture==='horizontal-first'?'vertical-first':'horizontal-first';renderCanvas();return;}if(key==='escape'){setTool('select');status('Ready');}if(key==='v')setTool('select');if(key==='f')fitView();if(key==='r')rotate();if(key==='delete'||key==='backspace'){event.preventDefault();removeSelected();}if(['arrowleft','arrowright','arrowup','arrowdown'].includes(key)&&selected&&['part','board'].includes(selected.kind)){event.preventDefault();snapshot();const o=chosen(),step=(event.shiftKey?10:1)*($('#snap').checked?Number($('#grid').value):1);const x=o.x+(key==='arrowright'?step:key==='arrowleft'?-step:0),y=o.y+(key==='arrowdown'?step:key==='arrowup'?-step:0);if(selected.kind==='board')moveBoardWithRoutes(project,o.id,x,y);else{o.x=x;o.y=y;}update();}});
+document.addEventListener('keydown',event=>{if(event.target.closest('input,select,textarea,dialog'))return;const key=event.key.toLowerCase();if((event.metaKey||event.ctrlKey)&&key==='z'){event.preventDefault();event.shiftKey?redo():undo();return;}if(key===' '){
+ if(event.target.closest('button')&&!pointerOnCanvas)return;
+ event.preventDefault();
+ if(!spaceHeld){spaceHeld=true;spacePanned=false;svg.style.cursor='grab';}
+ return;
+ }if(key==='escape'){setTool('select');status('Ready');}if(key==='v')setTool('select');if(key==='f')fitView();if(key==='r')rotate();if(key==='delete'||key==='backspace'){event.preventDefault();removeSelected();}if(['arrowleft','arrowright','arrowup','arrowdown'].includes(key)&&selected&&['part','board'].includes(selected.kind)){event.preventDefault();snapshot();const o=chosen(),step=(event.shiftKey?10:1)*($('#snap').checked?Number($('#grid').value):1);const x=o.x+(key==='arrowright'?step:key==='arrowleft'?-step:0),y=o.y+(key==='arrowdown'?step:key==='arrowup'?-step:0);if(selected.kind==='board')moveBoardWithRoutes(project,o.id,x,y);else{o.x=x;o.y=y;}update();}});
+document.addEventListener('keyup',event=>{
+ if(event.key!==' '||!spaceHeld)return;
+ spaceHeld=false;
+ if(draft&&!spacePanned)draft.posture=draft.posture==='horizontal-first'?'vertical-first':'horizontal-first';
+ renderCanvas();
+});
+window.addEventListener?.('blur',()=>{spaceHeld=false;spacePanned=false;});
+svg.addEventListener('pointerleave',()=>{pointerOnCanvas=false;if(placing&&!drag){placementPointer=null;renderCanvas();}});
 prepopulatePower(project,library);renderLibrary();render();requestAnimationFrame(fitView);
 new ResizeObserver(()=>{const r=svg.getBoundingClientRect();if(r.width&&r.height){const centerY=view[1]+view[3]/2;view[3]=view[2]*r.height/r.width;view[1]=centerY-view[3]/2;renderCanvas();}}).observe(svg);
 
