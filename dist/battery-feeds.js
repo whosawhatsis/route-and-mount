@@ -1,7 +1,9 @@
 export const batteryConnectorGauges={'battery-sb50':'6','battery-sb120':'4'};
 const breaker=part=>part&&(part.type==='breaker'||part.type.startsWith('catalog-120a-main-breaker-'));
 const roles=part=>part.breakerTerminals==='in-is-line'?{line:'in',load:'out'}:
- part.breakerTerminals==='out-is-line'?{line:'out',load:'in'}:{};
+ part.breakerTerminals==='out-is-line'?{line:'out',load:'in'}:
+ part.type==='catalog-120a-main-breaker-153120'?{line:'in',load:'out'}:{};
+const breakerTerminal=(part,port,role)=>breaker(part)&&['in','out'].includes(port)&&(!roles(part)[role]||roles(part)[role]===port);
 const find=(project,end)=>project.parts.find(p=>p.id===end?.part);
 
 export function batteryEndpointError(project,a,b){
@@ -11,12 +13,14 @@ export function batteryEndpointError(project,a,b){
  if(!source){
   const [inlet,other]=a?.port==='battery-positive'?[a,b]:b?.port==='battery-positive'?[b,a]:[];
   const feed=find(project,other);
-  if(inlet&&(!breaker(feed)||roles(feed).load&&other.port!==roles(feed).load))
+  if(inlet&&!breakerTerminal(feed,other.port,'load'))
    return 'Route distribution positive from the main breaker LOAD terminal.';
+  if(a?.port==='battery-negative'||b?.port==='battery-negative')
+   return 'Connect distribution negative directly to the battery connector negative terminal.';
   return null;
  }
  if(source.port==='positive'){
-  if(!breaker(part)||roles(part).line&&target.port!==roles(part).line)return 'Route battery positive to the main breaker LINE terminal.';
+  if(!breakerTerminal(part,target.port,'line'))return 'Route battery positive to the main breaker LINE terminal.';
  }else if(source.port==='negative'&&target.port!=='battery-negative'){
   return 'Route battery negative directly to the power distribution negative terminal.';
  }

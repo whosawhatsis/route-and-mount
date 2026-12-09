@@ -26,6 +26,11 @@ test('both battery sizes enforce single-conductor polarity, path, and gauge thro
   assert.match(batteryEndpointError(project,positive,supply),/LINE/);
   assert.match(batteryEndpointError(project,negative,line),/directly/);
   assert.match(batteryEndpointError(project,line,supply),/LOAD/);
+  for(const [a,b] of [[ground,line],[ground,load],[ground,supply]]){
+   assert.match(batteryEndpointError(project,a,b),/main breaker LOAD|battery connector negative/);
+   assert.match(batteryEndpointError(project,b,a),/main breaker LOAD|battery connector negative/);
+  }
+  assert.equal(batteryEndpointError(project,ground,negative),null);
   for(const [i,wire] of project.wires.entries()){
    assert.equal(batteryEndpointError(project,wire.from,wire.to),null);
    applyBatteryFeed(project,wire);

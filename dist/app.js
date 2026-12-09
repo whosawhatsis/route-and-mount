@@ -1,11 +1,11 @@
-import {applyBatteryFeed,batteryFeed,batteryConnectorGauges} from './battery-feeds.js';
+import {applyBatteryFeed,batteryFeed,batteryConnectorGauges} from './battery-feeds.js?v=2';
 import {bundleRadiusOverrides} from './bundle-radius.js?v=50';
 import {leadBundleGeometry} from './lead-bundling.js?v=42';
 import {replacementPorts,replacePart} from './replace-part.js?v=38';
 import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector,reshapeInlineConnector,changeBundlePointType,syncBundlePoints} from './inline-bundles.js?v=51';
 import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=50';
 import {minimumGauge,gaugeAllowed,selectFuse,protectionType,fuseAppearance} from './fuse-rules.js?v=12';
-import {moveWireEnd,relocateWireEnd,terminationError,endpointOccupants} from './endpoint-editing.js?v=51';
+import {moveWireEnd,relocateWireEnd,terminationError,endpointOccupants} from './endpoint-editing.js?v=52';
 import {conductorTrace} from './conductor-geometry.js?v=49';
 import {moveCorner} from './corner-editing.js?v=35';
 import {buildCornerRoute,connectorLeadPreview,endpointEscape,nextCornerPath} from './corner-routing.js?v=27';
@@ -27,12 +27,12 @@ import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrun
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
 import {prepopulatePower} from './power-policies.js?v=12';
 import {library,kinds,demo,definition} from './library.js?v=52';
-import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=51';
+import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=52';
 import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=41';
-import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogonal.js?v=50';
+import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogonal.js?v=51';
 import {renderComponentArt} from './component-art.js?v=39';
 import {makeExample} from './examples.js?v=12';
-import {reassignClassOutputs,portsCompatible} from './connections.js?v=51';
+import {reassignClassOutputs,portsCompatible} from './connections.js?v=52';
 import {registerAgentTools} from './agent-control.js?v=51';
 import {parseSVG} from './import-svg.js?v=12';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),id=()=>crypto.randomUUID();
@@ -1132,7 +1132,7 @@ window.FIRSTWiring=agentTools.control;
 agentTools.ready.then(()=>{$('#agent-status').textContent=agentTools.registered?'WebMCP tools registered. JavaScript action API also available.':'JavaScript action API available at window.FIRSTWiring. This browser does not expose WebMCP.';});
 
 // Connection-list editor: saving records circuits; only the explicit Autoroute action assigns outputs.
-import * as connectionModel from './connections.js?v=51';
+import * as connectionModel from './connections.js?v=52';
 let connectionDraftRows=[],connectionBatchIds=[],connectionEditingExisting=false;
 const connectionPart=ref=>partBy(ref)||project.parts.filter(p=>p.name===ref).length===1&&project.parts.find(p=>p.name===ref);
 const connectionLivePorts=part=>part?definition(part).ports.filter(p=>!p.unresolved):[];
