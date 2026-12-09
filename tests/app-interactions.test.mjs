@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 class Element{
  constructor(id=''){this.id=id;this.children=[];this.hidden=id==='#canvas-menu';this.dataset={};this.value='';this.innerHTML='';this.textContent='';this.checked=true;this.style={};this.listeners={};this.classList={toggle(){},add(){},remove(){},contains(){return false;}};}
  append(child){this.children.push(child);}replaceChildren(){this.children=[];}get firstElementChild(){return this.children[0];}
- addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(){}getAttribute(){return null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='[data-bank-grip]'&&this.dataset.bankGrip)return this;if(selector==='[data-handle]'&&this.dataset.handle!==undefined)return this;if(selector==='[data-midpoint]'&&this.dataset.midpoint!==undefined)return this;if(selector==='button'&&this.button)return this;return null;}
+ addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(name,value){(this.attributes??={})[name]=value;}getAttribute(name){return this.attributes?.[name]??null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='[data-bank-grip]'&&this.dataset.bankGrip)return this;if(selector==='[data-handle]'&&this.dataset.handle!==undefined)return this;if(selector==='[data-midpoint]'&&this.dataset.midpoint!==undefined)return this;if(selector==='button'&&this.button)return this;return null;}
 }
 test('app renders, highlights valid terminations, picks up occupied ports and selects fuse gauges',async()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
@@ -270,5 +270,38 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  }
  const {eraseRouteLoops}=await import('../dist/route-loops.js');
  assert.equal(eraseRouteLoops(path.map(point=>({point}))).cuts,0);
+
+ const canvas=get('#canvas'),blank=new Element();
+ const send=(type,target,x,y)=>{for(const fn of canvas.listeners[type]||[])fn({...event,target,clientX:x,clientY:y});};
+ const originalView=canvas.getAttribute('viewBox');
+ send('pointerdown',blank,920,225);
+ send('pointermove',blank,1320,370);
+ assert.match(canvas.innerHTML,/class="selection-box"/);
+ send('pointerup',blank,1320,370);
+ assert.match(get('#inspector').innerHTML,/3 components selected/);
+ assert.equal(canvas.getAttribute('viewBox'),originalView);
+
+ const component=new Element();component.dataset.part='route-check-a';
+ const keyEvent={key:' ',target:blank,preventDefault(){}};
+ for(const fn of get('document').listeners.keydown||[])fn(keyEvent);
+ send('pointerdown',component,960,270);
+ send('pointermove',component,1000,280);
+ send('pointerup',component,1000,280);
+ for(const fn of get('document').listeners.keyup||[])fn(keyEvent);
+ assert.notEqual(canvas.getAttribute('viewBox'),originalView);
+ const stationary=await window.FIRSTWiring.execute('wiring_get_project');
+ assert.equal((stationary.project||stationary).parts.find(p=>p.id==='route-check-a').x,90);
+
+ get('#catalog-scope').value='all';
+ const libraryButton=new Element();libraryButton.button=true;libraryButton.dataset.add='ethernet-switch';
+ for(const fn of get('document').listeners.click||[])await fn({target:libraryButton});
+ assert.match(get('#library').innerHTML,/<svg class="part-icon"/);
+ send('pointermove',blank,1400,420);
+ assert.match(canvas.innerHTML,/class="placement-ghost"[^>]*translate\(1350 390\)/);
+ send('pointerdown',blank,1400,420);
+ const placed=await window.FIRSTWiring.execute('wiring_get_project');
+ const latest=(placed.project||placed).parts.at(-1);
+ assert.deepEqual([latest.board,latest.x,latest.y],['route-check-board',450,290]);
+ assert.doesNotMatch(canvas.innerHTML,/class="placement-ghost"/);
 
 });
