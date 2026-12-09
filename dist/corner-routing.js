@@ -104,7 +104,7 @@ function collapseShortJogs(points,controls,indices,grid){
  }
 }
 
-export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirection,grid=12.7,lead,minRadius=0,pruneLoops=false}={}){
+export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirection,grid=12.7,lead,minRadius=0,pruneLoops=false,preserveCorners=false}={}){
  if(!Array.isArray(corners)||corners.length>1000)throw Error('Use at most 1,000 explicit routing corners.');
  const explicit=corners.map((p,i)=>({point:xy(p,`Corner ${i+1}`),index:i})),from=endpointEscape(fromXY,fromDirection,grid,{lead,minRadius}),to=endpointEscape(toXY,toDirection,grid,{lead,minRadius}),points=[],controls=[],sourceIndices=[];
  const add=(p,kind,index=null,endpoint=null)=>{if(points.length&&same(points.at(-1),p))return;points.push([...p]);sourceIndices.push(index);controls.push({point:[...p],kind,generated:index===null,locked:kind==='endpoint',sourceIndex:index,...(endpoint?{endpoint}:{})});};
@@ -136,11 +136,13 @@ export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirecti
  for(const c of explicit)appendSpan(c.point,'corner',c.index);
  const reverse=[...to.points].reverse();for(let i=0;i<reverse.length;i++){const p=reverse[i];if(i===0)appendSpan(p,reverse.length===1?'endpoint':'escape',toSaved?toSaved.index:null,'to',reverse[1]?.map((n,j)=>n-p[j]));else add(p,i===reverse.length-1?'endpoint':'escape',null,'to');}
 
+ if(!preserveCorners){
  collapseShortJogs(points,controls,sourceIndices,grid);
  alignConnectorLead(points,controls,sourceIndices,fromDirection,grid);
  points.reverse();controls.reverse();sourceIndices.reverse();
  alignConnectorLead(points,controls,sourceIndices,toDirection,grid);
  points.reverse();controls.reverse();sourceIndices.reverse();
+ }
  const routeControls=pruneLoops?eraseRouteLoops(controls,{preserveStart:!!fromDirection,preserveEnd:!!toDirection}).entries.map(c=>
   c.join?{point:c.point,kind:'elbow',generated:true,locked:false,sourceIndex:null}:c):controls;
  return{points:routeControls.map(c=>c.point),controlPoints:routeControls.map(c=>[...c.point]),controls:routeControls,

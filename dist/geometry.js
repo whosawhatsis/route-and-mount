@@ -1,7 +1,7 @@
 import {rawDefinition} from './custom-parts.js?v=12';
 import {validateExternalConnections} from './board-duplication.js?v=12';
 import {validateCANSettings} from './can-devices.js?v=12';
-import {bankDefinition,validateHarnesses} from './harness.js?v=32';
+import {bankDefinition,validateHarnesses} from './harness.js?v=35';
 import {connectionClasses,portsCompatible} from './connections.js?v=12';
 export const rectangle=(w,h)=>[[0,0],[w,0],[w,h],[0,h]];
 export const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);

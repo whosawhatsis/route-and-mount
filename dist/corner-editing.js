@@ -15,7 +15,7 @@ export function moveCorner(points,index,globalXY,{boards=[],fromAnchor,toAnchor,
  const global=p=>{const a=xy(p,'Corner');if(p?.type!=='via')return a;const b=boardFor(p);return xy([a[0]+(b.x||0),a[1]+(b.y||0)],'Via global position');};
  const original=points.map(global),from=fromAnchor==null?null:xy(fromAnchor,'Source anchor'),to=toAnchor==null?null:xy(toAnchor,'Destination anchor');
  const setGlobal=(i,p)=>{if(Array.isArray(result[i]))result[i]=[...p];else{let a=p;if(result[i].type==='via'){const b=boardFor(result[i]);a=[p[0]-(b.x||0),p[1]-(b.y||0)];}result[i]={...result[i],x:a[0],y:a[1]};}};
- const fixed=i=>locked.has(i)||points[i]?.locked===true||points[i]?.generated===true;
+ const fixed=i=>locked.has(i)||points[i]?.bundlePoint||points[i]?.locked===true||points[i]?.generated===true;
  if(fixed(index))throw Error('This corner is locked and cannot be moved.');
  setGlobal(index,target);
  let before=null,after=null;

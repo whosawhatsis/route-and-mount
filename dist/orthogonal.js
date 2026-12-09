@@ -1,10 +1,10 @@
 import {eraseRouteLoops} from './route-loops.js';
 import {directConnectorCorner,directConnectorStraight,endpointEscape} from './corner-routing.js?v=27';
 import {rawDefinition} from './custom-parts.js?v=12';
-import {bankDefinition} from './harness.js?v=31';
-import {harnessWirePieces} from './harness-routing.js?v=31';
+import {bankDefinition} from './harness.js?v=35';
+import {harnessWirePieces} from './harness-routing.js?v=35';
 import {bounds,contains,rectangle,transform} from './geometry.js?v=12';
-import {routePlan,roundedRoute,wireSpec} from './routing.js?v=31';
+import {routePlan,roundedRoute,wireSpec} from './routing.js?v=35';
 const EPS=1e-7;
 const equal=(a,b)=>Math.abs(a[0]-b[0])<EPS&&Math.abs(a[1]-b[1])<EPS;
 const norm=d=>{const l=Math.hypot(...(d||[0,0]));return l>EPS?d.map(n=>Math.abs(n/l)<EPS?0:n/l):[0,0];};
@@ -211,6 +211,7 @@ export function autorouteProject(input,library,options={}){
   if(wanted&&!wanted.has(w.id))continue;
   delete w.routeFailed;delete w.routeDiagnostic;const failRoute=reason=>{w.routeFailed=true;w.routeDiagnostic=reason;report.failed.push({id:w.id,reason});};
   try{
+   if(w.points?.some(n=>n.bundlePoint)){failRoute('Preserved physical bundle points. Edit the route outside the bundled section.');continue;}
    if(w.bankBreakout){failRoute('Preserved copied board breakout; group this circuit through its copied connector bank to complete a removable trunk.');continue;}
    if(w.points?.some(n=>n.type==='via')||w.breaks?.length){failRoute('Preserved existing pass-throughs or schematic length breaks; hand-route these layer transitions.');continue;}
    const a=endpoint(project,library,w.from),b=endpoint(project,library,w.to),side=a.part.side||'front';
