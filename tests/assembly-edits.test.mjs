@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {moveRouteWithParts} from '../dist/route-editing.js';
 import {applyBatteryFeed,batteryEndpointError} from '../dist/battery-feeds.js';
 import {autorouteProject} from '../dist/orthogonal.js';
+import {terminationError} from '../dist/endpoint-editing.js';
 import {wireSpec} from '../dist/routing.js';
 import {library} from '../dist/library.js';
 
@@ -31,6 +32,10 @@ test('both battery sizes enforce single-conductor polarity, path, and gauge thro
    assert.match(batteryEndpointError(project,b,a),/main breaker LOAD|battery connector negative/);
   }
   assert.equal(batteryEndpointError(project,ground,negative),null);
+  const unassigned=structuredClone(project);
+  delete unassigned.parts[1].breakerTerminals;
+  assert.match(terminationError(unassigned,library,project.wires[0],'from',supply),/same polarity on a battery connector/);
+  assert.match(terminationError(unassigned,library,project.wires[1],'to',positive),/same polarity on power distribution/);
   for(const [i,wire] of project.wires.entries()){
    assert.equal(batteryEndpointError(project,wire.from,wire.to),null);
    applyBatteryFeed(project,wire);
