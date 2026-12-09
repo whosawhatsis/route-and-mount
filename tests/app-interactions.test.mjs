@@ -336,7 +336,8 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
   // A neighboring wire can receive the event when its SVG hit area overlaps.
   const target=new Element();target.dataset.wire=leads[(index+1)%leads.length].id;
   send('pointerdown',target,xs[index],410);
-  send('pointermove',target,x,410);
+  // The final pointer movement may be delivered with pointerup.
+  send('pointermove',target,xs[index]+Math.sign(x-xs[index])*2,410);
   send('pointerup',target,x,410);
  };
  dragLead(0,xs[1]);
