@@ -108,8 +108,8 @@ for(const [model,awg,w,h,pitch,source] of [
  library['battery-'+model.toLowerCase()]={...old,legacyOnly:false,name:'Anderson '+model+' battery connector',
   short:model+' · '+awg+' AWG',category:'Battery connectors',w,h,source,geometrySource:source,
   catalog:false,supplemental:true,verifiedEnvelope:true,accuracy:'Anderson housing drawing · schematic lead exits',ports:[
-   {...port('positive','Battery + · to main breaker',w,(h-pitch)/2,'power'),role:'output',conductors:1,connector:'anderson-powerpole'},
-   {...port('negative','Battery − · to power distribution',w,(h+pitch)/2,'power'),role:'output',conductors:1,connector:'anderson-powerpole'}
+   {...port('positive','Battery + · to main breaker',w,(h-pitch)/2,'power'),role:'output',polarity:'+',conductors:1,connector:'anderson-powerpole'},
+   {...port('negative','Battery − · to power distribution',w,(h+pitch)/2,'power'),role:'output',polarity:'−',conductors:1,connector:'anderson-powerpole'}
   ]};
 }
 for(const [id,def] of Object.entries(library)){
@@ -122,7 +122,7 @@ for(const def of Object.values(library)){
  def.ports=[...def.ports,...['positive','negative'].map((polarity,i)=>{
   const pin=battery.pins?.[i];
   return {...battery,id:'battery-'+polarity,label:i?'Battery − · return':'Battery + · from main breaker',
-   x:pin?.x??battery.x,y:pin?.y??battery.y+(i?5:-5),pins:undefined,conductors:1,role:'input'};
+   x:pin?.x??battery.x,y:pin?.y??battery.y+(i?5:-5),pins:undefined,conductors:1,polarity:i?'−':'+',role:'input'};
  })];
 }
 library['connector-bank']={name:'Connector bank',maker:'Custom assembly',category:'Connectors',color:'#77c7bb',w:27.8,h:31.8,ports:[],accuracy:'Configurable connector-bank assembly · verify housings and mount',supplemental:true};
