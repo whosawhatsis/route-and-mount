@@ -486,6 +486,15 @@ svg.addEventListener('pointerdown',event=>{
  }
  if(port&&(layer==='both'||layer===(component?.side||'front'))){activateCanvasPort({part:port.dataset.part,port:port.dataset.port});return;}
 
+ if(event.button===0&&!part&&!draft&&!reconnecting&&
+  !event.target.closest('[data-handle], [data-trunk-handle], [data-trunk-midpoint], [data-rotate-handle]')){
+  const lead=hitConnectorLead(pos);
+  if(lead){
+   selected={kind:'wire',id:lead.w.id};
+   drag={kind:'connector-lead',lead,start:pos};
+   svg.setPointerCapture(event.pointerId);render();return;
+  }
+ }
  if(bundle&&!draft&&!reconnecting&&event.button===0){
   const b=wireBundles.find(b=>b.id===bundle.dataset.bundle),hit=b&&bundleHit(b,pos);
   if(!hit)return;
@@ -963,6 +972,25 @@ function componentLead(w,run,end){
  return {w,run,end,endpoint,port,turn,along,sign,group:marker?.leadMerge,original,turnIndex:index,next:original[index+1]?.point,radius:wireSpec(w).centerRadius};
 }
 
+function hitConnectorLead(pos){
+ const rect=svg.getBoundingClientRect(),scale=Math.min(rect.width/view[2],rect.height/view[3]);
+ let nearest=null,distance=7/scale;
+ for(const w of project.wires)for(const run of unbundledPlan(w).runs){
+  if(layer!=='both'&&layer!==run.side)continue;
+  for(const end of ['from','to']){
+   const lead=componentLead(w,run,end);
+   if(!lead)continue;
+   const inner=run.controls[end==='from'?1:run.controls.length-2].point;
+   const along=lead.along,depth=(pos[along]-lead.port[along])*lead.sign;
+   const length=(inner[along]-lead.port[along])*lead.sign;
+   if(depth<=0||depth>=length)continue;
+   const gap=Math.abs(pos[1-along]-lead.port[1-along]);
+   if(gap<distance){nearest=lead;distance=gap;}
+  }
+ }
+ return nearest;
+}
+
 function bundleConnectorLead(lead,start,target){
  const {along,port,turn}=lead,across=1-along,grid=Number($('#grid').value);
  const coordinate=port[across]+target[across]-start[across];
@@ -1022,26 +1050,7 @@ function beginWireDrag(w,pos){
  }
  const segment=segments.sort((a,b)=>a.d-b.d)[0];
  if(!segment)return;
- if(segment.lead){
-  // Adjacent PDH wire hit areas can overlap. Use the closest visible lead.
-  let lead=segment.lead,best=segment.d;
-  for(const other of project.wires){
-   if(other===w||![other.from.part,other.to.part].includes(lead.endpoint.part))continue;
-   for(const run of unbundledPlan(other).runs){
-    if(run.side!==segment.run.side)continue;
-    for(const end of ['from','to']){
-     const candidate=componentLead(other,run,end);
-     if(candidate?.endpoint.part!==lead.endpoint.part)continue;
-     const controls=run.controls;
-     const inner=controls[end==='from'?1:controls.length-2].point;
-     const distance=pointSegment(pos,candidate.port,inner);
-     if(distance+1e-6<best){lead=candidate;best=distance;}
-    }
-   }
-  }
-  selected={kind:'wire',id:lead.w.id};
-  drag={kind:'connector-lead',lead,start:pos};return;
- }
+ if(segment.lead){drag={kind:'connector-lead',lead:segment.lead,start:pos};return;}
 
  if([segment.a,segment.b].some(c=>routeEditor(w,segment.run.section||wireSection).points[c.sourceIndex-1]?.bundlePoint))return;if(segment.run.section)wireSection=segment.run.section;const e=routeEditor(w),nodes=structuredClone(e.points),locked=new Set(cornerContext(w).lockedIndices);let breaks=[...(e.breaks||[])],ai=segment.a.sourceIndex-1,bi=segment.b.sourceIndex-1;const editable=i=>Number.isInteger(i)&&i>=0&&i<nodes.length&&!locked.has(i)&&nodes[i].type!=='via',aEditable=editable(ai),bEditable=editable(bi);snapshot();if(!aEditable){ai=Math.max(0,Math.min(nodes.length,Number.isInteger(bi)&&bi>=0?bi:nodes.length));nodes.splice(ai,0,{type:'waypoint',x:segment.a.point[0],y:segment.a.point[1]});breaks=insertBreaks(breaks,ai);if(Number.isInteger(bi)&&bi>=ai)bi++;}if(!bEditable){bi=ai+1;nodes.splice(bi,0,{type:'waypoint',x:segment.b.point[0],y:segment.b.point[1]});breaks=insertBreaks(breaks,bi);}drag={kind:'wire-run',id:w.id,start:pos,axis:segment.axis,side:segment.run.side,from:segment.a.point,to:segment.b.point,coordinate:segment.axis==='x'?segment.a.point[1]:segment.a.point[0],nodes,indices:[ai,bi],breaks};}
 

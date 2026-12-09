@@ -333,7 +333,8 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
    .map(([x,y])=>({type:'waypoint',x,y}))
  }))});
  const dragLead=(index,x)=>{
-  const target=new Element();target.dataset.wire=leads[index].id;
+  // A neighboring wire can receive the event when its SVG hit area overlaps.
+  const target=new Element();target.dataset.wire=leads[(index+1)%leads.length].id;
   send('pointerdown',target,xs[index],410);
   send('pointermove',target,x,410);
   send('pointerup',target,x,410);
