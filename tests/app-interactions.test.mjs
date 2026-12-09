@@ -12,6 +12,9 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  get('#grid').value='10';get('#appearance').value='boxes';get('#catalog-scope').value='named';
  await import('../dist/app.js');
  assert.match(get('#canvas').innerHTML,/data-port/);
+ assert.match(get('#library').innerHTML,/data-add="battery-sb50"/);
+ assert.match(get('#library').innerHTML,/data-add="battery-sb120"/);
+ assert.doesNotMatch(get('#library').innerHTML,/class="category-title">Batteries<|data-add="catalog-anderson-sb/);
  const state=await window.FIRSTWiring.execute('wiring_get_project'),project=state.project||state;
  const w=project.wires.find(w=>w.from.port&&w.to.port);assert.ok(w);
  const port=new Element();port.dataset={part:w.to.part,port:w.to.port};

@@ -99,16 +99,21 @@ for(const [model,width] of [[44,47.4],[60,63.5]]){
   ports:[{...port('power','12 V power input',width*.3,75,'power'),role:'input',conductors:2},
    {...port('can','CAN H/L',width*.7,75,'can'),role:'bidirectional',conductors:2}]});
 }
-for(const [model,awg,source] of [
- ['SB50','6','https://www.andersonpower.com/product/sb50-standard-housings-gray-bk/'],
- ['SB120','4','https://www.andersonpower.com/product/gray-sb120-standard-housing-up-to-240-amps/']
+for(const [model,awg,w,h,pitch,source] of [
+ ['SB50','6',48,36.6,19.05,'https://www.connex-electronics.com/html/products/anderson/pdfs/992.pdf'],
+ ['SB120','4',63.5,46.4,25.4,'https://www.andersonpower.com/content/dam/ideal-anderson-power-dotcom/product-assets/default/data-sheets/ds-sb120.pdf']
 ]){
- const old=library['catalog-anderson-'+model.toLowerCase()+'-connector'],w=old.w,h=old.h;
- library['battery-'+model.toLowerCase()]={...old,name:'Anderson '+model+' battery connector',short:model+' · '+awg+' AWG',source,catalog:false,supplemental:true,
-  accuracy:'Schematic housing and lead exits',ports:[
-   {...port('positive','Battery + · to main breaker',w,h*.25,'power'),role:'output',conductors:1,connector:'anderson-powerpole'},
-   {...port('negative','Battery − · to power distribution',w,h*.75,'power'),role:'output',conductors:1,connector:'anderson-powerpole'}
+ const old=library['catalog-anderson-'+model.toLowerCase()+'-connector'];
+ old.legacyOnly=true;
+ library['battery-'+model.toLowerCase()]={...old,legacyOnly:false,name:'Anderson '+model+' battery connector',
+  short:model+' · '+awg+' AWG',category:'Battery connectors',w,h,source,geometrySource:source,
+  catalog:false,supplemental:true,verifiedEnvelope:true,accuracy:'Anderson housing drawing · schematic lead exits',ports:[
+   {...port('positive','Battery + · to main breaker',w,(h-pitch)/2,'power'),role:'output',conductors:1,connector:'anderson-powerpole'},
+   {...port('negative','Battery − · to power distribution',w,(h+pitch)/2,'power'),role:'output',conductors:1,connector:'anderson-powerpole'}
   ]};
+}
+for(const [id,def] of Object.entries(library)){
+ if(id==='battery'||def.category==='Batteries'||id==='catalog-sb50-sb120-adapter')def.legacyOnly=true;
 }
 for(const def of Object.values(library)){
  const battery=def.ports?.find(p=>p.id==='battery');
