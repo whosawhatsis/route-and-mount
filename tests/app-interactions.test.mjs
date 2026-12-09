@@ -308,6 +308,16 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.deepEqual([latest.board,latest.x,latest.y],['route-check-board',450,290]);
  assert.doesNotMatch(canvas.innerHTML,/class="placement-ghost"/);
 
+ libraryButton.dataset.add='battery-sb50';
+ for(const fn of get('document').listeners.click||[])await fn({target:libraryButton});
+ send('pointermove',blank,1590,450);
+ assert.match(canvas.innerHTML,/class="placement-ghost" opacity="\.78"/);
+ send('pointerdown',blank,1590,450);
+ const loose=await window.FIRSTWiring.execute('wiring_get_project');
+ const battery=(loose.project||loose).parts.at(-1);
+ assert.deepEqual([battery.type,battery.board,battery.x,battery.y],['battery-sb50','route-check-board',670,330]);
+ assert.doesNotMatch(get('#checks').innerHTML,/battery connector.*extends off/);
+
  get('#appearance').value='boxes';
 
  await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[{op:'move_part',id:source.id,angle:90}]});
