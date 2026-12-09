@@ -333,14 +333,19 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
   op:'update_wire',id:w.id,points:[[xs[i],230-i*20],[2180+i*10,230-i*20],[2180+i*10,110]]
    .map(([x,y])=>({type:'waypoint',x,y}))
  }))});
- const dragLead=(index,x)=>{
-  // A neighboring wire can receive the event when its SVG hit area overlaps.
-  const target=new Element();target.dataset.wire=leads[(index+1)%leads.length].id;
-  send('pointerdown',target,xs[index],410);
-  // The final pointer movement may be delivered with pointerup.
-  send('pointermove',target,xs[index]+Math.sign(x-xs[index])*2,410);
-  send('pointerup',target,x,410);
- };
+ // A regular straight run exposes a lane choice during its initial drag too.
+ const runTarget=new Element();runTarget.dataset.wire=leads[0].id;
+ const runPath=()=>canvas.innerHTML.split(`data-wire="${leads[0].id}"`)[1].match(/class="route-hit" d="([^"]+)"/)[1];
+ send('pointerdown',runTarget,2050,230);
+ send('pointermove',runTarget,2050,210);
+ assert.match(canvas.innerHTML,/data-bundle="bundle:front:x:210:[^"]+" class="shared-bundle joining-bundle"/);
+ const initialRunLane=runPath();
+ send('pointermove',runTarget,2050,214);
+ assert.notEqual(runPath(),initialRunLane);
+ const releasedRunLane=runPath();
+ send('pointerup',runTarget,2050,214);
+ assert.equal(runPath(),releasedRunLane);
+ for(const fn of get('document').listeners.keydown||[])fn({key:'z',metaKey:true,target:new Element(),preventDefault(){}});
  selectWire.dataset.chooseWire=leads[0].id;
  for(const fn of get('document').listeners.click||[])await fn({target:selectWire});
  const leadCorner=routeHandles().find(h=>Math.abs(h.x-xs[0])<1e-6&&h.y===230);
@@ -351,13 +356,27 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  pointerScale=4;
  send('pointerdown',leadHandle,leadCorner.x/4,leadCorner.y/4);
  send('pointermove',leadHandle,midpointX/4,leadCorner.y/4);
+ assert.match(canvas.innerHTML,/data-bundle="bundle:front:y:1930:[^"]+" class="shared-bundle joining-bundle"/);
+ assert.ok((await readLeads()).every(w=>!w.points.some(n=>n.leadMerge)),'preview must leave stored routes unchanged');
  send('pointerup',leadHandle,midpointX/4,leadCorner.y/4);
  pointerScale=1;
  let afterLeadDrag=await readLeads();
  assert.deepEqual(afterLeadDrag.slice(0,2).map(w=>w.points[1].x),[1930,1930]);
  assert.deepEqual(afterLeadDrag.slice(0,2).map(w=>w.points[0].x),xs.slice(0,2));
  assert.match(canvas.innerHTML,/data-bundle="bundle:front:y:1930:/);
- dragLead(2,xs[1]);
+ const beforeThird=afterLeadDrag;
+ const thirdTarget=new Element();thirdTarget.dataset.wire=leads[0].id;
+ const thirdRoute=()=>canvas.innerHTML.split(`data-wire="${leads[2].id}"`)[1].match(/class="route-hit" d="([^"]+)"/)[1];
+ send('pointerdown',thirdTarget,xs[2],410);
+ send('pointermove',thirdTarget,xs[1],410);
+ assert.match(canvas.innerHTML,/data-bundle="bundle:front:y:1940:[^"]+" class="shared-bundle joining-bundle"/);
+ const firstSlot=thirdRoute();
+ send('pointermove',thirdTarget,1949,410);
+ assert.notEqual(thirdRoute(),firstSlot,'moving across the shared run must preview a different lane');
+ assert.deepEqual(await readLeads(),beforeThird);
+ const lastSlot=thirdRoute();
+ send('pointerup',thirdTarget,1949,410);
+ assert.equal(thirdRoute(),lastSlot,'release must retain the previewed lane');
  afterLeadDrag=await readLeads();
  assert.equal(new Set(afterLeadDrag.map(w=>w.points[0].leadMerge)).size,1);
  assert.deepEqual(afterLeadDrag.map(w=>w.points[1].x),[1940,1940,1940]);
