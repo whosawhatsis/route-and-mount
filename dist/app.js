@@ -366,6 +366,53 @@ function beginBankDrag(component,pos,event,end=null){
  choose('part',component.id);
 }
 
+const canvasMenu=$('#canvas-menu');
+function closeCanvasMenu(){canvasMenu.hidden=true;canvasMenu.replaceChildren();}
+
+svg.addEventListener('contextmenu',event=>{
+ closeCanvasMenu();
+ const partTarget=event.target.closest('[data-bank-grip],[data-part]');
+ const bank=partBy(partTarget?.dataset.bankGrip||partTarget?.dataset.part);
+ const trunk=event.target.closest('[data-trunk]');
+ const aligned=event.target.closest('[data-bundle]');
+ const wire=event.target.closest('[data-wire]');
+ const actions=[];
+ if(bank?.inlineConnector){
+  const zip=bank.bank.connectionType==='zip-tie';
+  actions.push([zip?'Convert to Powerpole':'Convert to zip tie',()=>convertBundlePoint(bank,zip?'powerpole':'zip-tie')],
+   [zip?'Remove zip tie':'Remove connector',()=>{choose('part',bank.id);removeSelected();}]);
+ }else if(trunk){
+  const id=trunk.dataset.trunk;
+  actions.push(['Select shared route',()=>choose('trunk',id)],
+   ['Ungroup shared route',()=>{choose('trunk',id);removeSelected();}]);
+ }else if(!partTarget&&(aligned||wire)){
+  const pos=pointer(event),runs=aligned?wireBundles.filter(b=>b.id===aligned.dataset.bundle):singleWireSpans([wire.dataset.wire]);
+  const match=runs.map(run=>({run,hit:bundleHit(run,pos)})).filter(x=>x.hit).sort((a,b)=>a.hit.distance-b.hit.distance)[0];
+  if(match){
+   if(aligned)actions.push(['Add zip tie here',()=>insertBundleConnector(match.run,match.hit,'zip-tie')]);
+   actions.push(['Add Powerpole here',()=>insertBundleConnector(match.run,match.hit,'powerpole')]);
+  }
+ }
+ if(!actions.length)return;
+ event.preventDefault();
+ for(const [label,action] of actions){
+  const button=document.createElement('button');
+  button.type='button';button.textContent=label;
+  button.addEventListener('click',()=>{closeCanvasMenu();action();});
+  canvasMenu.append(button);
+ }
+ canvasMenu.hidden=false;
+ const {width,height}=canvasMenu.getBoundingClientRect();
+ canvasMenu.style.left=Math.max(0,Math.min(event.clientX,window.innerWidth-width))+'px';
+ canvasMenu.style.top=Math.max(0,Math.min(event.clientY,window.innerHeight-height))+'px';
+ canvasMenu.firstElementChild.focus();
+});
+document.addEventListener('pointerdown',event=>{if(!canvasMenu.hidden&&!canvasMenu.contains(event.target))closeCanvasMenu();});
+document.addEventListener('keydown',event=>{
+ if(canvasMenu.hidden||event.key!=='Escape')return;
+ event.preventDefault();event.stopImmediatePropagation();closeCanvasMenu();svg.focus();
+},true);
+
 svg.addEventListener('pointerdown',event=>{
  if(event.button!==0&&event.button!==1)return;const pos=pointer(event);svg.focus();const port=event.target.closest('[data-port]'),part=event.target.closest('[data-part]'),board=event.target.closest('[data-board]'),wire=event.target.closest('[data-wire]'),trunk=event.target.closest('[data-trunk]'),external=event.target.closest('[data-external]'),bundle=event.target.closest('[data-bundle]');
  const grip=event.target.closest('[data-bank-grip]');
@@ -577,7 +624,7 @@ document.addEventListener('click',event=>{
  const button=event.target.closest('button');if(!button)return;const d=button.dataset;
  if(button.dataset.bundlePointType&&selected?.kind==='part'){
   const bank=chosen();
-  try{snapshot();changeBundlePointType(project,bank,button.dataset.bundlePointType);update();}catch(error){toast(error.message);}return;
+  convertBundlePoint(bank,button.dataset.bundlePointType);return;
  }
  if(button.dataset.clearTrunkPoints){const t=(project.trunks||[]).find(t=>t.id===button.dataset.clearTrunkPoints);if(t){snapshot();const context=trunkCornerContext(t);t.points=nextCornerPath(context.fromAnchor,context.toAnchor,'horizontal-first',Number($('#grid').value)).points.slice(1,-1).map(([x,y])=>({type:'waypoint',x,y}));t.breaks=[];update();}return;}if(button.id==='review-module-copies'&&selected?.kind==='board'){moduleUI.reviewBoard(selected.id,Number($('#module-copy-count').value));return;}if(d.tab)setTab(d.tab);if(d.add){setTool('select');placing=d.add;renderLibrary();renderCanvas();status('Click a board to place '+library[placing].name+'.');}
  if(d.chooseBundle)choose('bundle',d.chooseBundle);if(d.chooseBoard)choose('board',d.chooseBoard);if(d.chooseWire)choose('wire',d.chooseWire);if(d.startPort)startPort(selected.id,d.startPort);if(d.reconnect){const wire=selected.id;setTool('select');reconnecting={wire,end:d.reconnect};toast('Click a matching real connector for this endpoint.');}if(d.break!==undefined&&selected?.kind==='wire'){snapshot();const w=routeEditor(chosen()),i=Number(d.break);w.breaks=w.breaks.includes(i)?w.breaks.filter(x=>x!==i):[...w.breaks,i];update();}if(d.removeVia!==undefined){snapshot();removeNode(chosen(),Number(d.removeVia));update();}
@@ -803,12 +850,17 @@ function singleWireSpans(ids){
  return ids.length===1?routingReferences.filter(r=>r.wireId===ids[0]).map(r=>({...r,wireIds:ids})):[];
 }
 
-function insertBundleConnector(bundle,hit){
+function convertBundlePoint(bank,type){
+ try{snapshot();changeBundlePointType(project,bank,type);update();}
+ catch(error){toast(error.message);}
+}
+
+function insertBundleConnector(bundle,hit,connectionType=hit.span.wireIds.length>1?'zip-tie':'powerpole'){
  const board=boardAt(hit.point);
  if(!board){toast('Place the inline connector on a board.');return;}
  const direction=hit.direction;
  try{
-  const result=addInlineConnector(project,{boardId:board.id,side:bundle.side,point:hit.point,direction,wireIds:hit.span.wireIds,routes:routingReferences,connectionType:hit.span.wireIds.length>1?'zip-tie':'powerpole'});
+  const result=addInlineConnector(project,{boardId:board.id,side:bundle.side,point:hit.point,direction,wireIds:hit.span.wireIds,routes:routingReferences,connectionType});
   const next=validateProject(result.project,library);
   snapshot();project=next;
   selected=result.trunk?{kind:'trunk',id:result.trunk.id}:{kind:'part',id:result.bank.id};
@@ -818,7 +870,7 @@ function insertBundleConnector(bundle,hit){
 
 function bundleInspector(bundle){
  return `<div class="selection-kind">Aligned wires</div><h2>${bundle.wireIds.length} wire sets</h2>
- <p class="note">Drag a wire sideways to reorder the lanes. Double-click an aligned run to secure the wires with a zip tie. Two points with the same wires throughout form a routable bundle.</p>
+ <p class="note">Drag a wire sideways to reorder the lanes. Right-click an aligned run to add a zip tie or Powerpole. Two points with the same wires throughout form a routable bundle.</p>
  ${bundle.members.map(m=>`<button class="full" data-choose-wire="${esc(m.wireId)}">${esc(wireBy(m.wireId)?.name||m.wireId)} · ${m.width.toFixed(1)} mm wide</button>`).join('')}`;
 }
 

@@ -1,12 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 class Element{
- constructor(id=''){this.id=id;this.dataset={};this.value='';this.innerHTML='';this.textContent='';this.checked=true;this.style={};this.listeners={};this.classList={toggle(){},add(){},remove(){},contains(){return false;}};}
+ constructor(id=''){this.id=id;this.children=[];this.hidden=id==='#canvas-menu';this.dataset={};this.value='';this.innerHTML='';this.textContent='';this.checked=true;this.style={};this.listeners={};this.classList={toggle(){},add(){},remove(){},contains(){return false;}};}
+ append(child){this.children.push(child);}replaceChildren(){this.children=[];}get firstElementChild(){return this.children[0];}
  addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(){}getAttribute(){return null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='[data-bank-grip]'&&this.dataset.bankGrip)return this;if(selector==='[data-handle]'&&this.dataset.handle!==undefined)return this;if(selector==='[data-midpoint]'&&this.dataset.midpoint!==undefined)return this;if(selector==='button'&&this.button)return this;return null;}
 }
 test('app renders, highlights valid terminations, picks up occupied ports and selects fuse gauges',async()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
  globalThis.document={getElementById:()=>null,createElement:()=>new Element(),body:{append(){},appendChild(){}},querySelector:s=>get(s),querySelectorAll:()=>[],addEventListener:(e,f)=>get('document').addEventListener(e,f)};
- globalThis.window={};globalThis.localStorage={getItem:()=>null,setItem(){}};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>{};globalThis.DOMPoint=class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return this;}};
+ globalThis.window={innerWidth:1400,innerHeight:900};globalThis.localStorage={getItem:()=>null,setItem(){}};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>{};globalThis.DOMPoint=class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return this;}};
  get('#grid').value='10';get('#appearance').value='boxes';get('#catalog-scope').value='named';
  await import('../dist/app.js');
  assert.match(get('#canvas').innerHTML,/data-port/);
@@ -142,7 +143,13 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const ordered=await window.FIRSTWiring.execute('wiring_get_project');
  assert.equal(Object.keys((ordered.project||ordered).bundleLaneOrder).length,1);
  const doubleTap=x=>{for(let i=0;i<2;i++){pointer('pointerdown',x,560);pointer('pointerup',x,560);}};
- doubleTap(230);
+ let prevented=false;
+ for(const fn of get('#canvas').listeners.contextmenu||[])fn({...event,target:hit,clientX:230,clientY:560,preventDefault(){prevented=true;}});
+ const menu=get('#canvas-menu');
+ assert.ok(prevented);
+ assert.deepEqual(menu.children.map(b=>b.textContent),['Add zip tie here','Add Powerpole here']);
+ for(const fn of menu.children[0].listeners.click||[])fn();
+ assert.equal(menu.hidden,true);
  assert.match(get('#status').textContent,/Zip tie added/);
  const firstBankState=await window.FIRSTWiring.execute('wiring_get_project');
  const firstBank=(firstBankState.project||firstBankState).parts.find(p=>p.inlineConnector);
