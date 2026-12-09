@@ -1,5 +1,5 @@
 import {findWireBundles} from './wire-bundles.js?v=25';
-import {createConnectorBank,createTrunk,bankDefinition,powerpole,canUsePowerpole} from './harness.js?v=35';
+import {createConnectorBank,createTrunk,bankDefinition,powerpole,canUsePowerpole} from './harness.js?v=49';
 
 const EPS=.05;
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -171,6 +171,32 @@ export function changeBundlePointType(project,bank,type){
  bank.x+=before[0]-after[0];bank.y+=before[1]-after[1];
 }
 
+function inlineSlotOrder(bank){
+ const order=bank.inlineConnector.wireIds;
+ return bank.bank.reverseSlots?[...order].reverse():order;
+}
+
+function orderAlongInlinePath(bank,direction){
+ const axis=Math.abs(direction[0])>=Math.abs(direction[1])?0:1;
+ const sign=(axis===0?1:-1)*Math.sign(direction[axis])*(axis===1&&bank.side==='back'?-1:1);
+ const order=inlineSlotOrder(bank);
+ return sign<0?[...order].reverse():order;
+}
+
+// Keep the existing corner at the end of a breakout aligned to its housing.
+function alignBreakout(points,bank,board,slotId,cut,fromEnd){
+ const def=bankDefinition(bank),port=def.ports.find(p=>p.id===slotId+'-in');
+ const across=def.housingVertical?'y':'x',coordinate=across==='y'?board.y+bank.y+port.y:
+  board.x+bank.x+(bank.side==='back'?def.w-port.x:port.x);
+ const controls=fromEnd?[...points].reverse():points;
+ const n=across==='x'?0:1;
+ for(const point of controls){
+  if(Math.abs(point[across]-cut[n])>=EPS)break;
+  point[across]=coordinate;
+ }
+ return points;
+}
+
 export function addInlineConnector(source,{boardId,side,point,direction,wireIds,routes,connectionType=powerpole.type}){
  const board=source.boards.find(b=>b.id===boardId);
  const wires=wireIds.map(id=>source.wires.find(w=>w.id===id));
@@ -200,17 +226,28 @@ export function addInlineConnector(source,{boardId,side,point,direction,wireIds,
   if(wires.some(w=>![a.board,b.board].includes(partBy(w.from.part).board)||![a.board,b.board].includes(partBy(w.to.part).board)||
    a.board!==b.board&&partBy(w.from.part).board===partBy(w.to.part).board))continue;
   if(a.board!==b.board&&wires.some((w,i)=>(spans[i].reversed!==reverse)!==(partBy(w.from.part).board===b.board)))continue;
-  // Match the existing bundle order at both banks.
-  peer.bank.slots=structuredClone(slots);
+  const firstDirection=path[1].map((n,i)=>n-path[0][i]),lastDirection=path.at(-1).map((n,i)=>n-path.at(-2)[i]);
+  const physicalA=inlineSlotOrder(a),physicalB=inlineSlotOrder(b);
+  const sameOrder=(left,right)=>left.every((id,i)=>id===right[i]);
+  // If the ends deliberately have different lane orders, keep both inline connectors.
+  if(!sameOrder(orderAlongInlinePath(a,firstDirection),orderAlongInlinePath(b,lastDirection)))continue;
+  const logical=[...a.inlineConnector.wireIds];
+  a.bank.reverseSlots=!sameOrder(logical,physicalA);
+  b.bank.reverseSlots=!sameOrder(logical,physicalB);
+  const otherSlots=new Map(b.inlineConnector.wireIds.map((id,i)=>[id,b.bank.slots[i]]));
+  b.bank.slots=logical.map((id,i)=>({...otherSlots.get(id),id:a.bank.slots[i].id}));
+  a.inlineConnector.wireIds=[...logical];b.inlineConnector.wireIds=[...logical];
   a.bank.mated=false;b.bank.mated=false;
   placeBank(a,project.boards.find(x=>x.id===a.board),path[0],face(path[1].map((n,i)=>n-path[0][i])),true);
   placeBank(b,project.boards.find(x=>x.id===b.board),path.at(-1),face(path.at(-2).map((n,i)=>n-path.at(-1)[i])),true);
-  const result=createTrunk(project,{name:a.bank.connectionType==='zip-tie'||b.bank.connectionType==='zip-tie'?'Wire bundle':'Inline trunk',fromBank:a.id,toBank:b.id,wireIds,points:path.slice(1,-1).map(node)});
+  const result=createTrunk(project,{name:a.bank.connectionType==='zip-tie'||b.bank.connectionType==='zip-tie'?'Wire bundle':'Inline trunk',fromBank:a.id,toBank:b.id,wireIds:logical,points:path.slice(1,-1).map(node)});
   result.trunk.inlineOriginalPoints=structuredClone(result.trunk.points);
   for(let i=0;i<wires.length;i++){
    const wire=result.project.wires.find(w=>w.id===wires[i].id),span=spans[i];
-   wire.harness.fromPoints=span.before;
-   wire.harness.toPoints=span.after;
+   const fromBank=span.reversed?bank:peer,toBank=span.reversed?peer:bank;
+   const fromCut=span.reversed?point:origin,toCut=span.reversed?origin:point;
+   wire.harness.fromPoints=alignBreakout(span.before,fromBank,project.boards.find(b=>b.id===fromBank.board),wire.harness.slot,fromCut,true);
+   wire.harness.toPoints=alignBreakout(span.after,toBank,project.boards.find(b=>b.id===toBank.board),wire.harness.slot,toCut,false);
    if(a.board===b.board&&span.reversed!==reverse)wire.harness.inlineReversed=true;
   }
   return{...result,bank};

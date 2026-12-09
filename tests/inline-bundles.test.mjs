@@ -117,3 +117,36 @@ test('an unpaired zip tie fixes a waypoint and converts to Powerpole in place',a
  assert.equal(bank.bank.connectionType,'powerpole');
  assert.equal(bank.x+bankDefinition(bank).w/2,100);
 });
+
+test('opposite-facing ends keep their visible physical lane order when they become a trunk',async()=>{
+ const {bankDefinition}=await import('../dist/harness.js');
+ const path=[[0,0],[100,0],[100,100],[0,100]];
+ const pieces=routes.map(r=>({...r,points:r.wireId==='b'?[...path].reverse():path}));
+ const add=(source,point,direction,wireIds)=>addInlineConnector(source,{
+  boardId:'board',side:'front',point,direction,wireIds,routes:pieces
+ });
+ const first=add(project,[45,0],[1,0],['a','b','c']);
+ const joined=add(first.project,[45,100],[-1,0],['c','b','a']);
+ assert.deepEqual(joined.trunk.wireIds,['a','b','c']);
+ const [a,b]=[joined.trunk.fromBank,joined.trunk.toBank].map(id=>joined.project.parts.find(p=>p.id===id));
+ const position=(bank,slot)=>bankDefinition(bank).ports.find(p=>p.id===slot+'-in').y;
+ assert.ok(position(a,'slot-1')<position(a,'slot-3'));
+ assert.ok(position(b,'slot-1')>position(b,'slot-3'));
+ const different=add(first.project,[45,100],[-1,0],['a','b','c']);
+ assert.equal(different.trunk,undefined,'a trunk must not swap an existing connector’s physical order');
+ assert.deepEqual(different.project.parts.find(p=>p.id===first.bank.id).inlineConnector.wireIds,['a','b','c']);
+});
+
+test('Ethernet and CANnect can share zip ties but cannot use a Powerpole housing',()=>{
+ const layout=structuredClone(project);
+ layout.wires[0].kind='ethernet';
+ layout.wires[1].cable={protocol:'cannect'};
+ const attach=(source,point,connectionType)=>addInlineConnector(source,{
+  boardId:'board',side:'front',point,direction:[1,0],wireIds:['a','b'],routes:routes.filter(r=>r.wireId!=='c'),connectionType
+ });
+ const first=attach(layout,[35,20],'zip-tie');
+ assert.deepEqual(first.bank.bank.slots.map(s=>s.conductors),[1,1]);
+ const joined=attach(first.project,[110,90],'zip-tie');
+ assert.deepEqual(joined.trunk.wireIds,['a','b']);
+ assert.throws(()=>attach(layout,[35,20],'powerpole'),/compatible/);
+});
