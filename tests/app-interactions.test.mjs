@@ -318,6 +318,27 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.deepEqual([battery.type,battery.board,battery.x,battery.y],['battery-sb50','route-check-board',670,330]);
  assert.doesNotMatch(get('#checks').innerHTML,/battery connector.*extends off/);
 
+ const pairPort='power';
+ const targetClasses=(part,port)=>[...canvas.innerHTML.matchAll(/class="port ([^"]*)" data-port="([^"]+)" data-part="([^"]+)"/g)]
+  .find(([, ,portId,partId])=>portId===port&&partId===part)?.[1].trim();
+ clickPort('breaker-1','in');
+ assert.equal(targetClasses(battery.id,'positive'),'valid-target');
+ assert.equal(targetClasses('route-check-a',pairPort),'invalid-target');
+ for(const fn of get('document').listeners.keydown||[])fn({key:'Escape',target:new Element(),preventDefault(){}});
+ clickPort(battery.id,'positive');
+ assert.equal(targetClasses('route-check-a',pairPort),'invalid-target');
+ assert.equal(targetClasses('breaker-1','in'),'valid-target');
+ assert.equal(targetClasses('breaker-1','out'),'invalid-target');
+ clickPort('route-check-a',pairPort);
+ assert.match(get('#toast').textContent,/main breaker LINE/);
+ clickPort('breaker-1','in');
+ const powered=await window.FIRSTWiring.execute('wiring_get_project');
+ const lead=(powered.project||powered).wires.find(w=>w.from.part===battery.id&&w.to.part==='breaker-1');
+ assert.equal(lead?.construction,'single');
+ clickPort(battery.id,'positive');
+ assert.equal(targetClasses('route-check-a',pairPort),'invalid-target');
+ for(const fn of get('document').listeners.keydown||[])fn({key:'Escape',target:new Element(),preventDefault(){}});
+
  get('#appearance').value='boxes';
 
  await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[{op:'move_part',id:source.id,angle:90}]});

@@ -6,7 +6,7 @@ const roles=part=>part.breakerTerminals==='in-is-line'?{line:'in',load:'out'}:
 const breakerTerminal=(part,port,role)=>breaker(part)&&['in','out'].includes(port)&&(!roles(part)[role]||roles(part)[role]===port);
 const find=(project,end)=>project.parts.find(p=>p.id===end?.part);
 
-export function batteryEndpointError(project,a,b){
+export function batteryEndpointError(project,a,b,{allowLegacyBreaker=false}={}){
  const partA=find(project,a),partB=find(project,b);
  const [source,target,part]=batteryConnectorGauges[partA?.type]?[a,b,partB]:
   batteryConnectorGauges[partB?.type]?[b,a,partA]:[];
@@ -17,6 +17,8 @@ export function batteryEndpointError(project,a,b){
    return 'Route distribution positive from the main breaker LOAD terminal.';
   if(a?.port==='battery-negative'||b?.port==='battery-negative')
    return 'Connect distribution negative directly to the battery connector negative terminal.';
+  if(!allowLegacyBreaker&&(breaker(partA)||breaker(partB))&&!inlet)
+   return 'Connect the main breaker LINE to battery positive and LOAD to distribution positive.';
   return null;
  }
  if(source.port==='positive'){

@@ -1,4 +1,4 @@
-import {batteryEndpointError} from './battery-feeds.js?v=2';
+import {batteryEndpointError} from './battery-feeds.js?v=3';
 import {endpoint} from './orthogonal.js?v=12';
 import {gaugeAllowed,protectionType} from './fuse-rules.js?v=12';
 import {rawDefinition} from './custom-parts.js?v=12';
