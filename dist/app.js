@@ -20,14 +20,14 @@ import {canCapabilities,validateCANSettings,canIdIssues} from './can-devices.js?
 import {makeHarnessExample} from './harness-example.js?v=12';
 import {circuitBreakouts,createTrunk,updateTrunkCircuits,detachTrunk,validateHarnesses} from './harness.js?v=35';
 import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=35';
-import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts} from './harness-ui.js?v=35';
+import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts} from './harness-ui.js?v=39';
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
 import {prepopulatePower} from './power-policies.js?v=12';
 import {library,kinds,demo,definition} from './library.js?v=38';
 import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=35';
 import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=35';
 import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogonal.js?v=35';
-import {renderComponentArt} from './component-art.js?v=12';
+import {renderComponentArt} from './component-art.js?v=39';
 import {makeExample} from './examples.js?v=12';
 import {reassignClassOutputs,portsCompatible} from './connections.js?v=12';
 import {registerAgentTools} from './agent-control.js?v=35';
@@ -236,12 +236,12 @@ function renderCanvas(){
  // Draw the opposite face underneath the active face so its visible bodies
  // remain editable without intercepting foreground components.
  const partsInPaintOrder=layer==='both'?project.parts:[...project.parts].sort((a,b)=>Number((a.side||'front')===layer)-Number((b.side||'front')===layer));
- for(const p of partsInPaintOrder){const def=definition(p),g=globalPart(p),sel=selected?.id===p.id||selected?.kind==='parts'&&selected.ids.includes(p.id),side=p.side||'front',otherFace=layer!=='both'&&layer!==side,art=p.type==='connector-bank'?renderBankArt(def,p):$('#appearance').value==='illustrated'?renderComponentArt(def,p.type):'';
- out+=`<g data-part="${esc(p.id)}" transform="translate(${g.x} ${g.y}) rotate(${p.angle})" style="opacity:${sideOpacity(side)}" class="component ${otherFace?'opposite-face':''} ${sideClass(side)} ${sel?'selected':''} ${invalid.has(p.id)?'invalid':''}"><title>${esc(p.name)} · ${esc(def.accuracy)}</title><path class="part-body" d="${svgPath([def.outline||rectangle(def.w,def.h)])}" stroke="${def.color}"/>${art}${def.bodyOutline?`<path class="body-outline" d="${svgPath([def.bodyOutline])}"/>`:''}${(def.holes||[]).map(h=>`<circle class="mount-hole" cx="${h.x}" cy="${h.y}" r="${h.d/2}"/>`).join('')}<rect opacity="${art?0:1}" x="4" y="4" width="${Math.max(0,def.w-8)}" height="3" fill="${def.color}" opacity=".65" rx="1"/><text visibility="${art?'hidden':'visible'}" class="part-name" x="${def.w/2}" y="${def.h/2-1}" textLength="${Math.min(def.w-8,(def.short||def.name).length*5)}" lengthAdjust="spacingAndGlyphs">${esc(p.inlineConnector?'INLINE':def.short||def.name)}</text><text visibility="${art?'hidden':'visible'}" class="part-meta" x="${def.w/2}" y="${def.h/2+11}">${esc(def.maker.toUpperCase())}${side==='back'?' · BACK':''}</text>`;
- if(art&&/VH.?109/i.test(def.name))out+=`<text class="part-name" pointer-events="none" x="${def.w/2}" y="${def.h/2}" fill="#edf2f7">VH-109</text>`;
- if(canCapabilities(def,p.type).addressable)out+=`<g class="can-id-badge" pointer-events="none"><rect x="${Math.max(1,def.w/2-16)}" y="${Math.max(1,def.h/2+6)}" width="32" height="9" rx="2"/><text x="${def.w/2}" y="${Math.max(1,def.h/2+6)+6.5}" text-anchor="middle">CAN ${p.canId??'?'} </text></g>`;
+ for(const p of partsInPaintOrder){const def=definition(p),g=globalPart(p),sel=selected?.id===p.id||selected?.kind==='parts'&&selected.ids.includes(p.id),side=p.side||'front',otherFace=layer!=='both'&&layer!==side,art=p.type==='connector-bank'?renderBankArt(def,p):$('#appearance').value==='illustrated'?renderComponentArt(def,p.type,p.angle):'';
+ out+=`<g data-part="${esc(p.id)}" transform="translate(${g.x} ${g.y}) rotate(${p.angle})" style="opacity:${sideOpacity(side)}" class="component ${otherFace?'opposite-face':''} ${sideClass(side)} ${sel?'selected':''} ${invalid.has(p.id)?'invalid':''}"><title>${esc(p.name)} · ${esc(def.accuracy)}</title><path class="part-body" d="${svgPath([def.outline||rectangle(def.w,def.h)])}" stroke="${def.color}"/>${art}${def.bodyOutline?`<path class="body-outline" d="${svgPath([def.bodyOutline])}"/>`:''}${(def.holes||[]).map(h=>`<circle class="mount-hole" cx="${h.x}" cy="${h.y}" r="${h.d/2}"/>`).join('')}<rect opacity="${art?0:1}" x="4" y="4" width="${Math.max(0,def.w-8)}" height="3" fill="${def.color}" opacity=".65" rx="1"/><g transform="rotate(${-p.angle} ${def.w/2} ${def.h/2})"><text visibility="${art?'hidden':'visible'}" class="part-name" x="${def.w/2}" y="${def.h/2-1}" textLength="${Math.min(def.w-8,(def.short||def.name).length*5)}" lengthAdjust="spacingAndGlyphs">${esc(p.inlineConnector?'INLINE':def.short||def.name)}</text><text visibility="${art?'hidden':'visible'}" class="part-meta" x="${def.w/2}" y="${def.h/2+11}">${esc(def.maker.toUpperCase())}${side==='back'?' · BACK':''}</text></g>`;
+ if(art&&/VH.?109/i.test(def.name))out+=`<text class="part-name" transform="rotate(${-p.angle} ${def.w/2} ${def.h/2})" pointer-events="none" x="${def.w/2}" y="${def.h/2}" fill="#edf2f7">VH-109</text>`;
+ if(canCapabilities(def,p.type).addressable)out+=`<g class="can-id-badge" transform="rotate(${-p.angle} ${def.w/2} ${Math.max(1,def.h/2+6)+4.5})" pointer-events="none"><rect x="${Math.max(1,def.w/2-16)}" y="${Math.max(1,def.h/2+6)}" width="32" height="9" rx="2"/><text x="${def.w/2}" y="${Math.max(1,def.h/2+6)+6.5}" text-anchor="middle">CAN ${p.canId??'?'} </text></g>`;
  const fuseLabels=portFuseLabels(p,def);
- for(const port of def.ports){if(p.bank?.connectionType==='zip-tie'&&port.bankRole!=='trunk')continue;for(const pin of port.pins||[])out+=`<circle class="terminal-pin" cx="${pin.x}" cy="${pin.y}" r="1.2"><title>${esc(port.label)} · ${esc(pin.label||'terminal')}</title></circle>`;out+=`<g class="port ${portTargetState(p,port)} ${draft?.from.part===p.id&&draft?.from.port===port.id?'start':''}" data-port="${esc(port.id)}" data-part="${esc(p.id)}"><title>${esc(p.name)} · ${esc(port.label)} · ${kinds[port.kind].label}</title><circle cx="${port.x}" cy="${port.y}" r="${def.verifiedPorts?3.5:7}" fill="transparent" stroke="none"/>${p.bank?.connectionType==='zip-tie'?'':connectorGlyphSVG(port,{size:7})}${fuseLabels.get(port.id)||''}${['input','output'].includes(port.role)?`<text class="port-role" x="${port.x+5}" y="${port.y-4}">${port.role==='input'?'IN':'OUT'}</text>`:''}</g>`;}out+='</g>';
+ for(const port of def.ports){if(p.bank?.connectionType==='zip-tie'&&port.bankRole!=='trunk')continue;for(const pin of port.pins||[])out+=`<circle class="terminal-pin" cx="${pin.x}" cy="${pin.y}" r="1.2"><title>${esc(port.label)} · ${esc(pin.label||'terminal')}</title></circle>`;out+=`<g class="port ${portTargetState(p,port)} ${draft?.from.part===p.id&&draft?.from.port===port.id?'start':''}" data-port="${esc(port.id)}" data-part="${esc(p.id)}"><title>${esc(p.name)} · ${esc(port.label)} · ${kinds[port.kind].label}</title><circle cx="${port.x}" cy="${port.y}" r="${def.verifiedPorts?3.5:7}" fill="transparent" stroke="none"/>${p.bank?.connectionType==='zip-tie'?'':connectorGlyphSVG(port,{size:7})}${fuseLabels.get(port.id)||''}${['input','output'].includes(port.role)?`<text class="port-role" transform="rotate(${-p.angle} ${port.x+5} ${port.y-4})" x="${port.x+5}" y="${port.y-4}">${port.role==='input'?'IN':'OUT'}</text>`:''}</g>`;}out+='</g>';
  }
  if(selected?.kind==='part'){const p=chosen(),d=definition(p),g=globalPart(p),c=transform([d.w/2,d.h/2],g.x,g.y,p.angle),radius=rotationRingRadius(d.w,d.h),h=transform([d.w/2,d.h/2-radius],g.x,g.y,p.angle),active=drag?.kind==='rotate';out+=`<g class="rotation-control ${active?'rotating':''}"><circle class="rotation-ring" cx="${c[0]}" cy="${c[1]}" r="${radius}" pointer-events="none"/>${Array.from({length:8},(_,i)=>{const a=i*Math.PI/4,x=Math.sin(a),y=-Math.cos(a);return `<path class="rotation-tick" d="M${c[0]+x*(radius-4)},${c[1]+y*(radius-4)} L${c[0]+x*(radius+4)},${c[1]+y*(radius+4)}"/>`;}).join('')}<path d="M${c[0]},${c[1]} L${h[0]},${h[1]}"/><circle data-rotate-handle="true" cx="${h[0]}" cy="${h[1]}" r="6"/>${active?`<text class="rotation-readout" x="${c[0]}" y="${c[1]+radius+14}" text-anchor="middle">${p.angle}° · ${drag.step===1?'free 1°':'snap 45°'}</text>`:''}<title>Drag rotation handle: inside ring snaps to absolute 45°; outside rotates by 1°</title></g>`;}
  const canvasRect=svg.getBoundingClientRect(),pixelScale=Math.min(canvasRect.width/view[2],canvasRect.height/view[3]);
@@ -1011,19 +1011,21 @@ function portFuseLabels(part,def){
   if(!outputIds.has(port.id))continue;
   const type=protectionType(part.type,port.id),breaker=type==='breaker';
   const width=breaker?13:9,height=breaker?8:6,[dx,dy]=nearestEdgeDirection(port,def);
+  const [c,s]=transform([1,0],0,0,part.angle).map(Math.abs);
+  const across=width*c+height*s,along=width*s+height*c;
   const clamp=(n,size,limit)=>Math.max(size/2,Math.min(limit-size/2,n));
-  const x0=clamp(port.x-dx*(width/2+5),width,def.w),y0=clamp(port.y-dy*(height/2+5),height,def.h);
+  const x0=clamp(port.x-dx*(across/2+5),across,def.w),y0=clamp(port.y-dy*(along/2+5),along,def.h);
   let x=x0,y=y0;
-  const step=dx?width+1:height+1;
-  for(let lane=1;placed.some(b=>Math.abs(x-b.x)<(width+b.width)/2+.9&&Math.abs(y-b.y)<(height+b.height)/2+.9);lane++){
-   const nextX=clamp(x0-dx*step*lane,width,def.w),nextY=clamp(y0-dy*step*lane,height,def.h);
+  const step=(dx?across:along)+1;
+  for(let lane=1;placed.some(b=>{const [tx,ty]=transform([x-b.x,y-b.y],0,0,part.angle);return Math.abs(tx)<(width+b.width)/2+.9&&Math.abs(ty)<(height+b.height)/2+.9;});lane++){
+   const nextX=clamp(x0-dx*step*lane,across,def.w),nextY=clamp(y0-dy*step*lane,along,def.h);
    if(nextX===x&&nextY===y)break;
    x=nextX;y=nextY;
   }
   placed.push({x,y,width,height});
   const wire=project.wires.find(w=>w.from.part===part.id&&w.from.port===port.id&&w.breakerAmps);
  const badge=wire?fuseAppearance(wire.breakerAmps,type):null;
- labels.set(port.id,`<g class="port-fuse" pointer-events="none"><rect x="${x-width/2}" y="${y-height/2}" width="${width}" height="${height}" rx="1.3" fill="${badge?.color||'#263545'}" stroke="${badge?'none':'#8495a5'}" stroke-width=".6"/>${badge?`<text x="${x}" y="${y}" dominant-baseline="central" text-anchor="middle" fill="#15202b" font-size="${breaker?5:4}" font-weight="bold">${wire.breakerAmps}A</text>`:''}<title>${badge?`${badge.label} · ${badge.name} · ${esc(wire.name)}`:`Empty ${type} slot`}</title></g>`);
+ labels.set(port.id,`<g class="port-fuse" transform="rotate(${-part.angle} ${x} ${y})" pointer-events="none"><rect x="${x-width/2}" y="${y-height/2}" width="${width}" height="${height}" rx="1.3" fill="${badge?.color||'#263545'}" stroke="${badge?'none':'#8495a5'}" stroke-width=".6"/>${badge?`<text x="${x}" y="${y}" dominant-baseline="central" text-anchor="middle" fill="#15202b" font-size="${breaker?5:4}" font-weight="bold">${wire.breakerAmps}A</text>`:''}<title>${badge?`${badge.label} · ${badge.name} · ${esc(wire.name)}`:`Empty ${type} slot`}</title></g>`);
  }
  return labels;
 }
