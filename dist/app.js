@@ -26,7 +26,7 @@ import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=49';
 import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts} from './harness-ui.js?v=51';
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
 import {prepopulatePower} from './power-policies.js?v=12';
-import {library,kinds,demo,definition} from './library.js?v=51';
+import {library,kinds,demo,definition} from './library.js?v=52';
 import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=51';
 import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=41';
 import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogonal.js?v=49';
@@ -519,8 +519,8 @@ function renderLibrary(){
  const q=$('#search').value.toLowerCase(),scope=$('#catalog-scope').value;let category='';
  const entries=Object.entries(library).filter(([key,d])=>{
   const scopeMatch=scope==='named'?(d.catalog||d.supplemental)&&!d.generic:scope==='current'?d.status==='2026 manual'&&!d.generic:scope==='next'?d.status==='2027 announced'||!!d.nextSeason:scope==='generic'?d.generic:scope==='verified'?d.verifiedPorts:!d.catalog;
-  return scopeMatch&&`${d.name} ${d.maker} ${d.category} ${d.partNumbers||''} ${d.rule||''}`.toLowerCase().includes(q);
- }).sort((a,b)=>{const order=['Control','Power distribution','Motor control','Networking','Power regulation','Circuit protection','Servo power','Pneumatics','Indicators','Motors','Batteries','Connectors','MXP accessories'];const rank=c=>order.includes(c)?order.indexOf(c):99;return rank(a[1].category)-rank(b[1].category)||a[1].category.localeCompare(b[1].category)||a[1].name.localeCompare(b[1].name);});
+  return !d.legacyOnly&&scopeMatch&&`${d.name} ${d.maker} ${d.category} ${d.partNumbers||''} ${d.rule||''}`.toLowerCase().includes(q);
+ }).sort((a,b)=>{const order=['Control','Power distribution','Motor control','Networking','Power regulation','Circuit protection','Servo power','Pneumatics','Indicators','Motors','Battery connectors','Connectors','MXP accessories'];const rank=c=>order.includes(c)?order.indexOf(c):99;return rank(a[1].category)-rank(b[1].category)||a[1].category.localeCompare(b[1].category)||a[1].name.localeCompare(b[1].name);});
  $('#part-count').textContent=entries.length+' shown';
  $('#library').innerHTML=entries.map(([key,d])=>{let heading=d.category!==category?`<div class="category-title">${esc(d.category)}</div>`:'';category=d.category;return heading+`<button class="part-card ${placing===key?'chosen':''}" data-add="${key}" title="${esc(d.name+' · '+(d.partNumbers||'')+' · '+(d.accuracy||''))}"><svg class="part-icon" aria-hidden="true" viewBox="-2 -2 ${d.w+4} ${d.h+4}">${previewArt(d,key)}</svg><span><strong>${esc(d.short||d.name)}</strong><small>${d.verifiedPorts?'CAD · ':''}${d.status==='2027 announced'?'2027 announced':d.nextSeason?'2027 change':d.generic?'Generic allowance':d.customizable?'Customizable footprint':d.supplemental?'Vendor library · verify season':d.catalog?'2026 manual':'Layout aid'}${d.verifiedEnvelope?' · '+esc(fmt(d.w))+' × '+esc(fmt(d.h)):''}</small></span><span class="plus">＋</span></button>`;}).join('')||'<p class="muted">No matching parts.</p>';
 }
