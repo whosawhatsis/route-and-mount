@@ -219,7 +219,10 @@ export function autorouteProject(input,library,options={}){
    if(side!==(b.part.side||'front')){failRoute('Opposite-side connectors require an explicit pass-through.');continue;}
    const spec=wireSpec(w),halfWidth=(spec.od*spec.count+spec.gap*(spec.count-1))/2,padding=clearance+halfWidth+spec.centerRadius*.3;
    const obstacles=routingObstacles(project,library,side);
-   const sameBoard=a.board.id===b.board.id,allowedPoint=sameBoard?p=>contains([p[0]-a.board.x,p[1]-a.board.y],a.board.outline)&&!(a.board.holes||[]).some(h=>contains([p[0]-a.board.x,p[1]-a.board.y],h)):null;
+   const sameBoard=a.board.id===b.board.id;
+   const onBoard=p=>contains([p[0]-a.board.x,p[1]-a.board.y],a.board.outline);
+   const allowedPoint=sameBoard&&onBoard(a.position)&&onBoard(b.position)
+    ?p=>onBoard(p)&&!(a.board.holes||[]).some(h=>contains([p[0]-a.board.x,p[1]-a.board.y],h)):null;
    const corridors=options.bundle===false?[]:occupied.slice(-24).flatMap(o=>{const spacing=o.halfWidth+halfWidth+1,p=o.a,q=o.b;return Math.abs(p[0]-q[0])<EPS?[[[p[0]-spacing,p[1]],[q[0]-spacing,q[1]]],[[p[0]+spacing,p[1]],[q[0]+spacing,q[1]]]]:[[[p[0],p[1]-spacing],[q[0],q[1]-spacing]],[[p[0],p[1]+spacing],[q[0],q[1]+spacing]]];});
    let result=null,lastReason='No feasible route.';
    const grid=options.grid??12.7,expanded=obstacles.map(o=>box(o,padding));
