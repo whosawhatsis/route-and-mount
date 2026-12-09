@@ -1,4 +1,4 @@
-import {batteryEndpointError} from './battery-feeds.js?v=3';
+import {batteryEndpointError,batteryConnectorGauges} from './battery-feeds.js?v=3';
 import {endpoint} from './orthogonal.js?v=12';
 import {gaugeAllowed,protectionType} from './fuse-rules.js?v=12';
 import {rawDefinition} from './custom-parts.js?v=12';
@@ -11,6 +11,12 @@ export function terminationError(project,library,wire,end,target){
  const other=wire[end==='from'?'to':'from'],a=info(project,library,other),b=info(project,library,target),old=info(project,library,wire[end]);
  if(!b.port||b.port.unresolved||b.port.protocol==='trunk')return 'Choose a real circuit connector.';
  if(same(other,target)||other?.part===target.part)return 'Choose a different component.';
+ const previous=wire[end];
+ if(batteryConnectorGauges[old.part?.type]&&
+  (!batteryConnectorGauges[b.part.type]||previous.port!==target.port))
+  return 'Move this battery lead to the same polarity on a battery connector.';
+ if(['battery-positive','battery-negative'].includes(previous?.port)&&previous.port!==target.port)
+  return 'Move this distribution lead to the same polarity on power distribution.';
  const batteryError=batteryEndpointError(project,other,target);if(batteryError)return batteryError;
  if(!portsCompatible(a.port,b.port))return 'Connector signal types or protocols do not match.';
  if(a.cls&&b.cls)return 'Two distribution outputs cannot terminate the same circuit.';

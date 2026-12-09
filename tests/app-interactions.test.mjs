@@ -329,6 +329,9 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.equal(targetClasses('route-check-a',pairPort),'invalid-target');
  assert.equal(targetClasses('breaker-1','in'),'valid-target');
  assert.equal(targetClasses('breaker-1','out'),'invalid-target');
+ assert.equal(targetClasses(source.id,'battery-positive'),'invalid-target');
+ clickPort(source.id,'battery-positive');
+ assert.match(get('#toast').textContent,/main breaker LINE/);
  clickPort('route-check-a',pairPort);
  assert.match(get('#toast').textContent,/main breaker LINE/);
  clickPort('breaker-1','in');
@@ -337,6 +340,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.equal(lead?.construction,'single');
  clickPort(battery.id,'positive');
  assert.equal(targetClasses('route-check-a',pairPort),'invalid-target');
+ assert.equal(targetClasses(source.id,'battery-positive'),'invalid-target');
  for(const fn of get('document').listeners.keydown||[])fn({key:'Escape',target:new Element(),preventDefault(){}});
 
  get('#appearance').value='boxes';
