@@ -304,4 +304,14 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.deepEqual([latest.board,latest.x,latest.y],['route-check-board',450,290]);
  assert.doesNotMatch(canvas.innerHTML,/class="placement-ghost"/);
 
+ get('#appearance').value='boxes';
+
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[{op:'move_part',id:source.id,angle:90}]});
+ const rotated=canvas.innerHTML.split(`data-part="${source.id}" transform=`)[1].split('data-part="')[0];
+ assert.match(rotated,/rotate\(90\)/);
+ assert.match(rotated,/rotate\(-90 [^)]+\)"><text visibility="visible" class="part-name"/);
+ assert.match(rotated,/class="can-id-badge" transform="rotate\(-90 /);
+ const rotatedFuse=canvas.innerHTML.split(`data-port="ch0" data-part="${source.id}"`)[1];
+ assert.match(rotatedFuse,/class="port-fuse" transform="rotate\(-90 /);
+
 });

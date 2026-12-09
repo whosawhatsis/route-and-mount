@@ -2,7 +2,7 @@
 // Device geometry and functional connectors come exclusively from the footprint.
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r=(x,y,w,h,fill,rx=1)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}"/>`;
-export function renderComponentArt(def,type=''){
+export function renderComponentArt(def,type='',angle=0){
  const key=`${type} ${def.name||''} ${def.label||''}`.toLowerCase();
  const radio=/vh.?109|radio/.test(key),core=/systemcore|system core/.test(key),power=/pdh|pdp|power distribution/.test(key),motor=/spark|talon/.test(key),vision=/limelight/.test(key),cannect=/cannect/.test(key);
  if(!radio&&!core&&!power&&!motor&&!vision&&!cannect)return '';
@@ -27,6 +27,6 @@ export function renderComponentArt(def,type=''){
   const x=Math.max(0,Math.min(body-size,p.x-(dx>0?size:dx<0?0:size/2))),y=Math.max(0,Math.min(h-size,p.y-(dy>0?size:dy<0?0:size/2)));
   svg+=`<g data-art-port="${esc(p.id)}">${r(x,y,size,size,eth?'#aab0b3':pw?'#777a78':'#12171d',.6)}${r(x+1,y+1,size-2,size-2,eth?'#111820':pw?'#3b3f42':'#55616d',.2)}</g>`;
  }
- svg+=`<text x="${body/2}" y="${h/2+2}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="${Math.min(5,h*.15)}" fill="#e3e8eb" font-weight="700">${esc(vision?'LIMELIGHT':cannect?'SWYFT':core?'SYSTEMCORE':radio?'VIVID':power?'POWER':/spark/.test(key)?'REV':'CTRE')}</text></g>`;
+ svg+=`<text transform="rotate(${-angle} ${body/2} ${h/2+2})" x="${body/2}" y="${h/2+2}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="${Math.min(5,h*.15)}" fill="#e3e8eb" font-weight="700">${esc(vision?'LIMELIGHT':cannect?'SWYFT':core?'SYSTEMCORE':radio?'VIVID':power?'POWER':/spark/.test(key)?'REV':'CTRE')}</text></g>`;
  return svg;
 }
