@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {moveRouteWithParts} from '../dist/route-editing.js';
+import {applyBatteryFeed,batteryEndpointError} from '../dist/battery-feeds.js';
+import {wireSpec} from '../dist/routing.js';
+import {library} from '../dist/library.js';
+
+test('perpendicular motion carries the first corner and forward motion pushes it only at the radius limit',()=>{
+ const points=[[0,0],[40,0],[40,50],[110,50],[110,90]];
+ const move=delta=>moveRouteWithParts(points,{delta,fromDirection:[1,0],minLead:10});
+ assert.deepEqual(move([0,20]).slice(1),[[40,20],[40,50],[110,50],[110,90]]);
+ assert.deepEqual(move([20,0]),points);
+ assert.deepEqual(move([36,0]).slice(1),[[46,0],[46,50],[110,50],[110,90]]);
+ assert.deepEqual(moveRouteWithParts(points,{delta:[7,8],selected:[2,3]}).slice(2,4),[[47,58],[117,58]]);
+});
+
+test('both battery sizes enforce single-conductor polarity, path, and gauge through the main breaker',()=>{
+ for(const [type,awg] of [['battery-sb50','6'],['battery-sb120','4']]){
+  const ends=(part,port)=>({part,port});
+  const positive=ends('battery','positive'),negative=ends('battery','negative'),line=ends('breaker','in'),load=ends('breaker','out');
+  const supply=ends('pdh','battery-positive'),ground=ends('pdh','battery-negative');
+  const project={parts:[{id:'battery',type},{id:'breaker',type:'breaker',breakerTerminals:'in-is-line'},{id:'pdh',type:'pdh'}],
+   wires:[[positive,line],[load,supply],[negative,ground]].map(([from,to])=>({from,to,kind:'power',awg:'12'}))};
+  assert.equal(library[type].ports.length,2);
+  assert.match(batteryEndpointError(project,positive,supply),/LINE/);
+  assert.match(batteryEndpointError(project,negative,line),/directly/);
+  assert.match(batteryEndpointError(project,line,supply),/LOAD/);
+  for(const [i,wire] of project.wires.entries()){
+   assert.equal(batteryEndpointError(project,wire.from,wire.to),null);
+   applyBatteryFeed(project,wire);
+   assert.equal(wire.awg,awg);assert.equal(wireSpec(wire).count,1);
+   assert.deepEqual(wireSpec(wire).colors,[i===2?'#18212b':'#ed625e']);
+  }
+ }
+});

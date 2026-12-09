@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 class Element{
  constructor(id=''){this.id=id;this.children=[];this.hidden=id==='#canvas-menu';this.dataset={};this.value='';this.innerHTML='';this.textContent='';this.checked=true;this.style={};this.listeners={};this.classList={toggle(){},add(){},remove(){},contains(){return false;}};}
  append(child){this.children.push(child);}replaceChildren(){this.children=[];}get firstElementChild(){return this.children[0];}
- addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(name,value){(this.attributes??={})[name]=value;}getAttribute(name){return this.attributes?.[name]??null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-wire]'&&this.dataset.wire)return this;if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-shared-corner]'&&this.dataset.sharedCorner)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='[data-bank-grip]'&&this.dataset.bankGrip)return this;if(selector==='[data-handle]'&&this.dataset.handle!==undefined)return this;if(selector==='[data-midpoint]'&&this.dataset.midpoint!==undefined)return this;if(selector==='button'&&this.button)return this;return null;}
+ addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(name,value){(this.attributes??={})[name]=value;}getAttribute(name){return this.attributes?.[name]??null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-resize-board]'&&this.dataset.resizeBoard)return this;if(selector==='[data-wire]'&&this.dataset.wire)return this;if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-shared-corner]'&&this.dataset.sharedCorner)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='[data-bank-grip]'&&this.dataset.bankGrip)return this;if(selector==='[data-handle]'&&this.dataset.handle!==undefined)return this;if(selector==='[data-midpoint]'&&this.dataset.midpoint!==undefined)return this;if(selector==='button'&&this.button)return this;return null;}
 }
 test('app renders, highlights valid terminations, picks up occupied ports and selects fuse gauges',async()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
@@ -425,5 +425,16 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const offBoardTie=tiedState.project.parts.find(p=>p.inlineConnector?.wireIds.includes(leads[0].id));
  assert.ok(offBoardTie.y<0);
  assert.deepEqual(new Set(offBoardTie.inlineConnector.wireIds),new Set(leads.slice(0,2).map(w=>w.id)));
+
+ // Resizing a left edge leaves board and component origins in place.
+ assert.match(canvas.innerHTML,/data-resize-board="lead-board" data-edge="left"/);
+ const edge=new Element();edge.dataset={resizeBoard:'lead-board',edge:'left'};
+ send('pointerdown',edge,1800,400);
+ send('pointermove',edge,1770,400);
+ send('pointerup',edge,1770,400);
+ const resized=(await window.FIRSTWiring.execute('wiring_get_project')).project;
+ const resizedBoard=resized.boards.find(b=>b.id==='lead-board');
+ assert.deepEqual([resizedBoard.x,resizedBoard.width,resizedBoard.outline[0][0]],[1800,630,-30]);
+ assert.equal(resized.parts.find(p=>p.id==='lead-switch').x,100);
 
 });

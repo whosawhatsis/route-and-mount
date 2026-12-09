@@ -150,3 +150,13 @@ test('Ethernet and CANnect can share zip ties but cannot use a Powerpole housing
  assert.deepEqual(joined.trunk.wireIds,['a','b']);
  assert.throws(()=>attach(layout,[35,20],'powerpole'),/compatible/);
 });
+
+test('a small perpendicular Powerpole move reuses the shared span’s existing corners',async()=>{
+ const {reshapeInlineConnector}=await import('../dist/inline-bundles.js');
+ const path=[[0,0],[0,50],[180,50],[180,0]];
+ const input=routes.map((r,i)=>({...r,radius:15,points:i===1?[...path].reverse():path}));
+ const {project:layout,bank}=addInlineConnector(project,{boardId:'board',side:'front',
+  point:[90,50],direction:[1,0],wireIds:['a','b','c'],routes:input});
+ assert.equal(reshapeInlineConnector(layout,bank,layout.boards[0],[90,50],[90,57],input,()=>true),true);
+ assert.ok(layout.wires.every(w=>w.points.length===2&&w.points.every(p=>p.y===57)));
+});

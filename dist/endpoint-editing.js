@@ -1,8 +1,9 @@
+import {batteryEndpointError} from './battery-feeds.js';
 import {endpoint} from './orthogonal.js?v=12';
 import {gaugeAllowed,protectionType} from './fuse-rules.js?v=12';
 import {rawDefinition} from './custom-parts.js?v=12';
-import {bankDefinition} from './harness.js?v=31';
-import {connectionClasses,portsCompatible} from './connections.js?v=12';
+import {bankDefinition} from './harness.js?v=51';
+import {connectionClasses,portsCompatible} from './connections.js?v=51';
 const same=(a,b)=>a?.part===b?.part&&a?.port===b?.port;
 function info(project,library,end){const part=project.parts.find(p=>p.id===end?.part);if(!part)return{};const def=part.type==='connector-bank'?bankDefinition(part):rawDefinition(part,library),port=def.ports.find(p=>p.id===end.port);return{part,def,port,cls:connectionClasses(def).find(c=>c.kind==='power'&&c.ports.includes(end.port))};}
 export function endpointOccupants(project,end,exclude){return project.wires.flatMap(w=>w.id===exclude?[]:['from','to'].filter(k=>same(w[k],end)).map(k=>({wire:w.id,end:k})));}
@@ -10,6 +11,7 @@ export function terminationError(project,library,wire,end,target){
  const other=wire[end==='from'?'to':'from'],a=info(project,library,other),b=info(project,library,target),old=info(project,library,wire[end]);
  if(!b.port||b.port.unresolved||b.port.protocol==='trunk')return 'Choose a real circuit connector.';
  if(same(other,target)||other?.part===target.part)return 'Choose a different component.';
+ const batteryError=batteryEndpointError(project,other,target);if(batteryError)return batteryError;
  if(!portsCompatible(a.port,b.port))return 'Connector signal types or protocols do not match.';
  if(a.cls&&b.cls)return 'Two distribution outputs cannot terminate the same circuit.';
  if(['input','output'].includes(a.port.role)&&a.port.role===b.port.role)return 'Choose an input and output, not matching directions.';

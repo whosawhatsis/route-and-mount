@@ -1,4 +1,4 @@
-import {bankDefinition} from './harness.js?v=49';
+import {bankDefinition} from './harness.js?v=51';
 const port=(id,label,x,y,kind)=>({id,label,x,y,kind});
 const power=(w,h)=>[port('power','12V input',w/2,h,'power')];
 export const kinds={power:{label:'Power',color:'#ef835f',awg:'12'},can:{label:'CAN',color:'#e6c859',awg:'22'},ethernet:{label:'Ethernet',color:'#73b9f5',awg:'24'},signal:{label:'Signal',color:'#b89cf5',awg:'22'}};
@@ -98,6 +98,27 @@ for(const [model,width] of [[44,47.4],[60,63.5]]){
   verifiedEnvelope:true,accuracy:'Vendor side envelope · schematic lead positions',
   ports:[{...port('power','12 V power input',width*.3,75,'power'),role:'input',conductors:2},
    {...port('can','CAN H/L',width*.7,75,'can'),role:'bidirectional',conductors:2}]});
+}
+for(const [model,awg,source] of [
+ ['SB50','6','https://www.andersonpower.com/product/sb50-standard-housings-gray-bk/'],
+ ['SB120','4','https://www.andersonpower.com/product/gray-sb120-standard-housing-up-to-240-amps/']
+]){
+ const old=library['catalog-anderson-'+model.toLowerCase()+'-connector'],w=old.w,h=old.h;
+ library['battery-'+model.toLowerCase()]={...old,name:'Anderson '+model+' battery connector',short:model+' · '+awg+' AWG',source,catalog:false,supplemental:true,
+  accuracy:'Schematic housing and lead exits',ports:[
+   {...port('positive','Battery + · to main breaker',w,h*.25,'power'),role:'output',conductors:1,connector:'anderson-powerpole'},
+   {...port('negative','Battery − · to power distribution',w,h*.75,'power'),role:'output',conductors:1,connector:'anderson-powerpole'}
+  ]};
+}
+for(const def of Object.values(library)){
+ const battery=def.ports?.find(p=>p.id==='battery');
+ if(!battery)continue;
+ // Keep the original paired inlet for existing projects.
+ def.ports=[...def.ports,...['positive','negative'].map((polarity,i)=>{
+  const pin=battery.pins?.[i];
+  return {...battery,id:'battery-'+polarity,label:i?'Battery − · return':'Battery + · from main breaker',
+   x:pin?.x??battery.x,y:pin?.y??battery.y+(i?5:-5),pins:undefined,conductors:1,role:'input'};
+ })];
 }
 library['connector-bank']={name:'Connector bank',maker:'Custom assembly',category:'Connectors',color:'#77c7bb',w:27.8,h:31.8,ports:[],accuracy:'Configurable connector-bank assembly · verify housings and mount',supplemental:true};
 export function definition(p){
