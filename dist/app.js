@@ -1035,7 +1035,12 @@ function bundleConnectorLead(lead,start,target){
   .map(other=>({other,distance:Math.min(Math.abs(other.port[across]-coordinate),
    ...other.run.controls.filter(c=>c.sourceIndex!=null&&routeEditor(other.w,other.run.section||wireSection).points[c.sourceIndex-1]?.leadMerge).map(c=>Math.abs(c.point[across]-coordinate)))}))
   .sort((a,b)=>a.distance-b.distance);
- const peer=peers[0]?.distance<=grid/2?peers[0].other:null;
+ const peer=peers.find(({other,distance})=>{
+  if(distance<=grid/2)return true;
+  const separation=other.port[across]-port[across],progress=(coordinate-port[across])/separation;
+  // Dropping between the two leads should work even when their ports are off grid.
+  return progress>=.45&&progress<=1;
+ })?.other;
  if(!peer){status('Drag this connector lead toward a parallel lead on the same component.');return;}
  const group=peer.group||lead.group||id();
  const members=[lead,peer,...candidates.filter(c=>c.group&&(c.group===peer.group||c.group===lead.group))];
