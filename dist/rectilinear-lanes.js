@@ -36,7 +36,14 @@ export function rectilinearLanes(wireId,input,bundles,{side='front',referenceRou
    const member=span.members.find(m=>m.wireId===wireId),start=Math.max(low,span.start),end=Math.min(high,span.end);
    if(!member||end-start<=best+EPS)continue;
    const middle=(start+end)/2;
-   best=end-start;offset=member.offset*bundleLaneSign(span,ax==='x'?[middle,coordinate]:[coordinate,middle],referenceRoutes);
+   const anchor=span.members.find(m=>referenceRoutes.some(route=>{
+    if(route.wireId!==m.wireId||route.side!==side||route.points.length<2)return false;
+    const points=route.points;
+    return [[points[0],points[1]],[points.at(-1),points.at(-2)]].some(([p,q])=>
+     axis(p,q)===ax&&Math.abs(p[1-n]-coordinate)<.05&&
+     Math.min(span.end,Math.max(p[n],q[n]))-Math.max(span.start,Math.min(p[n],q[n]))>EPS);
+   }));
+   best=end-start;offset=(member.offset-(anchor?.offset??0))*bundleLaneSign(span,ax==='x'?[middle,coordinate]:[coordinate,middle],referenceRoutes);
   }
   const shift=p=>p.map((v,j)=>j===n?v:v+offset);
   segments.push({a:shift(a),b:shift(b),axis:ax});
@@ -53,7 +60,7 @@ export function snapBundleCoordinate(target,grid,run,routes){
  let best=Math.round(target/grid)*grid,distance=grid/2;
  for(const route of routes){
   if(route.wireId===run.id||route.side!==run.side)continue;
-  for(let i=2;i<route.points.length-1;i++){
+  for(let i=1;i<route.points.length;i++){
    const a=route.points[i-1],b=route.points[i];
    if(axis(a,b)!==run.axis||Math.min(high,Math.max(a[axisIndex],b[axisIndex]))-Math.max(low,Math.min(a[axisIndex],b[axisIndex]))<=EPS)continue;
    const gap=Math.abs(a[normal]-target);
