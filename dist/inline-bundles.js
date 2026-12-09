@@ -36,7 +36,7 @@ export function applyLaneOrder(project,bundle,gap=.6){
  if(!Array.isArray(order)||order.length!==bundle.members.length||new Set(order).size!==order.length||
   !order.every(id=>bundle.wireIds.includes(id)))return bundle;
  const byId=new Map(bundle.members.map(m=>[m.wireId,m]));
- bundle.laneReference=bundle.members[0].wireId;
+ bundle.laneReference??=bundle.members[0].wireId;
  let cursor=-bundle.totalWidth/2;
  bundle.members=order.map(id=>{
   const {width}=byId.get(id),offset=cursor+width/2;
@@ -46,7 +46,7 @@ export function applyLaneOrder(project,bundle,gap=.6){
  bundle.wireIds=[...order];
  if(bundle.commonWireIds)bundle.commonWireIds=order.filter(id=>bundle.commonWireIds.includes(id));
  for(const section of bundle.sections||[]){
-  section.laneReference=section.members[0]?.wireId;
+  section.laneReference??=section.members[0]?.wireId;
   section.members=bundle.members.filter(m=>section.wireIds.includes(m.wireId));
   section.wireIds=section.members.map(m=>m.wireId);
  }
