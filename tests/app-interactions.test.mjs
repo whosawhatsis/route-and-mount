@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 class Element{
  constructor(id=''){this.id=id;this.children=[];this.hidden=id==='#canvas-menu';this.dataset={};this.value='';this.innerHTML='';this.textContent='';this.checked=true;this.style={};this.listeners={};this.classList={toggle(){},add(){},remove(){},contains(){return false;}};}
  append(child){this.children.push(child);}replaceChildren(){this.children=[];}get firstElementChild(){return this.children[0];}
- addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(name,value){(this.attributes??={})[name]=value;}getAttribute(name){return this.attributes?.[name]??null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='[data-bank-grip]'&&this.dataset.bankGrip)return this;if(selector==='[data-handle]'&&this.dataset.handle!==undefined)return this;if(selector==='[data-midpoint]'&&this.dataset.midpoint!==undefined)return this;if(selector==='button'&&this.button)return this;return null;}
+ addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(name,value){(this.attributes??={})[name]=value;}getAttribute(name){return this.attributes?.[name]??null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-wire]'&&this.dataset.wire)return this;if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='[data-bank-grip]'&&this.dataset.bankGrip)return this;if(selector==='[data-handle]'&&this.dataset.handle!==undefined)return this;if(selector==='[data-midpoint]'&&this.dataset.midpoint!==undefined)return this;if(selector==='button'&&this.button)return this;return null;}
 }
 test('app renders, highlights valid terminations, picks up occupied ports and selects fuse gauges',async()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
@@ -313,5 +313,40 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.match(rotated,/class="can-id-badge" transform="rotate\(-90 /);
  const rotatedFuse=canvas.innerHTML.split(`data-port="ch0" data-part="${source.id}"`)[1];
  assert.match(rotatedFuse,/class="port-fuse" transform="rotate\(-90 /);
+
+ // Drag two off-grid leads from the same connector row together.
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[
+  {op:'add_board',id:'lead-board',x:1800,y:100,width:600,height:600},
+  {op:'add_part',id:'lead-switch',type:'ethernet-switch',board:'lead-board',x:100,y:450},
+  {op:'add_part',id:'lead-target',type:'ethernet-switch',board:'lead-board',x:370,y:40},
+  ...[1,2,4].map(n=>({op:'connect',connection:{name:'Lead '+n,kind:'ethernet',
+   from:{part:'lead-switch',port:'eth'+n},to:{part:'lead-target',port:'eth'+n}}}))
+ ]});
+ const readLeads=async()=>{
+  const state=await window.FIRSTWiring.execute('wiring_get_project');
+  return (state.project||state).wires.filter(w=>/^Lead /.test(w.name));
+ };
+ const leads=await readLeads();
+ const xs=[1916+2/3,1933+1/3,1966+2/3];
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:leads.map((w,i)=>({
+  op:'update_wire',id:w.id,points:[[xs[i],230-i*20],[2180+i*10,230-i*20],[2180+i*10,110]]
+   .map(([x,y])=>({type:'waypoint',x,y}))
+ }))});
+ const dragLead=(index,x)=>{
+  const target=new Element();target.dataset.wire=leads[index].id;
+  send('pointerdown',target,xs[index],410);
+  send('pointermove',target,x,410);
+  send('pointerup',target,x,410);
+ };
+ dragLead(0,xs[1]);
+ let afterLeadDrag=await readLeads();
+ assert.deepEqual(afterLeadDrag.slice(0,2).map(w=>w.points[1].x),[1930,1930]);
+ assert.deepEqual(afterLeadDrag.slice(0,2).map(w=>w.points[0].x),xs.slice(0,2));
+ assert.match(canvas.innerHTML,/data-bundle="bundle:front:y:1930:/);
+ dragLead(2,xs[1]);
+ afterLeadDrag=await readLeads();
+ assert.equal(new Set(afterLeadDrag.map(w=>w.points[0].leadMerge)).size,1);
+ assert.deepEqual(afterLeadDrag.map(w=>w.points[1].x),[1940,1940,1940]);
+ assert.match(canvas.innerHTML,/data-bundle="bundle:front:y:1940:/);
 
 });
