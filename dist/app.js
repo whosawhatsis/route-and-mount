@@ -16,9 +16,10 @@ import {rotationRingRadius,rotationAtPointer,nextRotationSnap} from './rotation.
 import {attachPartToBoard} from './board-placement.js?v=23';
 import {collapseRouteLoops,materializeRouteRun,moveRouteWithParts,simplifyRoutePoints} from './route-editing.js?v=51';
 import {eraseRouteLoops,snapRouteCorner} from './route-loops.js';
+import {completeCopiedTrunks} from './board-duplication.js?v=25';
 import {moveBoardWithRoutes,rotateBoardWithRoutes} from './board-routing.js?v=24';
 import {findWireBundles} from './wire-bundles.js?v=25';
-import {installModuleUI,renderExternalList} from './module-ui.js?v=24';
+import {installModuleUI,renderExternalList} from './module-ui.js?v=25';
 import {canCapabilities,validateCANSettings,canIdIssues} from './can-devices.js?v=12';
 import {makeHarnessExample} from './harness-example.js?v=12';
 import {canUsePowerpole,circuitBreakouts,createTrunk,reorderTrunk,updateTrunkCircuits,detachTrunk,validateHarnesses} from './harness.js?v=51';
@@ -33,7 +34,7 @@ import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogo
 import {renderComponentArt,renderFixedJumper} from './component-art.js?v=40';
 import {makeExample} from './examples.js?v=13';
 import {reassignClassOutputs,portsCompatible} from './connections.js?v=54';
-import {registerAgentTools} from './agent-control.js?v=53';
+import {registerAgentTools} from './agent-control.js?v=54';
 import {parseSVG} from './import-svg.js?v=12';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),id=()=>crypto.randomUUID();
 let project=validateProject(demo(),library),selected=null,tool='select',placing=null,draft=null,drag=null,view=[-65,-65,892,587],history=[],future=[],tab='parts',units=localStorage.getItem('fw-units')||'in',layer='both',viaMode=false,reconnecting=null,pickupRollback=null,saveTimer,wireSection='from',wireBundles=[],routingBundles=[],routingReferences=[],sharedBendRadii=new Map(),lastRoutePointTap=null,lastBundleTap=null,lastWireTap=null;
@@ -1151,6 +1152,11 @@ document.addEventListener('click',event=>{
   const bank=chosen();
   convertBundlePoint(bank,button.dataset.bundlePointType);return;
  }
+ if(button.dataset.completeCopiedTrunk){
+  const result=completeCopiedTrunks(project,library,{bankIds:[button.dataset.completeCopiedTrunk]});
+  if(!result.trunks.length){toast('Complete the bank’s pending connections and leave clearance around its power-side bank.');return;}
+  snapshot();project=validateProject(result.project,library);selected={kind:'trunk',id:result.trunks[0]};update();return;
+ }
  if(button.dataset.clearTrunkPoints){const t=(project.trunks||[]).find(t=>t.id===button.dataset.clearTrunkPoints);if(t){snapshot();const context=trunkCornerContext(t);t.points=nextCornerPath(context.fromAnchor,context.toAnchor,'horizontal-first',Number($('#grid').value)).points.slice(1,-1).map(([x,y])=>({type:'waypoint',x,y}));t.breaks=[];update();}return;}if(button.id==='review-module-copies'&&selected?.kind==='board'){moduleUI.reviewBoard(selected.id,Number($('#module-copy-count').value));return;}if(d.tab)setTab(d.tab);if(d.add){setTool('select');placementPointer=null;placing=d.add;renderLibrary();renderCanvas();status('Click a board to place '+library[placing].name+'.');}
  if(d.chooseBundle)choose('bundle',d.chooseBundle);if(d.chooseBoard)choose('board',d.chooseBoard);if(d.chooseWire)choose('wire',d.chooseWire);if(d.startPort)startPort(selected.id,d.startPort);if(d.reconnect){const wire=selected.id;setTool('select');reconnecting={wire,end:d.reconnect};toast('Click a matching real connector for this endpoint.');}if(d.break!==undefined&&selected?.kind==='wire'){snapshot();const w=routeEditor(chosen()),i=Number(d.break);w.breaks=w.breaks.includes(i)?w.breaks.filter(x=>x!==i):[...w.breaks,i];update();}if(d.removeVia!==undefined){snapshot();removeNode(chosen(),Number(d.removeVia));update();}
  const actions={'undo':undo,'redo':redo,'zoom-in':()=>zoom(.8),'zoom-out':()=>zoom(1.25),'fit':fitView,'rotate':rotate,'rotate-drag':()=>{svg.focus();toast('Drag the rotation handle. Inside the ring snaps to absolute 45°; outside allows 1° increments.');},'via-tool':()=>{if(!draft&&selected?.kind!=='wire'){toast('Start or select a route first.');return;}viaMode=!viaMode;renderCanvas();},'wire-via':()=>{viaMode=true;renderCanvas();},'interboard-breaks':()=>{const w=routeEditor(chosen()),segments=plan(w).segments.filter(s=>{const a=boardAt(s.from,true),b=boardAt(s.to,true);return a&&b&&a.id!==b.id;});if(!segments.length){toast('No segment directly joins two board outlines. Use the segment Length break buttons.');return;}snapshot();w.breaks=[...new Set([...w.breaks,...segments.map(s=>s.index)])];update();},'duplicate':duplicate,'delete':removeSelected,'simplify-route':()=>{const w=chosen(),e=routeEditor(w);if(!portPosition(e.from)||!portPosition(e.to)){toast('Assign the connection endpoints before simplifying.');return;}snapshot();const cuts=collapseRouteLoops(e,portPosition(e.from),portPosition(e.to),project.boards),result=simplifyRoutePoints(e,portPosition(e.from),portPosition(e.to),project.boards);if(cuts||result.removed)clearRoute(w);update();toast(cuts?'Collapsed overlapping loops.':result.removed?`Removed ${result.removed} redundant route point${result.removed===1?'':'s'}.`:'No redundant bends. Double-click a bend or via to remove it explicitly.');},'clear-points':()=>{snapshot();clearRoute(chosen());const e=routeEditor(chosen()),context=cornerContext(chosen());e.points=nextCornerPath(context.fromAnchor,context.toAnchor,'horizontal-first',Number($('#grid').value)).points.slice(1,-1).map(([x,y])=>({type:'waypoint',x,y}));e.breaks=[];update();},'add-board':()=>$('#board-dialog').showModal(),'import-board':()=>{$('#cad-error').textContent='';$('#cad-dialog').showModal();},'open-project':()=>$('#project-file').click(),'save-project':downloadProject,'load-example':async()=>{if(await confirmAction('Replace this layout with the starter example? Save a project file first to keep a separate copy. You can undo this.')){snapshot();project=validateProject(demo(),library);selected=null;setTool('select');update();fitView();}},'sample-cad':loadShapedExample};actions[button.id]?.();if(button.classList.contains('close-dialog'))button.closest('dialog').close();
@@ -1370,9 +1376,11 @@ $('#manual-breaker-form').addEventListener('submit',event=>{
 $('#manual-breaker-dialog').addEventListener('close',()=>{manualCircuit=null;});
 
 function pBankControls(part,def){
+ const repair=part.type==='connector-bank'&&project.wires.some(w=>w.bankBreakout?.bank===part.id)
+  ?`<button data-complete-copied-trunk="${esc(part.id)}" class="full">Complete copied trunk</button>`:'';
  const zip=part.bank?.connectionType==='zip-tie';
  const convert=part.inlineConnector&&(!zip||supportsPowerpole(part.inlineConnector.wireIds))?`<button data-bundle-point-type="${zip?'powerpole':'zip-tie'}" class="full">${zip?'Convert to Powerpole':'Convert to zip tie'}</button>`:'';
- return convert+(part.type==='connector-bank'&&!zip?`<button data-bank-config="${esc(part.id)}" class="full">Configure connector bank</button>`:'')+(def.revisionMismatch?`<p class="note revision-warning">Vendor revision mismatch: ${esc(def.geometryNote||def.provenance||'Current production connector positions are not verified.')}${def.unmodeledConnectors?.length?'<br>Unmapped interfaces: '+esc(def.unmodeledConnectors.join(', ')):''}</p>`:'');}
+ return repair+convert+(part.type==='connector-bank'&&!zip?`<button data-bank-config="${esc(part.id)}" class="full">Configure connector bank</button>`:'')+(def.revisionMismatch?`<p class="note revision-warning">Vendor revision mismatch: ${esc(def.geometryNote||def.provenance||'Current production connector positions are not verified.')}${def.unmodeledConnectors?.length?'<br>Unmapped interfaces: '+esc(def.unmodeledConnectors.join(', ')):''}</p>`:'');}
 const harnessUI=installHarnessUI({library,definition,getProject:()=>project,fmt,select:choose,commit:(next,selection)=>{for(const w of next.wires)clearRoute(w);const validated=validateProject(next,library);snapshot();project=validated;selected=selection||null;setTool('select');update();},loadExample:loadHarnessExample,notify:toast});
 
 function loadHarnessExample(){try{const next=validateProject(makeHarnessExample(),library);snapshot();project=next;selected={kind:'trunk',id:'service-trunk'};setTool('select');setTab('routes');update();fitView();status('Five power pairs and one CAN pair through a replaceable trunk. Press Autoroute to assign power outputs and route the breakouts.');}catch(error){toast(error.message);}}
