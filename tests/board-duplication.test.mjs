@@ -42,3 +42,52 @@ test('same-board removable harnesses duplicate with their bank order and local r
  const r=duplicateBoard(p,{...simpleLibrary,'connector-bank':library['connector-bank']},{boardId:'a',x:800,y:200}),t=r.project.trunks.at(-1),w=r.project.wires.find(w=>w.id===r.report.wires[0]);
  assert.notEqual(t.id,'local-trunk');assert.equal(w.harness.trunk,t.id);assert.equal(t.lengthMM,200);assert.deepEqual(w.harness.fromPoints,[{type:'waypoint',board:r.report.boardId,x:840,y:270}]);assert.deepEqual(t.points,[{type:'waypoint',board:r.report.boardId,x:870,y:300}]);assert.equal(circuitBreakouts(r.project,w).from.part,t.fromBank);assert.doesNotThrow(()=>validateProject(r.project,{...simpleLibrary,'connector-bank':library['connector-bank']}));
 });
+
+function swerveWithPowerpoles(){
+ const p=makeHarnessExample();
+ p.trunks=[];
+ p.parts=p.parts.filter(part=>['pdh','motor-1','motor-2','bank-mechanism'].includes(part.id));
+ p.wires=p.wires.filter(w=>['motor-power-1','motor-power-2'].includes(w.id));
+ const bank=p.parts.find(part=>part.id==='bank-mechanism');
+ bank.bank={...bank.bank,slots:bank.bank.slots.slice(0,2),connectionType:'powerpole',mated:true};
+ bank.inlineConnector={wireIds:p.wires.map(w=>w.id)};
+ for(const [i,w] of p.wires.entries()){
+  delete w.harness;
+  w.from.port='ch'+(8+i);
+  w.points=[{type:'waypoint',x:635,y:80,bundlePoint:bank.id},{type:'waypoint',x:760,y:100+i*13,board:'mechanism-board'}];
+ }
+ return p;
+}
+test('copies reserve distinct nearby matching PDH ports and carry both sides through the copied Powerpole',()=>{
+ const p=swerveWithPowerpoles(),before=structuredClone(p);
+ const first=duplicateBoard(p,library,{boardId:'mechanism-board'});
+ const second=duplicateBoard(first.project,library,{boardId:'mechanism-board'});
+ assert.deepEqual(first.report.assignedPower.map(a=>a.port),['ch7','ch6']);
+ assert.equal(new Set([...first.report.assignedPower,...second.report.assignedPower].map(a=>a.port)).size,4);
+ assert.deepEqual(p,before);
+ for(const {project,report} of [first,second]){
+  const bank=project.parts.find(part=>part.board===report.boardId&&part.type==='connector-bank');
+  assert.deepEqual(bank.inlineConnector.wireIds,report.assignedPower.map(a=>a.wireId));
+  for(const [i,id] of bank.inlineConnector.wireIds.entries()){
+   const wire=project.wires.find(w=>w.id===id),cut=wire.points.findIndex(n=>n.bundlePoint===bank.id);
+   assert.ok(cut>0&&cut<wire.points.length-1);
+   assert.equal(wire.breakerAmps,40);
+   assert.equal(wire.awg,p.wires[i].awg);
+   assert.equal(wire.points.at(-1).board,report.boardId);
+  }
+  assert.doesNotThrow(()=>validateProject(project,library));
+ }
+});
+test('a copied bank retains its motor-side routes when all matching outputs are taken',()=>{
+ const p=swerveWithPowerpoles();
+ for(const port of library.pdh.connectionClasses[0].ports.filter(id=>!['ch8','ch9'].includes(id))){
+  p.wires.push({id:'occupied-'+port,name:'Occupied',kind:'power',awg:'12',breakerAmps:40,slack:50,
+   from:{part:'pdh',port},to:{part:'motor-1',port:'power'},points:[],breaks:[]});
+ }
+ const r=duplicateBoard(p,library,{boardId:'mechanism-board'});
+ const pending=r.project.externalConnections.filter(s=>s.inlineBreakout);
+ assert.equal(r.report.assignedPower.length,0);
+ assert.equal(pending.length,2);
+ assert.ok(pending.every(s=>s.breakout.points.length===1&&s.localBank.part==='bank-mechanism-copy'));
+ assert.doesNotThrow(()=>validateProject(r.project,library));
+});
