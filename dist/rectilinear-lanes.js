@@ -15,7 +15,7 @@ export function bundleLaneSign(span,point,referenceRoutes){
 }
 // Offset complete shared control segments. Miter intersections keep corners
 // square; rounding is applied once, after these display-only lane controls.
-export function rectilinearLanes(wireId,input,bundles,{side='front',referenceRoutes=[],sharedRadii,laneRadii}={}){
+export function rectilinearLanes(wireId,input,bundles,{side='front',referenceRoutes=[],sharedRadii,laneRadii,minimumRadius=0}={}){
  const points=[];
  for(const p of input){
   if(points.length&&near(points.at(-1),p))continue;
@@ -60,9 +60,10 @@ export function rectilinearLanes(wireId,input,bundles,{side='front',referenceRou
    if(shared&&laneRadii){
     const normal=prior.axis==='x'?1:0;
     const inward=(corner[normal]-vertex[normal])*Math.sign(points[i+1][normal]-vertex[normal]);
-    // An inside lane uses a smaller radius to keep the same arc center.
+    // Prefer a common arc center, but let this lane open up independently
+    // when the shared radius would bend it too tightly.
     laneRadii.set(radiusKey(side,corner),{
-     radius:Math.max(EPS,shared.radius-inward),required:Math.max(EPS,shared.required-inward)
+     radius:Math.max(minimumRadius,shared.radius-inward),required:minimumRadius
     });
    }
   }else add(s.a);

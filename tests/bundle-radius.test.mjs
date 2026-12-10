@@ -26,3 +26,9 @@ test('local bundle corners do not propagate their radius through every circuit o
  assert.equal(local.get('b').has('front:100,100'),false);
  assert.equal(local.get('c').has('front:100,0'),false);
 });
+
+test('straight controls near a shared corner do not limit the bend radius',()=>{
+ const points=[[0,0],[99,0],[100,0],[100,1],[100,100]];
+ const r=bundleRadiusOverrides([route('cable',points,6,24),route('wire',points,2,6)]);
+ assert.equal(r.get('cable').get('front:100,0').radius,r.get('cable').get('front:100,0').required);
+});
