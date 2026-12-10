@@ -179,3 +179,28 @@ test('revisited connector positions cannot truncate a route into a new trunk',()
  assert.equal(result.trunk,undefined);
  assert.deepEqual(result.project.wires,project.wires);
 });
+
+test('adding a Powerpole to the returning power pair keeps the U-shaped trunk visible',async()=>{
+ const {powerpoleContacts,renderTrunkSVG,trunkRoute}=await import('../dist/harness-ui.js');
+ const points=[[100,300],[100,20],[20,20],[20,400]];
+ const lines=['left','right'].map(wireId=>({wireId,side:'front',width:10,radius:15,points}));
+ const p={boards:[{id:'source',x:0,y:0},{id:'load',x:0,y:400}],
+  parts:[{id:'pdh',board:'source'},{id:'swerve',board:'load'}],
+  wires:lines.map(r=>({id:r.wireId,name:r.wireId,kind:'power',awg:'6',construction:'pair',
+   from:{part:'pdh',port:'power'},to:{part:'swerve',port:'power'},
+   points:points.slice(1,-1).map(([x,y])=>({x,y,type:'waypoint'}))}))};
+ const add=(source,boardId,point,direction,wireIds)=>addInlineConnector(source,{boardId,side:'front',point,direction,wireIds,routes:lines});
+ const first=add(p,'load',[20,250],[0,1],['left','right']);
+ const {project:joined,trunk}=add(first.project,'source',[100,225],[0,-1],['right','left']);
+ assert.ok(trunk,'the two Powerpoles form a trunk');
+ assert.equal(trunkRoute(joined,trunk).curve.samples.some(([,y])=>y<30),true);
+ const svg=renderTrunkSVG(joined,trunk,{kind:'trunk',id:trunk.id});
+ const strands=[...svg.matchAll(/<polyline points="([^"]+)"/g)].map(m=>m[1].split(' ').map(p=>p.split(',').map(Number)));
+ assert.equal(strands.length,4,'all conductors in both power pairs must be visible');
+ assert.ok(strands.every(trace=>trace.some(([,y])=>y<35)),'every conductor goes around the far end of the U');
+ for(const [bankId,index] of [[trunk.fromBank,0],[trunk.toBank,-1]]){
+  const bank=joined.parts.find(p=>p.id===bankId);
+  const pins=bank.bank.slots.flatMap(slot=>powerpoleContacts(joined,bank,slot.id,'trunk'));
+  assert.ok(pins.every(pin=>strands.some(trace=>trace.at(index).every((n,i)=>Math.abs(n-pin[i])<1e-7))));
+ }
+});
