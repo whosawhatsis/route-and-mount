@@ -106,3 +106,18 @@ test('a tight turnback uses a major arc with tangent lead-ins at full radius',()
  near(route.samples.at(-2)[0],10);
  near(route.samples[1][0],0);
 });
+
+test('an inline Powerpole forces the route through each mating face even when a saved corner turns at its center',()=>{
+ const wire={kind:'power',awg:'12',points:[
+  {type:'waypoint',x:100,y:0,bundlePoint:'bank'},{type:'waypoint',x:100,y:100}
+ ]};
+ const plan=routePlan(wire,[0,0],[220,100],[],'front','front',{
+  stations:new Map([['bank',{direction:[1,0],clearance:22.6}]])
+ });
+ const run=plan.runs[0],station=run.controls.findIndex(c=>c.bankStation);
+ assert.ok(station>0);
+ assert.equal(run.controlPoints[station-1][1],0);
+ assert.equal(run.controlPoints[station+1][1],0);
+ assert.ok(run.controlPoints[station-1][0]<77.4);
+ assert.ok(run.controlPoints[station+1][0]>122.6);
+});

@@ -104,22 +104,34 @@ function collapseShortJogs(points,controls,indices,grid){
  }
 }
 
-export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirection,grid=12.7,lead,minRadius=0,pruneLoops=false,preserveCorners=false}={}){
+export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirection,grid=12.7,lead,minRadius=0,fromClearance=0,toClearance=0,pruneLoops=false,preserveCorners=false}={}){
  if(!Array.isArray(corners)||corners.length>1000)throw Error('Use at most 1,000 explicit routing corners.');
- const explicit=corners.map((p,i)=>({point:xy(p,`Corner ${i+1}`),index:i})),from=endpointEscape(fromXY,fromDirection,grid,{lead,minRadius}),to=endpointEscape(toXY,toDirection,grid,{lead,minRadius}),points=[],controls=[],sourceIndices=[];
+ const explicit=corners.map((p,i)=>({point:xy(p,`Corner ${i+1}`),index:i})),from=endpointEscape(fromXY,fromDirection,grid,{lead:fromClearance?Math.max(lead??0,minRadius+fromClearance):lead,minRadius}),to=endpointEscape(toXY,toDirection,grid,{lead:toClearance?Math.max(lead??0,minRadius+toClearance):lead,minRadius}),points=[],controls=[],sourceIndices=[];
  const add=(p,kind,index=null,endpoint=null)=>{if(points.length&&same(points.at(-1),p))return;points.push([...p]);sourceIndices.push(index);controls.push({point:[...p],kind,generated:index===null,locked:kind==='endpoint',sourceIndex:index,...(endpoint?{endpoint}:{})});};
  if(!explicit.length&&directConnectorStraight(fromXY,toXY,fromDirection,toDirection)){
   add(fromXY,'endpoint',null,'from');add(toXY,'endpoint',null,'to');
   return{points,controlPoints:points.map(p=>[...p]),controls,sourceIndices,fromEscape:from,toEscape:to,invalidSegments:[],warnings:[]};
  }
  const direct=directConnectorCorner(fromXY,toXY,fromDirection,toDirection,minRadius);
- if(direct&&(!explicit.length||explicit.length===1&&same(explicit[0].point,direct))){
+ if(direct&&Math.hypot(direct[0]-fromXY[0],direct[1]-fromXY[1])+EPS>=minRadius+fromClearance&&
+  Math.hypot(direct[0]-toXY[0],direct[1]-toXY[1])+EPS>=minRadius+toClearance&&(!explicit.length||explicit.length===1&&same(explicit[0].point,direct))){
   add(fromXY,'endpoint',null,'from');
   add(direct,'corner',explicit[0]?.index??null);
   add(toXY,'endpoint',null,'to');
   return {points,controlPoints:points.map(p=>[...p]),controls,sourceIndices,fromEscape:from,toEscape:to,invalidSegments:[],warnings:[]};
  }
  const normalHint=(p,origin,d)=>{if(!p||!d)return false;const v=p.map((n,i)=>n-origin[i]);return Math.abs(v[0]*d[1]-v[1]*d[0])<EPS&&v[0]*d[0]+v[1]*d[1]>EPS;};
+ const secureLead=(origin,d,clearance)=>{
+  if(!clearance||!d)return;
+  const first=explicit[0]?.point;
+  if(!normalHint(first,origin,d)||Math.hypot(first[0]-origin[0],first[1]-origin[1])+EPS>=minRadius+clearance)return;
+  const axis=Math.abs(d[0])>1-EPS?0:Math.abs(d[1])>1-EPS?1:-1;
+  if(axis<0){explicit.shift();return;}
+  const coordinate=first[axis],target=origin[axis]+d[axis]*(minRadius+clearance);
+  for(const {point} of explicit){if(Math.abs(point[axis]-coordinate)>EPS)break;point[axis]=target;}
+ };
+ secureLead(fromXY,fromDirection,fromClearance);
+ explicit.reverse();secureLead(toXY,toDirection,toClearance);explicit.reverse();
  const fromSaved=normalHint(explicit[0]?.point,fromXY,fromDirection)?explicit.shift():null,toSaved=normalHint(explicit.at(-1)?.point,toXY,toDirection)?explicit.pop():null;
  if(fromSaved){from.points=[xy(fromXY,'Source'),fromSaved.point];from.escape=fromSaved.point;from.gridJoin=fromSaved.point;}
  if(toSaved){to.points=[xy(toXY,'Destination'),toSaved.point];to.escape=toSaved.point;to.gridJoin=toSaved.point;}
@@ -148,7 +160,7 @@ export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirecti
  alignConnectorLead(points,controls,sourceIndices,toDirection,grid);
  points.reverse();controls.reverse();sourceIndices.reverse();
  }
- const routeControls=pruneLoops?eraseRouteLoops(controls,{preserveStart:!!fromDirection,preserveEnd:!!toDirection}).entries.map(c=>
+ const routeControls=pruneLoops?eraseRouteLoops(controls,{preserveStart:!!fromDirection,preserveEnd:!!toDirection,canCut:(kept,i,next)=>!kept.slice(i+1).some(c=>c.endpoint||c.protected)||next.endpoint==='to'&&kept.slice(i+1).every(c=>c.endpoint==='to')}).entries.map(c=>
   c.join?{point:c.point,kind:'elbow',generated:true,locked:false,sourceIndex:null}:c):controls;
  return{points:routeControls.map(c=>c.point),controlPoints:routeControls.map(c=>[...c.point]),controls:routeControls,
   sourceIndices:routeControls.map(c=>c.sourceIndex),fromEscape:from,toEscape:to,invalidSegments:[],

@@ -2,13 +2,13 @@ import {applyBatteryFeed,batteryFeed,batteryConnectorGauges} from './battery-fee
 import {bundleRadiusOverrides} from './bundle-radius.js?v=51';
 import {leadBundleGeometry} from './lead-bundling.js?v=42';
 import {replacementPorts,replacePart} from './replace-part.js?v=38';
-import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector,reshapeInlineConnector,changeBundlePointType,syncBundlePoints} from './inline-bundles.js?v=51';
+import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector,reshapeInlineConnector,changeBundlePointType,syncBundlePoints} from './inline-bundles.js?v=52';
 import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=51';
 import {minimumGauge,gaugeAllowed,selectFuse,protectionType,fuseAppearance} from './fuse-rules.js?v=12';
 import {moveWireEnd,relocateWireEnd,terminationError,endpointOccupants} from './endpoint-editing.js?v=53';
-import {conductorTrace} from './conductor-geometry.js?v=49';
+import {conductorTrace,fanThroughInlineBank} from './conductor-geometry.js?v=50';
 import {moveCorner} from './corner-editing.js?v=35';
-import {buildCornerRoute,connectorLeadPreview,endpointEscape,nextCornerPath} from './corner-routing.js?v=36';
+import {buildCornerRoute,connectorLeadPreview,endpointEscape,nextCornerPath} from './corner-routing.js?v=37';
 import {equivalentPorts,swapEquivalentPort} from './port-swaps.js?v=12';
 import {rawDefinition} from './custom-parts.js?v=12';
 import {twistedPairGeometry} from './twisted-pair.js?v=12';
@@ -22,13 +22,13 @@ import {installModuleUI,renderExternalList} from './module-ui.js?v=24';
 import {canCapabilities,validateCANSettings,canIdIssues} from './can-devices.js?v=12';
 import {makeHarnessExample} from './harness-example.js?v=12';
 import {canUsePowerpole,circuitBreakouts,createTrunk,reorderTrunk,updateTrunkCircuits,detachTrunk,validateHarnesses} from './harness.js?v=51';
-import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=50';
-import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts} from './harness-ui.js?v=52';
+import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=51';
+import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts} from './harness-ui.js?v=53';
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
 import {prepopulatePower} from './power-policies.js?v=12';
 import {library,kinds,demo,definition} from './library.js?v=54';
 import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=53';
-import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=43';
+import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=44';
 import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogonal.js?v=54';
 import {renderComponentArt,renderFixedJumper} from './component-art.js?v=40';
 import {makeExample} from './examples.js?v=13';
@@ -63,9 +63,20 @@ function clearRoute(w){w=w._owner||w;delete w.routing;delete w.routeFailed;delet
 function wirePoints(w,section=wireSection){w=routeEditor(w,section);return[portPosition(w.from),...w.points.map(n=>resolveNode(n,project.boards)),portPosition(w.to)];}
 function portDirection(end){const p=partBy(end.part),d=definition(p),t=d.ports.find(t=>t.id===end.port);return t?transform(nearestEdgeDirection(t,d),0,0,p.angle):[0,0];}
 function pending(w){return !portPosition(w.from)||!portPosition(w.to);}
-function rawPlan(w,cornerRadii){if(w.routeFailed&&!w.points?.length&&!w.harness&&!w.bankBreakout)return{runs:[],segments:[],violations:[],spec:wireSpec(w),unknown:true,knownLength:0,unrouted:true};if(w.bankBreakout){const e=routeEditor(w);if(portPosition(e.from)&&portPosition(e.to)){const p=routePlan(e,portPosition(e.from),portPosition(e.to),project.boards,partBy(e.from.part).side||'front',partBy(e.to.part).side||'front',{fromDirection:portDirection(e.from),toDirection:portDirection(e.to),grid:Number($('#grid').value),cornerRadii});p.unknown=true;p.runs.forEach(r=>{r.fromEndpoint=e.from;r.toEndpoint=e.to;r.pointCount=e.points.length;});return p;}}if(w.harness&&!pending(w))return harnessRoutePlan(project,w,library,{cornerRadii,grid:Number($('#grid').value)});if(pending(w))return{runs:[],segments:[],violations:[],spec:wireSpec(w),unknown:true,knownLength:0,pending:true};return routePlan(w,portPosition(w.from),portPosition(w.to),project.boards,partBy(w.from.part).side||'front',partBy(w.to.part).side||'front',{fromDirection:portDirection(w.from),toDirection:portDirection(w.to),grid:Number($('#grid').value),cornerRadii});}
+function inlineStations(w){
+ const stations=new Map();
+ for(const n of w.points??[]){
+  if(!n.bundlePoint||stations.has(n.bundlePoint))continue;
+  const bank=partBy(n.bundlePoint);
+  if(bank?.bank?.connectionType!=='powerpole'||!bank.inlineConnector?.wireIds.includes(w.id)||bankTrunk(bank.id))continue;
+  const d=definition(bank),axis=d.housingVertical?[1,0]:[0,1];
+  stations.set(bank.id,{direction:transform(axis,0,0,bank.angle),clearance:(d.housingVertical?d.w:d.h)/2+2});
+ }
+ return stations;
+}
+function rawPlan(w,cornerRadii){if(w.routeFailed&&!w.points?.length&&!w.harness&&!w.bankBreakout)return{runs:[],segments:[],violations:[],spec:wireSpec(w),unknown:true,knownLength:0,unrouted:true};if(w.bankBreakout){const e=routeEditor(w);if(portPosition(e.from)&&portPosition(e.to)){const p=routePlan(e,portPosition(e.from),portPosition(e.to),project.boards,partBy(e.from.part).side||'front',partBy(e.to.part).side||'front',{fromDirection:portDirection(e.from),toDirection:portDirection(e.to),grid:Number($('#grid').value),cornerRadii});p.unknown=true;p.runs.forEach(r=>{r.fromEndpoint=e.from;r.toEndpoint=e.to;r.pointCount=e.points.length;});return p;}}if(w.harness&&!pending(w))return harnessRoutePlan(project,w,library,{cornerRadii,grid:Number($('#grid').value)});if(pending(w))return{runs:[],segments:[],violations:[],spec:wireSpec(w),unknown:true,knownLength:0,pending:true};return routePlan(w,portPosition(w.from),portPosition(w.to),project.boards,partBy(w.from.part).side||'front',partBy(w.to.part).side||'front',{fromDirection:portDirection(w.from),toDirection:portDirection(w.to),grid:Number($('#grid').value),cornerRadii,stations:inlineStations(w)});}
 function unbundledPlan(w){return rawPlan(w);}
-function plan(w){const original=unbundledPlan(w);if(!routingBundles.length||!original.runs.length)return original;let delta=0;const p={...original,runs:original.runs.map(run=>{const laneRadii=new Map(),controls=rectilinearLanes(w.id,run.controlPoints||run.points,routingBundles,{side:run.side,referenceRoutes:routingReferences,sharedRadii:sharedBendRadii.get(w.id),laneRadii,minimumRadius:original.spec.centerRadius});if(controls.length>1008)return run;const lane=eraseRouteLoops(controls.map(point=>({point})),{preserveStart:true,preserveEnd:true}).entries.map(e=>e.point);const curve=roundedRoute(lane,original.spec.centerRadius,{cornerRadii:laneRadii,side:run.side});delta+=curve.length-run.length;return{...run,...curve,laneControls:lane,controls:run.controls,controlPoints:run.controlPoints,sourceIndices:run.sourceIndices,routingWarnings:[...(run.routingWarnings||[]),...curve.violations.map(()=> 'Bundle needs more room for its minimum-radius rectilinear lane corners.')]};})};p.knownLength+=delta;p.violations=p.runs.flatMap(run=>run.violations);return p;}
+function plan(w){const original=unbundledPlan(w);if(!routingBundles.length||!original.runs.length)return original;let delta=0;const p={...original,runs:original.runs.map(run=>{const laneRadii=new Map(),controls=rectilinearLanes(w.id,run.controlPoints||run.points,routingBundles,{side:run.side,referenceRoutes:routingReferences,sharedRadii:sharedBendRadii.get(w.id),laneRadii,minimumRadius:original.spec.centerRadius});if(controls.length>1008)return run;const lane=run.controls?.some(c=>c.bankStation)?controls:eraseRouteLoops(controls.map(point=>({point})),{preserveStart:true,preserveEnd:true}).entries.map(e=>e.point);const curve=roundedRoute(lane,original.spec.centerRadius,{cornerRadii:laneRadii,side:run.side});delta+=curve.length-run.length;return{...run,...curve,laneControls:lane,controls:run.controls,controlPoints:run.controlPoints,sourceIndices:run.sourceIndices,routingWarnings:[...(run.routingWarnings||[]),...curve.violations.map(()=> 'Bundle needs more room for its minimum-radius rectilinear lane corners.')]};})};p.knownLength+=delta;p.violations=p.runs.flatMap(run=>run.violations);return p;}
 function lengthLabel(w){if(w.routeFailed&&!w.points?.length&&!w.harness&&!w.bankBreakout)return 'Unrouted · hand routing required';if(w.bankBreakout)return 'Copied breakout · new trunk required';if(pending(w))return 'Unassigned output · autoroute to assign';const p=plan(w);return (p.unknown?'Known runs: ':'Plan: ')+fmt(p.knownLength)+(p.unknown?' + unknown':'');}
 function sideClass(side){return side==='back'?'back-side':'';}
 function sideOpacity(side){return layer==='both'||layer===side?1:.16;}
@@ -136,29 +147,6 @@ function inlineContactFans(w,run){
  return fans;
 }
 
-function fanThroughInlineBank(trace,{center,normal,tangent,depth,contacts},index){
- const pin=contacts[index];
- if(!pin)return trace;
- const projection=(p,d)=>(p[0]-center[0])*d[0]+(p[1]-center[1])*d[1];
- const target=projection(pin,tangent),reach=depth+18,stations=Array.from({length:7},(_,i)=>depth+3*i).flatMap(n=>[-n,n]);
- const result=[];
- const append=p=>{
-  const at=Math.abs(projection(p,normal)),cross=projection(p,tangent);
-  const t=Math.max(0,Math.min(1,(reach-at)/(reach-depth))),blend=t*t*(3-2*t);
-  const offset=Math.abs(cross)<Math.max(12,Math.abs(target)+8)?(target-cross)*blend:0;
-  result.push(p.map((n,j)=>n+tangent[j]*offset));
- };
- append(trace[0]);
- for(let i=1;i<trace.length;i++){
-  const a=trace[i-1],b=trace[i],lo=projection(a,normal),hi=projection(b,normal);
-  const cuts=stations.map(n=>(n-lo)/(hi-lo)).filter(t=>t>0&&t<1);
-  if(Math.abs(projection(a,tangent)-projection(b,tangent))<10&&cuts.length){
-   for(const t of cuts.sort((x,y)=>x-y))append(a.map((n,j)=>n+t*(b[j]-n)));
-  }
-  append(b);
- }
- return result;
-}
 
 function surfaceTerminal(end,side){
  const part=partBy(end?.part);
@@ -437,7 +425,14 @@ function renderCanvas(alignment=null){
   const title=warnings.map(w=>`${w.name}: ${fmt(w.actual)} bend vs ${fmt(w.required)} required`).join(' · ');
   out+=`<circle class="bend-warning" data-bend-warning="${esc(warnings[0].id)}" cx="${p[0]}" cy="${p[1]}" r="4"><title>${esc(title)}. Move the adjacent corners farther apart.</title></circle>`;
  }
- for(const b of wireBundles)out+=`<g data-bundle="${esc(b.id)}" class="shared-bundle${alignment?.placement?.bundle.id===b.id?' joining-bundle':''}"><path d="${b.path}" fill="none" stroke="transparent" stroke-width="${b.totalWidth+5}" pointer-events="${layer==='both'||layer===b.side?'stroke':'none'}"/><path d="${b.path}" fill="none" stroke="${alignment?.placement?.bundle.id===b.id?'#9be4bc':'#a4c7cc'}" stroke-width="${alignment?.placement?.bundle.id===b.id?1.6:.4}" stroke-dasharray="2 3" pointer-events="none"/><title>Aligned wires · ${b.wireIds.length} wire sets · centered on route</title></g>`;
+ for(const b of wireBundles){
+  const active=selected?.id===b.id||alignment?.placement?.bundle.id===b.id;
+  const guide=active&&b.points.length<=1008?roundedRoute(
+   eraseRouteLoops(b.points.map(point=>({point}))).entries.map(e=>e.point),
+   Math.max(0,...routingReferences.filter(r=>r.side===b.side&&b.wireIds.includes(r.wireId)).map(r=>r.radius))
+  ).path:b.path;
+ out+=`<g data-bundle="${esc(b.id)}" class="shared-bundle${alignment?.placement?.bundle.id===b.id?' joining-bundle':''}"><path d="${guide}" fill="none" stroke="transparent" stroke-width="${b.totalWidth+5}" pointer-events="${layer==='both'||layer===b.side?'stroke':'none'}"/><path d="${guide}" fill="none" stroke="${alignment?.placement?.bundle.id===b.id?'#9be4bc':'#a4c7cc'}" stroke-width="${alignment?.placement?.bundle.id===b.id?1.6:.4}" stroke-dasharray="2 3" opacity="${active?1:0}" pointer-events="none"/><title>Aligned wires · ${b.wireIds.length} wire sets · centered on route</title></g>`;
+ }
  for(const n of viaNodes()){const b=boardBy(n.board);out+=`<g class="via-marker" transform="translate(${b.x+n.x} ${b.y+n.y})"><circle r="${n.diameter/2}"/><path d="M-3,0 H3 M0,-3 V3"/><title>Pass-through · ${esc(fmt(n.diameter))} · ${esc(b.name)}</title></g>`;}
  // Draw the opposite face underneath the active face so its visible bodies
  // remain editable without intercepting foreground components.
@@ -502,7 +497,7 @@ function renderCanvas(alignment=null){
    out+=`<circle data-shared-corner="${point.join(',')}" class="route-handle" cx="${point[0]}" cy="${point[1]}" r="${Math.max(4,6/pixelScale)}" fill="#9be4bc"><title>Drag shared corner</title></circle>`;
   }
  }
- if(selected?.kind==='trunk'){const t=chosen(),route=trunkRoute(project,t,{grid:Number($('#grid').value)});for(const c of route.controls)if(c.locked&&c.kind!=='endpoint')out+=`<rect class="escape-control" x="${c.point[0]-2.5}" y="${c.point[1]-2.5}" width="5" height="5"/>`;for(let i=0;i<t.points.length;i++){const p=resolveNode(t.points[i],project.boards);out+=`<circle class="route-handle trunk-handle" data-trunk-handle="${i}" cx="${p[0]}" cy="${p[1]}" r="5"><title>Drag trunk corner; double-click to remove</title></circle>`;}for(let i=1;i<route.controls.length;i++){const a=route.controls[i-1],b=route.controls[i];if(a.generated&&b.generated&&a.endpoint===b.endpoint)continue;const index=route.controls.slice(i).find(c=>c.sourceIndex!==null)?.sourceIndex??t.points.length;out+=midpointMarkup(a,b,route.controls,index,true,'#9be4bc',pixelScale);}}
+ if(selected?.kind==='trunk'){const t=chosen(),route=trunkRoute(project,t,{grid:Number($('#grid').value)});for(const c of route.controls)if(c.locked&&c.kind!=='endpoint')out+=`<rect class="escape-control" x="${c.point[0]-2.5}" y="${c.point[1]-2.5}" width="5" height="5"/>`;for(const c of route.controls.filter(c=>c.sourceIndex!==null&&!c.generated)){const i=c.sourceIndex,p=c.point;out+=`<circle class="route-handle trunk-handle" data-trunk-handle="${i}" cx="${p[0]}" cy="${p[1]}" r="5"><title>Drag trunk corner; double-click to remove</title></circle>`;}for(let i=1;i<route.controls.length;i++){const a=route.controls[i-1],b=route.controls[i];if(a.generated&&b.generated&&a.endpoint===b.endpoint)continue;const index=route.controls.slice(i).find(c=>c.sourceIndex!==null)?.sourceIndex??t.points.length;out+=midpointMarkup(a,b,route.controls,index,true,'#9be4bc',pixelScale);}}
  if(draft){const spec=wireSpec(draft),preview=draft.cursor?(draft.points.length?nextCornerPath(draftLastCorner(),draft.cursor,draft.posture,Number($('#grid').value)).points.slice(1):[draftFirstCorner(draft.cursor)]):[],raw=draft.points.length?[portPosition(draft.from),...draft.points.map(n=>resolveNode(n,project.boards)),...preview]:[portPosition(draft.from),...preview],pts=connectorLeadPreview(raw,portDirection(draft.from),Number($('#grid').value)),r=roundedRoute(pts,spec.centerRadius);out+=`<path d="${r.path}" fill="none" stroke="${kinds[draft.kind].color}" stroke-width="2" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" pointer-events="none"/>${pts.slice(1).map(p=>`<rect x="${p[0]-2}" y="${p[1]-2}" width="4" height="4" fill="${kinds[draft.kind].color}" pointer-events="none"/>`).join('')}`;}
  if(pixelScale>0)for(const p of project.parts){
   if(p.type==='connector-bank'&&(layer==='both'||layer===(p.side||'front')))out+=bankGripMarkup(p,pixelScale);

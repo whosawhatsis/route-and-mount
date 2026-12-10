@@ -160,3 +160,22 @@ test('a small perpendicular Powerpole move reuses the shared span’s existing c
  assert.equal(reshapeInlineConnector(layout,bank,layout.boards[0],[90,50],[90,57],input,()=>true),true);
  assert.ok(layout.wires.every(w=>w.points.length===2&&w.points.every(p=>p.y===57)));
 });
+
+test('placing another Powerpole keeps the rest of the wires when a third inline fixture is already present',()=>{
+ const lines=routes.map(r=>({...r,points:r.wireId==='b'?[[300,20],[0,20]]:[[0,20],[300,20]]}));
+ const insert=(p,point,wireIds)=>addInlineConnector(p,{boardId:'board',side:'front',point,direction:[1,0],wireIds,routes:lines});
+ const first=insert(project,[75,20],['a','b']),fixed=insert(first.project,[150,20],['a','c']);
+ const result=insert(fixed.project,[230,20],['a','b']);
+ assert.equal(result.trunk,undefined);
+ assert.deepEqual(result.project.wires,project.wires);
+ assert.equal(result.project.parts.filter(p=>p.inlineConnector).length,3);
+});
+
+test('revisited connector positions cannot truncate a route into a new trunk',()=>{
+ const path=[[0,20],[200,20],[200,120],[100,120],[100,0],[240,0]];
+ const lines=routes.map(r=>({...r,points:r.wireId==='b'?[...path].reverse():path}));
+ const insert=(p,point)=>addInlineConnector(p,{boardId:'board',side:'front',point,direction:[1,0],wireIds:['a','b'],routes:lines});
+ const first=insert(project,[100,20]),result=insert(first.project,[150,20]);
+ assert.equal(result.trunk,undefined);
+ assert.deepEqual(result.project.wires,project.wires);
+});
