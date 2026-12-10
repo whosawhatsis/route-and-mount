@@ -573,8 +573,10 @@ function activateCanvasPort(end){
  if(trunk){choose('trunk',trunk.id);return;}
  const w=linked.find(w=>w.id===selected?.id)||linked[0];
  setTool('select');selected={kind:'wire',id:w.id};
- reconnecting={wire:w.id,end:w.from.part===end.part&&w.from.port===end.port?'from':'to'};
- render();status('Wire end picked up. Click a highlighted port; Esc cancels.');
+ const clicked=w.from.part===end.part&&w.from.port===end.port?'from':'to';
+ const batteryPositive=batteryConnectorGauges[component.type]&&end.port==='positive';
+ reconnecting={wire:w.id,end:batteryPositive?(clicked==='from'?'to':'from'):clicked};
+ render();status(batteryPositive?'Breaker end picked up. Choose a highlighted LINE terminal; Esc cancels.':'Wire end picked up. Click a highlighted port; Esc cancels.');
 }
 function beginBankDrag(component,pos,event,end=null){
  const d=definition(component),g=globalPart(component);
