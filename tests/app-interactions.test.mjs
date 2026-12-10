@@ -381,6 +381,14 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.equal(routed.routing,'orthogonal');
  assert.doesNotMatch(canvas.innerHTML,new RegExp(`data-wire="${failedLead.id}" class="wire-group unrouted-wire"`));
 
+ const breakerMarkup=canvas.innerHTML.split('data-part="retry-breaker" transform=')[1];
+ const surface=breakerMarkup.match(/class="device-surface-wires" clip-path="url\(#([^)]+)\)" pointer-events="none" aria-hidden="true"><use href="#(surface-wire-\d+)"/);
+ assert.ok(surface,'Inset breaker leads draw over the breaker body');
+ assert.ok(breakerMarkup.indexOf('class="device-surface-wires"')<breakerMarkup.indexOf('data-port="in"'));
+ assert.ok(canvas.innerHTML.includes(`id="${surface[2]}"`));
+ const batteryMarkup=canvas.innerHTML.split(`data-part="${battery.id}" transform=`)[1].split('data-part=')[0];
+ assert.doesNotMatch(batteryMarkup,/device-surface-wires/,'Edge leads keep their usual drawing layer');
+
  get('#appearance').value='boxes';
 
  await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[{op:'move_part',id:source.id,angle:90}]});

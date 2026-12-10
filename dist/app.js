@@ -160,7 +160,16 @@ function fanThroughInlineBank(trace,{center,normal,tangent,depth,contacts},index
  return result;
 }
 
-function renderWire(w,bendMarkers,joiningId){
+function surfaceTerminal(end,side){
+ const part=partBy(end?.part);
+ if(!part||!end.port||(part.side||'front')!==side)return null;
+ const def=definition(part),port=def.ports.find(p=>p.id===end.port),outline=def.outline||rectangle(def.w,def.h);
+ if(!port)return null;
+ const point=[port.x,port.y];
+ return contains(point,outline)&&outline.every((a,i)=>pointSegment(point,a,outline[(i+1)%outline.length])>1e-5)?part.id:null;
+}
+
+function renderWire(w,bendMarkers,joiningId,surfaces){
  if(pending(w)&&!w.bankBreakout)return '';
  if(w.routeFailed&&!w.points?.length&&!w.harness&&!w.bankBreakout){const a=portPosition(w.from),b=portPosition(w.to);return `<g data-wire="${esc(w.id)}" class="wire-group unrouted-wire"><title>${esc(w.name)} · Unrouted: ${esc(w.routeDiagnostic||'Hand routing required')}</title><path class="route-hit" d="M${a} L${b}"/><path d="M${a} L${b}" fill="none" stroke="${kinds[w.kind].color}" stroke-width="1" stroke-dasharray="3 5" opacity=".45"/></g>`;}
  const pp=plan(w),spec=pp.spec,selectedWire=selected?.id===w.id||selected?.wires?.includes(w.id)||joiningId===w.id,loose=reconnecting?.wire===w.id?reconnecting:null;
@@ -171,7 +180,17 @@ function renderWire(w,bendMarkers,joiningId){
   const atFrom=fromLoose&&original.startIndex===0,atTo=toLoose&&original.endIndex===(original.pointCount??w.points.length)+1;
   const end=atFrom?'from':atTo?'to':null,run=end&&loose.cursor?previewWireEnd(original,w[end],end,loose.cursor,spec.centerRadius):original;
   const offset=spec.paired?(spec.od+spec.gap)/2:0;
+  const parts=surfaces?new Set([
+   !atFrom&&run.startIndex===0?surfaceTerminal(run.fromEndpoint||w.from,run.side):null,
+   !atTo&&run.endIndex===(run.pointCount??w.points.length)+1?surfaceTerminal(run.toEndpoint||w.to,run.side):null
+  ].filter(Boolean)):new Set();
+  const surfaceId=parts.size?'surface-wire-'+surfaces.next++:null;
+  for(const id of parts){
+   if(!surfaces.parts.has(id))surfaces.parts.set(id,[]);
+   surfaces.parts.get(id).push(surfaceId);
+  }
   out+=`<g class="${sideClass(run.side)}" style="opacity:${sideOpacity(run.side)}"><path class="route-hit" d="${run.path}"/>`;
+  if(surfaceId)out+=`<g id="${surfaceId}" class="${sideClass(run.side)}">`;
   if(selectedWire)out+=`<path class="route-selected" d="${run.path}" stroke-width="${spec.od*spec.count+4}"/>`;
   const twist=spec.twisted?twistedPairGeometry(run.samples,{offset,pitch:12}):null;
   const fans=inlineContactFans(w,run);
@@ -193,7 +212,7 @@ function renderWire(w,bendMarkers,joiningId){
    else{const path=trace.map(p=>p.join(',')).join(' ');out+=`<polyline class="conductor-outline" points="${path}" stroke-width="${spec.od+.6}"/><polyline class="conductor" points="${path}" stroke="${spec.colors[i]}" stroke-width="${spec.od}"/>`;}
   }
   if(twist&&!fans.length)for(const crossing of twist.crossings){const points=traces[crossing.over].slice(crossing.fromIndex,crossing.toIndex+1).map(p=>p.join(',')).join(' ');out+=`<g class="twist-crossing" data-over="${crossing.over}" pointer-events="none"><polyline class="twist-crossing-shadow" points="${points}" stroke-width="${spec.od+.6}"/><polyline class="conductor" points="${points}" stroke="${spec.colors[crossing.over]}" stroke-width="${spec.od}"/></g>`;}
-  out+='</g>';
+  out+=surfaceId?'</g></g>':'</g>';
  }
  for(const seg of pp.segments.filter(s=>s.broken)){const [a,b]=[seg.from,seg.to],mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];out+=`<g class="length-break"><path class="route-hit" d="M${a.join(',')} L${b.join(',')}"/><path class="break-guide" d="M${a.join(',')} L${b.join(',')}"/><g transform="translate(${mid.join(' ')})"><rect x="-42" y="-12" width="84" height="24" rx="3"/><path d="M-36,0 l5,-5 l-3,10 l5,-5"/><text x="4" y="3">LENGTH BREAK</text></g><title>Unknown physical span — excluded from route length</title></g>`;}
  for(const run of pp.runs){
@@ -393,9 +412,9 @@ function renderCanvas(alignment=null){
  let out=`<defs><pattern id="grid-pattern" width="${grid}" height="${grid}" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r=".65" fill="#3a4a5b"/></pattern></defs><rect x="${view[0]}" y="${view[1]}" width="${view[2]}" height="${view[3]}" fill="url(#grid-pattern)"/>`;
  for(const b of project.boards){const bb=bounds(b.outline),sel=selected?.id===b.id;out+=`<g transform="translate(${b.x} ${b.y})"><path data-board="${esc(b.id)}" class="board-shape ${sel?'selected':''}" d="${svgPath([b.outline,...b.holes])}" fill-rule="evenodd"/><text data-board="${esc(b.id)}" data-board-drag="true" class="board-title" x="${bb.minX}" y="${bb.minY-16}">${esc(b.name)}</text><text class="dimension" x="${bb.minX}" y="${bb.maxY+17}">${esc(fmt(bb.maxX-bb.minX))} × ${esc(fmt(bb.maxY-bb.minY))}</text>${b.shape==='rectangle'?boardResizeEdges(b):''}</g>`;}
  for(const t of project.trunks||[])out+=renderTrunkSVG(project,t,selected,fmt);
- const bendMarkers=[];
- for(const w of project.wires)out+=renderWire(w,bendMarkers,alignment?.placement?alignment.id:null);
- for(const stub of project.externalConnections||[]){const wire=externalStubWire(stub);if(wire)out+=renderWire(wire,bendMarkers).replace('data-wire=', 'data-external=');}
+ const bendMarkers=[],surfaces={next:0,parts:new Map()};
+ for(const w of project.wires)out+=renderWire(w,bendMarkers,alignment?.placement?alignment.id:null,surfaces);
+ for(const stub of project.externalConnections||[]){const wire=externalStubWire(stub);if(wire)out+=renderWire(wire,bendMarkers,null,surfaces).replace('data-wire=', 'data-external=');}
  const visibleBends=[];
  for(const marker of bendMarkers){
   const entry=visibleBends.find(({p})=>length([p,marker.p])<11);
@@ -411,8 +430,13 @@ function renderCanvas(alignment=null){
  // Draw the opposite face underneath the active face so its visible bodies
  // remain editable without intercepting foreground components.
  const partsInPaintOrder=layer==='both'?project.parts:[...project.parts].sort((a,b)=>Number((a.side||'front')===layer)-Number((b.side||'front')===layer));
- for(const p of partsInPaintOrder){const def=definition(p),g=globalPart(p),sel=selected?.id===p.id||selected?.kind==='parts'&&selected.ids.includes(p.id),side=p.side||'front',otherFace=layer!=='both'&&layer!==side,art=p.type==='connector-bank'?renderBankArt(def,p):$('#appearance').value==='illustrated'?renderComponentArt(def,p.type,p.angle):'';
+ for(const [partIndex,p] of partsInPaintOrder.entries()){const def=definition(p),g=globalPart(p),sel=selected?.id===p.id||selected?.kind==='parts'&&selected.ids.includes(p.id),side=p.side||'front',otherFace=layer!=='both'&&layer!==side,art=p.type==='connector-bank'?renderBankArt(def,p):$('#appearance').value==='illustrated'?renderComponentArt(def,p.type,p.angle):'';
  out+=`<g data-part="${esc(p.id)}" transform="translate(${g.x} ${g.y}) rotate(${p.angle})" style="opacity:${sideOpacity(side)}" class="component ${otherFace?'opposite-face':''} ${sideClass(side)} ${sel?'selected':''} ${invalid.has(p.id)?'invalid':''}"><title>${esc(p.name)} · ${esc(def.accuracy)}</title><path class="part-body" d="${svgPath([def.outline||rectangle(def.w,def.h)])}" stroke="${def.color}"/>${art}${def.bodyOutline?`<path class="body-outline" d="${svgPath([def.bodyOutline])}"/>`:''}${(def.holes||[]).map(h=>`<circle class="mount-hole" cx="${h.x}" cy="${h.y}" r="${h.d/2}"/>`).join('')}<rect opacity="${art?0:1}" x="4" y="4" width="${Math.max(0,def.w-8)}" height="3" fill="${def.color}" opacity=".65" rx="1"/><g transform="rotate(${-p.angle} ${def.w/2} ${def.h/2})"><text visibility="${art?'hidden':'visible'}" class="part-name" x="${def.w/2}" y="${def.h/2-1}" textLength="${Math.min(def.w-8,(def.short||def.name).length*5)}" lengthAdjust="spacingAndGlyphs">${esc(p.inlineConnector?'INLINE':def.short||def.name)}</text><text visibility="${art?'hidden':'visible'}" class="part-meta" x="${def.w/2}" y="${def.h/2+11}">${esc(def.maker.toUpperCase())}${side==='back'?' · BACK':''}</text></g>`;
+ const surfaceRuns=surfaces.parts.get(p.id);
+ if(surfaceRuns?.length){
+  const clipId='device-surface-'+partIndex;
+  out+=`<clipPath id="${clipId}"><path d="${svgPath([def.outline||rectangle(def.w,def.h)])}"/></clipPath><g class="device-surface-wires" clip-path="url(#${clipId})" pointer-events="none" aria-hidden="true">${surfaceRuns.map(id=>`<use href="#${id}" transform="rotate(${-p.angle}) translate(${-g.x} ${-g.y})"/>`).join('')}</g>`;
+ }
  if(art&&/VH.?109/i.test(def.name))out+=`<text class="part-name" transform="rotate(${-p.angle} ${def.w/2} ${def.h/2})" pointer-events="none" x="${def.w/2}" y="${def.h/2}" fill="#edf2f7">VH-109</text>`;
  if(canCapabilities(def,p.type).addressable)out+=`<g class="can-id-badge" transform="rotate(${-p.angle} ${def.w/2} ${Math.max(1,def.h/2+6)+4.5})" pointer-events="none"><rect x="${Math.max(1,def.w/2-16)}" y="${Math.max(1,def.h/2+6)}" width="32" height="9" rx="2"/><text x="${def.w/2}" y="${Math.max(1,def.h/2+6)+6.5}" text-anchor="middle">CAN ${p.canId??'?'} </text></g>`;
  const fuseLabels=portFuseLabels(p,def);
