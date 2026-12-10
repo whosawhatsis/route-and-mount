@@ -45,3 +45,20 @@ test('inline trunks use their member radius and retain the mating housing',async
  const art=renderBankArt(bankDefinition(banks[0]),banks[0]);
  assert.equal((art.match(/<rect /g)||[]).length,banks[0].bank.slots.length*2);
 });
+
+test('mixed trunks render alternating CAN twists and keep the physical contact assignments',async()=>{
+ const {powerpoleContacts}=await import('../dist/harness-ui.js');
+ const p=fixture(),t=p.trunks[0],banks=[t.fromBank,t.toBank].map(id=>p.parts.find(b=>b.id===id));
+ for(const bank of banks)bank.bank.connectionType='powerpole';
+ const pinLists=banks.map(bank=>bank.bank.slots.flatMap(slot=>powerpoleContacts(p,bank,slot.id,'trunk')));
+ const svg=renderTrunkSVG(p,t,null),over=[...svg.matchAll(/data-trunk-pair="1" data-over="(\d)"/g)].map(m=>m[1]);
+ assert.ok(over.length>4);
+ assert.ok(over.every((value,i)=>!i||value!==over[i-1]));
+ assert.doesNotMatch(svg,/data-trunk-pair="0"/);
+ const strands=[...svg.matchAll(/<polyline points="([^"]+)"/g)].map(m=>m[1].split(' ').map(p=>p.split(',').map(Number)));
+ assert.equal(strands.length,4);
+ assert.deepEqual(strands.map(p=>p[0]),pinLists[0]);
+ assert.deepEqual(strands.map(p=>p.at(-1)),pinLists[1]);
+ p.wires.find(w=>w.kind==='can').construction='pair';
+ assert.doesNotMatch(renderTrunkSVG(p,t,null),/twist-crossing/);
+});
