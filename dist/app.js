@@ -1,7 +1,7 @@
 import {applyBatteryFeed,batteryFeed,batteryConnectorGauges} from './battery-feeds.js?v=3';
 import {bundleRadiusOverrides} from './bundle-radius.js?v=51';
 import {leadBundleGeometry} from './lead-bundling.js?v=42';
-import {replacementPorts,replacePart} from './replace-part.js?v=38';
+import {replacementPorts,replacePart} from './replace-part.js?v=39';
 import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector,reshapeInlineConnector,changeBundlePointType,syncBundlePoints} from './inline-bundles.js?v=52';
 import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=51';
 import {minimumGauge,gaugeAllowed,selectFuse,protectionType,fuseAppearance} from './fuse-rules.js?v=12';
@@ -103,10 +103,16 @@ function addVia(pos){const b=boardAt(pos,true);if(!b){toast('Choose a pass-throu
  else if(selected?.kind==='wire'){snapshot();const w=routeEditor(chosen()),pts=wirePoints(w);let index=0,best=Infinity;for(let i=0;i<pts.length-1;i++){const d=pointSegment(pos,pts[i],pts[i+1]);if(d<best){index=i;best=d;}}insertNode(w,index,node);viaMode=false;update();}else toast('Start or select a route before adding a pass-through.');
 }
 function partPoly(p,local=false){const def=definition(p),g=local?{x:p.x,y:p.y}:globalPart(p);return (def.outline||rectangle(def.w,def.h)).map(q=>transform(q,g.x,g.y,p.angle));}
+function checkCircuitName(w){
+ return [w.from,w.to].map(end=>{
+  const part=partBy(end.part),port=definition(part).ports.find(p=>p.id===end.port);
+  return `${part.name}${port?' / '+port.label:''}`;
+ }).join(' → ');
+}
 function issues(){const list=canIdIssues(project,library).map(i=>({ids:i.partIds,message:i.message}));for(const p of project.parts){const b=boardBy(p.board);if(!p.inlineConnector&&[...b.holes,...viaNodes().filter(n=>n.board===b.id).map(n=>circlePoly(n.x,n.y,n.diameter))].some(h=>overlap(partPoly(p,true),h)))list.push({ids:[p.id],message:`${p.name} overlaps a cutout or pass-through on ${b.name}.`});}
  for(let i=0;i<project.parts.length;i++)for(let j=i+1;j<project.parts.length;j++){const a=project.parts[i],b=project.parts[j];if((a.side||'front')===(b.side||'front')&&overlap(partPoly(a),partPoly(b)))list.push({ids:[a.id,b.id],message:`${a.name} overlaps ${b.name}.`});}
- for(const w of project.wires){if(w.routeFailed)list.push({ids:[],message:`${w.name}: ${w.routeDiagnostic||'Needs manual routing.'}`});if(pending(w)){list.push({ids:[],message:`${w.name}: output is unassigned. Autoroute to assign an eligible connector.`});continue;}for(const end of[w.from,w.to]){const p=partBy(end.part);if(definition(p).ports.find(t=>t.id===end.port)?.unresolved)list.push({ids:[],message:`${w.name}: obsolete schematic connector; reconnect this endpoint.`});}const p=plan(w);for(const message of new Set(p.runs.flatMap(r=>r.routingWarnings||[])))list.push({ids:[],message:`${w.name}: ${message}`});if(p.violations.length)list.push({ids:[],message:`${w.name}: ${p.violations.length} bend(s) below the selected minimum radius.`});if(p.sideMismatch)list.push({ids:[],message:`${w.name}: destination is on the other side; add or remove a pass-through.`});
- for(const n of (w.harness?[...w.harness.fromPoints,...w.harness.toPoints]:w.points).filter(n=>n.type==='via')){const b=boardBy(n.board),poly=circlePoly(n.x,n.y,n.diameter);if(!fits(poly,b.outline))list.push({ids:[],message:`${w.name}: pass-through is too close to the board edge.`});if(n.diameter<wireSpec(w).od*wireSpec(w).count+wireSpec(w).gap*(wireSpec(w).count-1))list.push({ids:[],message:`${w.name}: pass-through is narrower than the wire bundle.`});}}
+ for(const w of project.wires){const name=checkCircuitName(w);if(w.routeFailed)list.push({ids:[],message:`${name}: ${w.routeDiagnostic||'Needs manual routing.'}`});if(pending(w)){list.push({ids:[],message:`${name}: output is unassigned. Autoroute to assign an eligible connector.`});continue;}for(const end of[w.from,w.to]){const p=partBy(end.part);if(definition(p).ports.find(t=>t.id===end.port)?.unresolved)list.push({ids:[],message:`${name}: obsolete schematic connector; reconnect this endpoint.`});}const p=plan(w);for(const message of new Set(p.runs.flatMap(r=>r.routingWarnings||[])))list.push({ids:[],message:`${name}: ${message}`});if(p.violations.length)list.push({ids:[],message:`${name}: ${p.violations.length} bend(s) below the selected minimum radius.`});if(p.sideMismatch)list.push({ids:[],message:`${name}: destination is on the other side; add or remove a pass-through.`});
+ for(const n of (w.harness?[...w.harness.fromPoints,...w.harness.toPoints]:w.points).filter(n=>n.type==='via')){const b=boardBy(n.board),poly=circlePoly(n.x,n.y,n.diameter);if(!fits(poly,b.outline))list.push({ids:[],message:`${name}: pass-through is too close to the board edge.`});if(n.diameter<wireSpec(w).od*wireSpec(w).count+wireSpec(w).gap*(wireSpec(w).count-1))list.push({ids:[],message:`${name}: pass-through is narrower than the wire bundle.`});}}
  for(const t of project.trunks||[]){const route=trunkRoute(project,t,{grid:Number($('#grid').value)});if(route.violations.length)list.push({ids:[],message:`${t.name}: ${route.violations.length} trunk bend(s) below the selected minimum radius.`});for(const warning of route.warnings)list.push({ids:[],message:`${t.name}: ${warning}`});}
  return list;}
 function svgPath(contours){return contours.map(poly=>'M'+poly.map(p=>p.join(',')).join('L')+'Z').join(' ');}
@@ -208,7 +214,7 @@ function renderWire(w,bendMarkers,joiningId,surfaces){
   if(layer!=='both'&&layer!==run.side)continue;
   for(const v of run.violations){
    const p=v.point||(run.laneControls||run.controlPoints)[v.controlIndex??v.index];
-   if(p)bendMarkers.push({p,id:w.id,name:w.name,actual:v.radius,required:v.required});
+   if(p)bendMarkers.push({p,id:w.id,name:checkCircuitName(w),actual:v.radius,required:v.required});
   }
  }
  return out+'</g>';

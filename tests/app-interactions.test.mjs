@@ -608,4 +608,17 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.match(get('#status').textContent,/Trunk route updated/);
  assert.notDeepEqual(coveredDone.trunks.find(t=>t.id===lower.id).points,movedTrunk.points);
 
+
+ // Layout Check resolves diagnostics against the current device and port
+ // labels even when an imported connection still has an older name.
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[
+  {op:'add_part',id:'current-source',name:'Current source',type:'ethernet-switch',board:'overlap-board',x:30,y:210},
+  {op:'add_part',id:'current-target',name:'Current target',type:'ethernet-switch',board:'overlap-board',x:290,y:210,side:'back'},
+  {op:'connect',connection:{id:'stale-label',name:'Removed switch to old camera',from:{part:'current-source',port:'eth1'},to:{part:'current-target',port:'eth2'},kind:'ethernet'}},
+  {op:'autoroute',wireIds:['stale-label']}
+ ]});
+ const checked=(await window.FIRSTWiring.execute('wiring_get_project')).issues.map(issue=>issue.message);
+ assert.ok(checked.some(m=>/Current source \/ RJ45 1 → Current target \/ RJ45 2: Opposite-side/.test(m)));
+ assert.ok(checked.every(m=>!m.includes('Removed switch to old camera')));
+
 });

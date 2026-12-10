@@ -68,11 +68,17 @@ export function replacePart(project,part,type,nextDef,oldDef,ports){
  const remap=end=>{
   if(end?.part===part.id&&ports.has(end.port))end.port=ports.get(end.port);
  };
+ const names=new Map(project.parts.map(p=>[p.id,p.name]));
  for(const wire of next.wires){
   if(wire.from.part!==part.id&&wire.to.part!==part.id)continue;
+  const from=names.get(wire.from.part),to=names.get(wire.to.part);
+  if(from&&to&&wire.name===`${from} to ${to}`){
+   wire.name=`${wire.from.part===part.id?replacement.name:from} to ${wire.to.part===part.id?replacement.name:to}`;
+  }
   remap(wire.from);remap(wire.to);
   delete wire.routing;delete wire.routeFailed;delete wire.routeDiagnostic;
   if(wire.harness){delete wire.harness.fromRouting;delete wire.harness.toRouting;}
+  if(wire.bankBreakout)delete wire.bankBreakout.routing;
  }
  for(const stub of next.externalConnections||[])remap(stub.local);
  return next;

@@ -18,3 +18,15 @@ test('Kraken models swap in place with connected power and CAN, preserving route
  assert.deepEqual(result.wires,project.wires);
  assert.equal(replacementPorts(project,part,library[x44],{ports:[{id:'out',kind:'power',role:'output'},{id:'can',kind:'can'}]}),null);
 });
+
+test('replacing an auto-named device updates generated connection names and preserves custom names',()=>{
+ const x44='catalog-kraken-x44',x60='catalog-kraken-x60',part={id:'kraken',type:x44,name:library[x44].name};
+ const pdh={id:'pdh',type:'pdh',name:'Distribution'};
+ const project={parts:[part,pdh],wires:[
+  {name:`Distribution to ${part.name}`,from:{part:pdh.id,port:'ch0'},to:{part:part.id,port:'power'}},
+  {name:'Left drive CAN',from:{part:part.id,port:'can'},to:{part:pdh.id,port:'can'}}
+ ]};
+ const ports=replacementPorts(project,part,library[x44],library[x60]);
+ const result=replacePart(project,part,x60,library[x60],library[x44],ports);
+ assert.deepEqual(result.wires.map(w=>w.name),[`Distribution to ${library[x60].name}`,'Left drive CAN']);
+});
