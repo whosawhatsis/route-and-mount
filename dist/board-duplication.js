@@ -1,8 +1,10 @@
 import {rawDefinition} from './custom-parts.js?v=12';
 import {canCapabilities,validateCANSettings} from './can-devices.js?v=12';
-import {bankDefinition,circuitBreakouts} from './harness.js?v=31';
+import {bankDefinition,circuitBreakouts,createTrunk} from './harness.js?v=31';
 import {connectionClasses,portsCompatible,breakerRatings,buildConnections} from './connections.js?v=54';
 import {autorouteProject,endpoint} from './orthogonal.js?v=54';
+import {overlap,rectangle,transform} from './geometry.js?v=12';
+import {harnessWirePieces} from './harness-routing.js?v=51';
 const clone=x=>structuredClone(x),fail=m=>{throw Error(m);};
 const text=(v,label)=>{if(typeof v!=='string'||!v.trim()||v.length>120)fail(`${label} must contain 1–120 characters.`);return v;};
 const finite=(v,label)=>{if(!Number.isFinite(v)||Math.abs(v)>1e6)fail(`${label} must be a finite coordinate within ±1,000,000 mm.`);return v;};
@@ -38,11 +40,11 @@ export function validateExternalConnections(project,library){
  return project;
 }
 export function duplicateBoard(source,library,options){
- const p=clone(source),original=p.boards.find(b=>b.id===options.boardId);if(!original)fail('Choose an existing board to duplicate.');
+ let p=clone(source);const original=p.boards.find(b=>b.id===options.boardId);if(!original)fail('Choose an existing board to duplicate.');
  if(p.boards.length>=100)fail('Project already has 100 boards.');const allocate=allocator(p),board=clone(original);board.id=allocate(original.id+'-copy',options.id);board.name=text(options.name??(original.name.slice(0,115)+' copy'),'Board name');
  const xs=original.outline.map(q=>q[0]);board.x=finite(options.x??Math.max(...p.boards.flatMap(b=>b.outline.map(q=>b.x+q[0])))+50-Math.min(...xs),'Board X');board.y=finite(options.y??original.y,'Board Y');const dx=board.x-original.x,dy=board.y-original.y;
  const offset=options.canIdOffset;if(offset!==undefined&&(!Number.isInteger(offset)||Math.abs(offset)>62))fail('CAN ID offset must be an integer from −62 to 62.');
- const report={boardId:board.id,parts:[],wires:[],external:[],canIds:[],assignedPower:[]},parts=source.parts.filter(q=>q.board===original.id),map=new Map(),wireMap=new Map(),usedCan=new Map();
+ const report={boardId:board.id,parts:[],wires:[],external:[],canIds:[],assignedPower:[],trunks:[]},parts=source.parts.filter(q=>q.board===original.id),map=new Map(),wireMap=new Map(),usedCan=new Map();
  for(const part of p.parts)if(Number.isInteger(part.canId)){const bus=part.canBus?.trim()||'CAN';if(!usedCan.has(bus))usedCan.set(bus,new Set());usedCan.get(bus).add(part.canId);}
  for(const old of parts){const part=clone(old);part.id=allocate(old.id+'-copy');part.board=board.id;map.set(old.id,part.id);if(canCapabilities(def(old,library),old.type).addressable){validateCANSettings(old,library);const caps=canCapabilities(def(old,library),old.type),bus=old.canBus?.trim()||caps.defaultBus;if(!usedCan.has(bus))usedCan.set(bus,new Set());const used=usedCan.get(bus);let next=offset===undefined?Array.from({length:caps.maxId-caps.minId+1},(_,i)=>i+caps.minId).find(n=>!used.has(n)):(old.canId??0)+offset;if(next===undefined||next<caps.minId||next>caps.maxId||used.has(next))fail(`No free CAN ID for ${old.name} on ${bus}; choose another offset or free an ID.`);part.canId=next;used.add(next);report.canIds.push({part:part.id,sourcePart:old.id,from:old.canId??null,to:next,bus});}p.parts.push(part);report.parts.push(part.id);}
  const localPoints=points=>movePoints(points,original.id,board.id,dx,dy).map(point=>{
@@ -82,6 +84,8 @@ export function duplicateBoard(source,library,options){
   else delete part.inlineConnector;
  }
  if(p.parts.length>1000||p.wires.length>3000)fail('Duplicated module exceeds project component or wire limits.');
+ const completed=completeCopiedTrunks(p,library,{bankIds:report.parts});
+ p=completed.project;report.trunks=completed.trunks;
  validateExternalConnections(p,library);return{project:p,report};
 
 }
@@ -138,7 +142,7 @@ function assignCopiedPower(project,library,report){
     const slot=bank.bank.slots.find(s=>s.id+'-in'===stub.localBank.port);
     assignedSlots.get(bank.id).set(slot.id,wire.id);
    }else if(stub.localBank){
-    wire.bankBreakout={...clone(stub.breakout),bank:stub.localBank.part,port:stub.localBank.port,direction:stub.direction};
+    wire.bankBreakout={...clone(stub.breakout),bank:stub.localBank.part,port:stub.localBank.port,direction:stub.direction,originalTrunk:stub.originalTrunk};
    }else{
     wire=autorouteProject({...project,wires:[wire]},library,{direct:true,clearance:2,bundle:false}).project.wires[0];
    }
@@ -150,6 +154,64 @@ function assignCopiedPower(project,library,report){
   }
  }
  return assignedSlots;
+}
+
+// Finish a copied bank only once all its slots have compatible source circuits.
+export function completeCopiedTrunks(source,library,{bankIds}={}){
+ let project=source;
+ const trunks=[],allocate=allocator(source);
+ for(const id of bankIds??source.parts.filter(p=>p.type==='connector-bank').map(p=>p.id)){
+  const local=project.parts.find(p=>p.id===id);
+  if(local?.type!=='connector-bank'||!local.bank.slots.length)continue;
+  const wires=local.bank.slots.map(slot=>project.wires.find(w=>w.bankBreakout?.bank===id&&w.bankBreakout.port===slot.id+'-in'));
+  if(wires.some(w=>!w?.from.port||w.bankBreakout.direction!=='to'))continue;
+  const sourceBoard=project.parts.find(p=>p.id===wires[0].from.part)?.board;
+  if(!sourceBoard||sourceBoard===local.board||wires.some(w=>project.parts.find(p=>p.id===w.from.part)?.board!==sourceBoard))continue;
+  const original=(project.trunks||[]).find(t=>t.id===wires[0].bankBreakout.originalTrunk)||
+   (project.trunks||[]).find(t=>[t.fromBank,t.toBank].some(bank=>id.startsWith(bank+'-copy')));
+  if(!original)continue;
+  const originalLocal=[original.fromBank,original.toBank].find(bank=>id.startsWith(bank+'-copy'));
+  const template=project.parts.find(p=>p.id===(originalLocal===original.fromBank?original.toBank:original.fromBank));
+  if(!template||template.board!==sourceBoard)continue;
+  if(project.parts.length>=1000||(project.trunks?.length??0)>=500)break;
+  const remote={...clone(template),id:allocate(template.id+'-copy'),name:(template.name.slice(0,110)+' copy'),
+   bank:{...clone(template.bank),mated:false,slots:clone(local.bank.slots)}};
+  delete remote.inlineConnector;
+  const mateId=allocate(original.id+'-copy'),newName=original.name.slice(0,110)+' copy';
+  const shape=bankDefinition(remote),tangent=transform(shape.housingVertical?[0,1]:[1,0],0,0,remote.angle);
+  const step=(shape.housingVertical?shape.h:shape.w)+8;
+  const polygon=part=>{
+   const d=def(part,library),board=project.boards.find(b=>b.id===part.board);
+   return(d.outline??rectangle(d.w,d.h)).map(([x,y])=>transform([part.side==='back'?(part.w??d.w)-x*(part.w??d.w)/d.w:x*(part.w??d.w)/d.w,y*(part.h??d.h)/d.h],board.x+part.x,board.y+part.y,part.angle));
+  };
+  const occupied=project.parts.filter(p=>(p.side||'front')===(remote.side||'front')).map(polygon);
+  for(let i=1;i<=16;i++){
+   const along=Math.ceil(i/2)*(i%2?1:-1)*step;
+   remote.x=template.x+tangent[0]*along;remote.y=template.y+tangent[1]*along;
+   const footprint=polygon(remote);
+   if(occupied.some(poly=>overlap(poly,footprint)))continue;
+   const result=createTrunk({...project,parts:[...project.parts,remote]},{
+    id:mateId,name:newName,fromBank:remote.id,toBank:local.id,wireIds:wires.map(w=>w.id),
+    bendRadius:original.bendRadius,slack:original.slack
+   });
+   const candidate=result.project,copyBank=candidate.parts.find(p=>p.id===local.id),powerBank=candidate.parts.find(p=>p.id===remote.id);
+   copyBank.bank.mated=false;
+   if(template.inlineConnector){
+    const members={wireIds:[...result.trunk.wireIds]};
+    copyBank.inlineConnector=clone(members);powerBank.inlineConnector=clone(members);
+   }
+   const copied=candidate.wires.filter(w=>w.harness?.trunk===mateId);
+   const pieces=copied.map(w=>harnessWirePieces(candidate,w)[0]);
+   const routed=autorouteProject({...candidate,wires:pieces},library,{direct:true,clearance:2,bundle:false});
+   if(routed.report.failed.length)continue;
+   copied.forEach((w,i)=>{
+    const piece=routed.project.wires[i];
+    Object.assign(w.harness,{fromPoints:piece.points,fromBreaks:piece.breaks,fromRouting:piece.routing});
+   });
+   project=candidate;trunks.push(mateId);break;
+  }
+ }
+ return{project,trunks};
 }
 
 export function suggestExternalConnections(project,library,{boardId}={}){

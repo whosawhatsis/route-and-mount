@@ -1,7 +1,7 @@
-import {createConnectorBank,createTrunk,circuitBreakouts} from '../dist/harness.js';
+import {createConnectorBank,createTrunk,circuitBreakouts,updateTrunkCircuits} from '../dist/harness.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {duplicateBoard,suggestExternalConnections,validateExternalConnections} from '../dist/board-duplication.js';
+import {completeCopiedTrunks,duplicateBoard,suggestExternalConnections,validateExternalConnections} from '../dist/board-duplication.js';
 import {makeHarnessExample} from '../dist/harness-example.js';
 import {library} from '../dist/library.js';
 import {validateProject} from '../dist/geometry.js';
@@ -90,4 +90,51 @@ test('a copied bank retains its motor-side routes when all matching outputs are 
  assert.equal(pending.length,2);
  assert.ok(pending.every(s=>s.breakout.points.length===1&&s.localBank.part==='bank-mechanism-copy'));
  assert.doesNotThrow(()=>validateProject(r.project,library));
+});
+
+test('a swerve copy recreates both Powerpole banks and the removable trunk with distinct PDH feeds',async()=>{
+ let p=makeHarnessExample();
+ p=updateTrunkCircuits(p,'service-trunk',['motor-power-1','motor-power-2']).project;
+ p.wires=p.wires.filter(w=>['motor-power-1','motor-power-2'].includes(w.id));
+ for(const [i,w] of p.wires.entries()){
+  w.from.port='ch'+(8+i);
+  w.harness.toPoints=[{type:'waypoint',x:680+15*i,y:95}];
+ }
+ for(const bank of p.parts.filter(p=>p.type==='connector-bank')){
+  bank.bank.connectionType='powerpole';
+  bank.inlineConnector={wireIds:p.wires.map(w=>w.id)};
+ }
+ const before=structuredClone(p),r=duplicateBoard(p,library,{boardId:'mechanism-board'});
+ assert.deepEqual(p,before);
+ assert.deepEqual(r.report.assignedPower.map(c=>c.port),['ch7','ch6']);
+ assert.equal(r.report.trunks.length,1);
+ const copy=r.project.trunks.find(t=>t.id===r.report.trunks[0]);
+ const [a,b]=[copy.fromBank,copy.toBank].map(id=>r.project.parts.find(p=>p.id===id));
+ assert.equal(a.board,'power-board');
+ assert.equal(b.board,r.report.boardId);
+ assert.notDeepEqual([a.x,a.y],[p.parts.find(p=>p.id==='bank-power').x,p.parts.find(p=>p.id==='bank-power').y]);
+ assert.deepEqual(a.bank.slots,b.bank.slots);
+ assert.equal(copy.lengthMM,null);
+ const dx=r.project.boards.at(-1).x-p.boards.find(b=>b.id==='mechanism-board').x;
+ for(const [i,id] of copy.wireIds.entries()){
+  const w=r.project.wires.find(w=>w.id===id);
+  assert.equal(w.harness.fromRouting,'orthogonal');
+  assert.deepEqual(w.harness.toPoints,[{type:'waypoint',x:680+15*i+dx,y:95}]);
+  assert.equal(w.breakerAmps,40);
+  assert.equal(w.bankBreakout,undefined);
+ }
+ const {renderTrunkSVG}=await import('../dist/harness-ui.js');
+ assert.equal((renderTrunkSVG(r.project,copy,null).match(/<polyline /g)||[]).length,4);
+ assert.doesNotThrow(()=>validateProject(r.project,library));
+ const older=structuredClone(r.project);
+ older.trunks=older.trunks.filter(t=>t.id!==copy.id);
+ older.parts=older.parts.filter(p=>p.id!==a.id);
+ for(const id of copy.wireIds){
+  const w=older.wires.find(w=>w.id===id);
+  w.bankBreakout={bank:b.id,port:w.harness.slot+'-in',direction:'to',points:w.harness.toPoints,breaks:[]};
+  delete w.harness;
+ }
+ const repaired=completeCopiedTrunks(older,library,{bankIds:[b.id]});
+ assert.equal(repaired.trunks.length,1);
+ assert.doesNotThrow(()=>validateProject(repaired.project,library));
 });
