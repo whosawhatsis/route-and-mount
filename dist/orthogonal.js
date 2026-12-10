@@ -1,11 +1,11 @@
 import {batteryFeed} from './battery-feeds.js?v=3';
 import {eraseRouteLoops} from './route-loops.js';
-import {directConnectorCorner,directConnectorStraight,endpointEscape} from './corner-routing.js?v=27';
+import {directConnectorCorner,directConnectorStraight,endpointEscape} from './corner-routing.js?v=36';
 import {rawDefinition} from './custom-parts.js?v=12';
 import {bankDefinition} from './harness.js?v=49';
-import {harnessWirePieces} from './harness-routing.js?v=35';
+import {harnessWirePieces} from './harness-routing.js?v=50';
 import {bounds,contains,rectangle,transform} from './geometry.js?v=12';
-import {routePlan,roundedRoute,wireSpec} from './routing.js?v=35';
+import {routePlan,roundedRoute,wireSpec} from './routing.js?v=42';
 const EPS=1e-7;
 const equal=(a,b)=>Math.abs(a[0]-b[0])<EPS&&Math.abs(a[1]-b[1])<EPS;
 const norm=d=>{const l=Math.hypot(...(d||[0,0]));return l>EPS?d.map(n=>Math.abs(n/l)<EPS?0:n/l):[0,0];};
@@ -121,25 +121,25 @@ function autorouteHarnesses(input,library,options){
  for(const w of input.wires){if(wanted&&!wanted.has(w.id))continue;const ids=[...mapping].filter(([,m])=>m.id===w.id).map(([id])=>id),failed=ids.filter(id=>!success.has(id));if(failed.length)report.failed.push({id:w.id,reason:failed.map(id=>`${mapping.get(id).section?mapping.get(id).section+' breakout: ':''}${failures.get(id)||'Route was not completed.'}`).join(' ')});else report.routed.push(w.id);}
  return{project,report};
 }
-function gridEscape(end,target,grid,radius,padding,signOverride,extra=0){
+function gridEscape(end,target,grid,radius,padding,signOverride,extra=0,relaxed=false){
  const out=endpointEscape(end.position,end.direction,grid,{lead:Math.max(Math.max(end.edgeDistance,0)+padding,radius+5)+extra,minRadius:radius}),points=out.points.map(p=>[...p]);
  if(points.length===2&&!points[1].every(n=>Math.abs(n/grid-Math.round(n/grid))<1e-6))points.push([...points[1]]);
- if(points.length>2){const escape=points[1],axis=Math.abs(escape[0]/grid-Math.round(escape[0]/grid))<1e-6?1:0,sign=signOverride||Math.sign(target.position[axis]-escape[axis])||1,join=[...escape],distance=Math.max(2*radius+.01,grid);join[axis]=sign>0?Math.ceil((escape[axis]+distance)/grid)*grid:Math.floor((escape[axis]-distance)/grid)*grid;points[2]=join;}
+ if(points.length>2){const escape=points[1],axis=Math.abs(escape[0]/grid-Math.round(escape[0]/grid))<1e-6?1:0,sign=signOverride||Math.sign(target.position[axis]-escape[axis])||1,join=[...escape],distance=relaxed?grid:Math.max(2*radius+.01,grid);join[axis]=sign>0?Math.ceil((escape[axis]+distance)/grid)*grid:Math.floor((escape[axis]-distance)/grid)*grid;points[2]=join;}
  const previous=points.at(-2),join=points.at(-1),direction=norm([join[0]-previous[0],join[1]-previous[1]]);return{points,join,direction,travel:Math.hypot(join[0]-previous[0],join[1]-previous[1]),warnings:out.warnings};
 }
 function routedGridCandidate(a,b,obstacles,settings){
- const {grid,minRadius:radius,clearance:padding}=settings;
+ const {grid,minRadius:radius,clearance:padding,relaxed}=settings;
  const blockers=new Set();
  let last='No clear grid path between connector escapes.';
  const expanded=obstacles.map(o=>box(o,padding));
  const offsets=[[0,0],[1,0],[0,1],[1,1],[2,0],[0,2],[2,1],[1,2],[2,2]];
  for(const [fromStep,toStep] of offsets)
  for(const signs of[[0,0],[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1],[-1,1],[1,-1]]){
-  const from=gridEscape(a,b,grid,radius,padding,signs[0],fromStep*grid),to=gridEscape(b,a,grid,radius,padding,signs[1],toStep*grid);
+  const from=gridEscape(a,b,grid,radius,padding,signs[0],fromStep*grid,relaxed),to=gridEscape(b,a,grid,radius,padding,signs[1],toStep*grid,relaxed);
   let blocked=false;
   for(const [escape,own] of[[from,a.part.id],[to,b.part.id]])for(let i=1;i<escape.points.length;i++){const hit=expanded.find(o=>collides(escape.points[i-1],escape.points[i],[o],i===1?[own]:[]));if(hit){blockers.add(hit.id);blocked=true;break;}}
   if(blocked){last='Connector normal/grid escape is obstructed.';continue;}
-  const core=routeLeg(from.join,to.join,expanded,{...settings,startDirection:from.direction,endDirection:to.direction,fromTravel:from.travel,toTravel:to.travel});if(!core)continue;
+  const core=routeLeg(from.join,to.join,expanded,{...settings,minRadius:relaxed?0:radius,startDirection:from.direction,endDirection:to.direction,fromTravel:from.travel,toTravel:to.travel});if(!core)continue;
   const points=compact([...from.points,...core.slice(1),...to.points.slice(0,-1).reverse()],[from.points[1],to.points[1]]);
   const rounded=roundedRoute(points,radius);if(rounded.violations.length){last='Insufficient room for minimum-radius connector/grid adapters.';continue;}
   return{points,blocked:false,warnings:[...new Set([...from.warnings,...to.warnings])]};
@@ -184,11 +184,11 @@ function simpleRoutes(a,b,obstacles,grid,radius,padding){
  const corner=directConnectorCorner(from,to,f,t,radius);
  if(corner)return[[from,corner,to]];
  const axis=Math.abs(f[1])<EPS?0:Math.abs(f[0])<EPS?1:-1;
- if(axis<0||Math.abs(t[axis])<1-EPS||Math.abs(from[1-axis]-to[1-axis])+EPS<Math.max(grid,2*radius))return[];
+ if(axis<0||Math.abs(t[axis])<1-EPS||Math.abs(from[1-axis]-to[1-axis])<EPS)return[];
  let low=-Infinity,high=Infinity;
  for(const endpoint of [a,b]){
   const sign=Math.sign(endpoint.direction[axis]);
-  const limit=endpoint.position[axis]+sign*Math.max(radius,endpoint.edgeDistance+padding);
+  const limit=endpoint.position[axis]+sign*Math.max(radius+5,endpoint.edgeDistance+padding);
   if(sign>0)low=Math.max(low,limit);
   else high=Math.min(high,limit);
  }
@@ -226,15 +226,18 @@ export function autorouteProject(input,library,options={}){
    const corridors=options.bundle===false?[]:occupied.slice(-24).flatMap(o=>{const spacing=o.halfWidth+halfWidth+1,p=o.a,q=o.b;return Math.abs(p[0]-q[0])<EPS?[[[p[0]-spacing,p[1]],[q[0]-spacing,q[1]]],[[p[0]+spacing,p[1]],[q[0]+spacing,q[1]]]]:[[[p[0],p[1]-spacing],[q[0],q[1]-spacing]],[[p[0],p[1]+spacing],[q[0],q[1]+spacing]]];});
    let result=null,lastReason='No feasible route.';
    const grid=options.grid??12.7,expanded=obstacles.map(o=>box(o,padding));
-   const simple=options.direct?simpleRoutes(a,b,expanded,grid,spec.centerRadius,padding):[];
+   const shortFacingOffset=dot(a.direction,b.direction)<-1+EPS&&Math.abs((b.position[0]-a.position[0])*a.direction[1]-(b.position[1]-a.position[1])*a.direction[0])<2*spec.centerRadius;
+   const simple=options.direct||shortFacingOffset?simpleRoutes(a,b,expanded,grid,spec.centerRadius,padding):[];
    const direct=directConnectorCorner(a.position,b.position,a.direction,b.direction,spec.centerRadius);
    if(!options.direct&&direct)simple.push([a.position,direct,b.position]);
    const clear=points=>points.slice(1).every((p,i)=>!collides(points[i],p,expanded,
     [...(i===0?[a.part.id]:[]),...(i===points.length-2?[b.part.id]:[])]));
    const gridAttempts=[{corridors,occupied:options.bundle===false?[]:occupied,bendPenalty:18},{corridors:[],occupied:[],bendPenalty:55},{corridors:[],occupied:[],bendPenalty:150}];
    const attempts=[...simple.filter(clear).map(points=>({points,warnings:[],blocked:false})),
-    ...gridAttempts,
-    ...(allowedPoint&&batteryFeed(project,w)?gridAttempts.map(attempt=>({...attempt,outsideBoard:true})):[])];
+    ...gridAttempts,...gridAttempts.map(attempt=>({...attempt,relaxed:true}))];
+   if(allowedPoint&&batteryFeed(project,w))attempts.push(
+    ...gridAttempts.map(attempt=>({...attempt,outsideBoard:true})),
+    ...gridAttempts.map(attempt=>({...attempt,outsideBoard:true,relaxed:true})));
    for(const attempt of attempts){
     const withinBoard=attempt.outsideBoard?null:allowedPoint;
     const candidate=attempt.points?attempt:routedGridCandidate(a,b,obstacles,{clearance:padding,grid,...attempt,halfWidth,allowedPoint:withinBoard,minRadius:spec.centerRadius});

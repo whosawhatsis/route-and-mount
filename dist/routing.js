@@ -1,4 +1,4 @@
-import {buildCornerRoute} from './corner-routing.js?v=35';
+import {buildCornerRoute} from './corner-routing.js?v=36';
 const EPS=1e-8;
 const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
 const add=(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s];
@@ -37,6 +37,23 @@ export function roundedRoute(input,radius,{cornerRadii,side='front'}={}){
   const tangent=Math.tan(turn/2),override=cornerRadii?.get(side+':'+b.map(n=>Number(n.toFixed(6))).join(',')),requested=override?.radius??radius,required=override?.required??radius;
   corners[i]={index:indices[i],vertex:b,u,v,turn,sign:Math.sign(cross),tangent,required,trim:requested*tangent};
  }
+ // Two close orthogonal corners are one compound curve. Reserve their
+ // tangency distances on the neighboring straight legs before fitting fillets.
+ const compound=new Map();
+ for(let i=1;i+2<points.length;i++){
+  const a=corners[i],b=corners[i+1];
+  if(!a||!b||Math.abs(a.turn-Math.PI/2)>EPS||Math.abs(b.turn-Math.PI/2)>EPS)continue;
+  const r=Math.max(a.required,b.required,a.trim/a.tangent,b.trim/b.tangent),offset=distance(a.vertex,b.vertex);
+  if(r<EPS||offset>=2*r-EPS)continue;
+  const reverse=a.sign===b.sign;
+  const angle=Math.acos(reverse ? .5+offset/(4*r) : 1-offset/(2*r));
+  const trim=(reverse?2:1)*r*Math.sin(angle);
+  if(trim+(corners[i-1]?.trim??0)>distance(points[i-1],points[i])+EPS||
+     trim+(corners[i+2]?.trim??0)>distance(points[i+1],points[i+2])+EPS)continue;
+  compound.set(i,{a,b,r,angle,trim,reverse});
+  corners[i]={trim};
+  corners[++i]={trim};
+ }
  // Each reduction can only free space on neighboring legs, so a single pass cannot introduce an overlap.
  for(let i=0;i<points.length-1;i++){
   const a=corners[i],b=corners[i+1],sum=(a?.trim??0)+(b?.trim??0),available=distance(points[i],points[i+1]);
@@ -44,15 +61,40 @@ export function roundedRoute(input,radius,{cornerRadii,side='front'}={}){
  }
  let path='M'+xy(points[0]),samples=[[...points[0]]],total=0,last=points[0];
  const line=p=>{if(distance(last,p)>EPS){path+=' L'+xy(p);total+=distance(last,p);samples.push([...p]);last=p;}};
+ const arc=(direction,r,turn,sign)=>{
+  const start=last,center=add(start,[-direction[1]*sign,direction[0]*sign],r);
+  const angle=Math.atan2(start[1]-center[1],start[0]-center[0]);
+  const point=t=>[center[0]+r*Math.cos(angle+sign*t),center[1]+r*Math.sin(angle+sign*t)];
+  const end=point(turn);
+  path+=` A${number(r)} ${number(r)} 0 ${turn>Math.PI?1:0} ${sign>0?1:0} ${xy(end)}`;total+=r*turn;
+  const step=Math.max(.25,Math.min(2,r/8)),count=Math.min(720,Math.max(3,Math.ceil(r*turn/step)));
+  for(let j=1;j<=count;j++)samples.push(j===count?end:point(turn*j/count));
+  last=end;
+  return {center,end};
+ };
  const rendered=[];
  for(let i=1;i<points.length-1;i++){
+  const pair=compound.get(i);
+  if(pair){
+   const {a,b,r,angle,trim,reverse}=pair,start=add(a.vertex,a.u,-trim);
+   const sign=reverse?-a.sign:a.sign,cos=Math.cos(angle),sin=Math.sin(angle)*sign;
+   const tangent=[a.u[0]*cos-a.u[1]*sin,a.u[0]*sin+a.u[1]*cos];
+   line(start);
+   const first=arc(a.u,r,angle,sign);
+   let exit={start:first.end,...arc(tangent,r,reverse?Math.PI+2*angle:angle,-sign)};
+   if(reverse){
+    const start=last,direction=[-a.u[0]*cos-a.u[1]*sin,-a.u[1]*cos+a.u[0]*sin];
+    exit={start,...arc(direction,r,angle,sign)};
+   }
+   rendered.push({...a,trim,radius:r,compound:true,start,...first},
+    {...b,trim,radius:r,compound:true,...exit});
+   i++;continue;
+  }
   const c=corners[i];
   if(!c||c.trim<EPS){line(points[i]);continue;}
-  const r=c.trim/c.tangent,start=add(c.vertex,c.u,-c.trim),end=add(c.vertex,c.v,c.trim),normal=[-c.u[1]*c.sign,c.u[0]*c.sign],center=add(start,normal,r);
-  line(start);path+=` A${number(r)} ${number(r)} 0 0 ${c.sign>0?1:0} ${xy(end)}`;total+=r*c.turn;
-  const angle=Math.atan2(start[1]-center[1],start[0]-center[0]),step=Math.max(.25,Math.min(2,r/8)),count=Math.min(720,Math.max(3,Math.ceil(r*c.turn/step)));
-  for(let j=1;j<=count;j++)samples.push(j===count?[...end]:[center[0]+r*Math.cos(angle+c.sign*c.turn*j/count),center[1]+r*Math.sin(angle+c.sign*c.turn*j/count)]);
-  last=end;rendered.push({...c,radius:r,start,end,center});
+  const r=c.trim/c.tangent,start=add(c.vertex,c.u,-c.trim);
+  line(start);
+  rendered.push({...c,radius:r,start,...arc(c.u,r,c.turn,c.sign)});
   if(r+1e-6<c.required)violations.push({index:c.index,radius:r,required:c.required,reason:'insufficient-space'});
  }
  line(points.at(-1));
