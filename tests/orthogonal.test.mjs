@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {nearestEdgeDirection,orthogonalRoute,autorouteProject,handRouteConflict} from '../dist/orthogonal.js';
+import {nearestEdgeDirection,orthogonalRoute,autorouteProject,handRouteConflict,endpoint} from '../dist/orthogonal.js';
+import {routePlan} from '../dist/routing.js';
 const cardinal=points=>points.slice(1).every((p,i)=>Math.abs(p[0]-points[i][0])<1e-6||Math.abs(p[1]-points[i][1])<1e-6);
 const crosses=(a,b,o)=>Math.abs(a[0]-b[0])<1e-6?a[0]>o.minX&&a[0]<o.maxX&&Math.min(a[1],b[1])<o.maxY&&Math.max(a[1],b[1])>o.minY:a[1]>o.minY&&a[1]<o.maxY&&Math.min(a[0],b[0])<o.maxX&&Math.max(a[0],b[0])>o.minX;
 test('nearest edge normals ignore the schematic top-entry direction',()=>{
@@ -86,4 +87,22 @@ test('facing ports shift the middle segment to the nearest clear grid line when 
  assert.deepEqual(route(),expected);
  [p.wires[0].from,p.wires[0].to]=[p.wires[0].to,p.wires[0].from];
  assert.deepEqual(route(),[...expected].reverse());
+});
+
+test('facing ports with a sub-grid offset get two stored corners and a full-radius S-curve',()=>{
+ const p=project();
+ p.parts=p.parts.filter(part=>part.id!=='obstacle');
+ p.parts[1].y=54;
+ p.wires[0].bendRadius=20;
+ const result=autorouteProject(p,lib,{grid:10,clearance:2,bundle:false});
+ assert.deepEqual(result.report.failed,[]);
+ const wire=result.project.wires[0],a=endpoint(p,lib,wire.from),b=endpoint(p,lib,wire.to);
+ assert.equal(wire.points.length,2);
+ assert.equal(wire.points[0].x,wire.points[1].x);
+ assert.equal(wire.points[0].y,a.position[1]);
+ assert.equal(wire.points[1].y,b.position[1]);
+ const plan=routePlan(wire,a.position,b.position,p.boards,'front','front',{fromDirection:a.direction,toDirection:b.direction,grid:10});
+ assert.deepEqual(plan.violations,[]);
+ assert.equal(plan.runs[0].controlPoints.length,4);
+ assert.equal((plan.runs[0].path.match(/ A/g)||[]).length,2);
 });

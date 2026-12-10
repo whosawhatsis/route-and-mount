@@ -37,6 +37,9 @@ test('dense autoroutes retain straight normal leads, explicit grid controls and 
  const radii=bundleRadiusOverrides(routes,{grid:12.7});
  for(const w of project.wires.filter(w=>routed.has(w.id))){const a=pose(project,w.from),b=pose(project,w.to),base=routePlan(w,a.point,b.point,project.boards,'front','front',{fromDirection:a.direction,toDirection:b.direction}),bundled=routePlan(w,a.point,b.point,project.boards,'front','front',{fromDirection:a.direction,toDirection:b.direction,cornerRadii:radii.get(w.id)});
   assert.deepEqual(bundled.runs[0].controlPoints,base.runs[0].controlPoints,'Bundling must preserve the explicit corners and exit controls');
-  for(const c of bundled.runs[0].corners)if(!radii.get(w.id)?.has('front:'+c.vertex.map(n=>Number(n.toFixed(6))).join(',')))assert.ok(Math.abs(c.radius-base.spec.centerRadius)<1e-5,'Unshared bends retain their own radius');
+  for(const c of bundled.runs[0].corners)if(!radii.get(w.id)?.has('front:'+c.vertex.map(n=>Number(n.toFixed(6))).join(','))){
+   if(c.compound)assert.ok(c.radius>=base.spec.centerRadius-1e-5,'Compound curves honor the larger adjacent radius');
+   else assert.ok(Math.abs(c.radius-base.spec.centerRadius)<1e-5,'Unshared bends retain their own radius');
+  }
  }
 });

@@ -82,3 +82,27 @@ test('Ethernet and CANnect use the 6 AWG jacket geometry regardless of legacy ga
  }
  assert.equal(wireSpec({kind:'can',awg:'22'}).twisted,true);
 });
+
+test('two close opposite turns render as a tangent S-curve at the requested radius',()=>{
+ const points=[[0,0],[50,0],[50,10],[100,10]],saved=structuredClone(points);
+ const route=roundedRoute(points,20);
+ assert.deepEqual(points,saved);
+ assert.deepEqual(route.violations,[]);
+ assert.equal((route.path.match(/ A20 20/g)||[]).length,2);
+ near(route.corners[0].end[1],5);
+ assert.ok(route.samples.every((p,i)=>!i||p[0]>=route.samples[i-1][0]-1e-7));
+ assert.ok(route.samples.every(p=>p[1]>=-1e-7&&p[1]<=10+1e-7));
+ near(route.length,100-40*Math.sin(Math.acos(.75))+40*Math.acos(.75));
+});
+
+test('a tight turnback uses a major arc with tangent lead-ins at full radius',()=>{
+ const points=[[0,0],[50,0],[50,10],[0,10]].map(([x,y])=>[y,-x]);
+ const route=roundedRoute(points,20);
+ assert.deepEqual(route.violations,[]);
+ assert.equal((route.path.match(/ A20 20/g)||[]).length,3);
+ assert.match(route.path,/ A20 20 0 1 1 /);
+ assert.ok(route.samples.some(p=>p[0]<0));
+ assert.ok(route.samples.some(p=>p[0]>10));
+ near(route.samples.at(-2)[0],10);
+ near(route.samples[1][0],0);
+});

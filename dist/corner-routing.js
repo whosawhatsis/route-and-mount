@@ -136,7 +136,12 @@ export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirecti
  for(const c of explicit)appendSpan(c.point,'corner',c.index);
  const reverse=[...to.points].reverse();for(let i=0;i<reverse.length;i++){const p=reverse[i];if(i===0)appendSpan(p,reverse.length===1?'endpoint':'escape',toSaved?toSaved.index:null,'to',reverse[1]?.map((n,j)=>n-p[j]));else add(p,i===reverse.length-1?'endpoint':'escape',null,'to');}
 
- if(!preserveCorners){
+ // Keep the two normal leads of a tight offset. Its intermediate control
+ // span can be shorter than a grid cell because the ports fix both lanes.
+ const tightOffset=points.length===4&&fromSaved&&toSaved&&
+  Math.abs(fromDirection[0]*toDirection[1]-fromDirection[1]*toDirection[0])<EPS&&
+  Math.hypot(points[1][0]-points[2][0],points[1][1]-points[2][1])<2*minRadius;
+ if(!preserveCorners&&!tightOffset){
  collapseShortJogs(points,controls,sourceIndices,grid);
  alignConnectorLead(points,controls,sourceIndices,fromDirection,grid);
  points.reverse();controls.reverse();sourceIndices.reverse();

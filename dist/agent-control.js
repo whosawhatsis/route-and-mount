@@ -9,7 +9,7 @@ import {createConnectorBank,createTrunk,reorderTrunk,detachTrunk,validateHarness
 import {validateProject,rectangle} from './geometry.js?v=51';
 import {definition} from './library.js?v=12';
 import {buildConnections,reassignClassOutputs,connectionClasses} from './connections.js?v=51';
-import {autorouteProject} from './orthogonal.js?v=12';
+import {autorouteProject} from './orthogonal.js?v=54';
 
 const object=v=>v&&typeof v==='object'&&!Array.isArray(v);
 function finite(v,label){if(!Number.isFinite(v)||Math.abs(v)>20000)throw Error(`${label} must be a finite number within ±20,000 mm.`);return v;}
