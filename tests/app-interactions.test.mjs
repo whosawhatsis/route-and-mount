@@ -586,4 +586,26 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.match(canvas.innerHTML,/Front left swerve · 0 pairs/);
  assert.deepEqual(renamed.trunks.find(t=>t.id==='upper-trunk'),beforeReroute.trunks.find(t=>t.id==='upper-trunk'));
 
+
+ // A label can cover the bank mouth, and the matching bank may be on the
+ // opposite face while the canvas is filtered to the front.
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[{op:'move_part',id:'lower-end',side:'back'}]});
+ get('#layer').value='front';
+ for(const fn of get('#layer').listeners.change||[])fn({target:get('#layer')});
+ const beforeCovered=(await window.FIRSTWiring.execute('wiring_get_project')).project;
+ const coveredStart=matingPose(beforeCovered,'lower-start').xy;
+ assert.ok(canvas.innerHTML.lastIndexOf('data-port="trunk" data-part="lower-start"')>
+  canvas.innerHTML.lastIndexOf('data-trunk-label="lower-trunk"'));
+ send('pointerdown',label,...coveredStart);
+ send('pointerup',label,...coveredStart);
+ assert.match(get('#status').textContent,/route trunk corners/);
+ assert.match(get('#inspector').innerHTML,/data-finish-trunk-at="lower-end"/);
+ assert.match(canvas.innerHTML,/class="port valid-target [^"]*" data-port="trunk" data-part="lower-end"/);
+ send('pointerdown',topTrunk,2590,750);
+ const finish=new Element();finish.button=true;finish.dataset.finishTrunkAt='lower-end';
+ for(const fn of get('document').listeners.click||[])await fn({target:finish});
+ const coveredDone=(await window.FIRSTWiring.execute('wiring_get_project')).project;
+ assert.match(get('#status').textContent,/Trunk route updated/);
+ assert.notDeepEqual(coveredDone.trunks.find(t=>t.id===lower.id).points,movedTrunk.points);
+
 });
