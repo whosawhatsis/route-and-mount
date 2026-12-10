@@ -9,7 +9,7 @@ export function trunkPresetPoints(preset={}){const span=preset.points??preset.sh
 export const trunkMapFilename=t=>(String(t.name||t.id).replace(/[^a-z0-9_-]+/gi,'-').slice(0,70)||'trunk')+'-pin-map.csv';
 export function trunkPinMapCSV(p,value){const t=trunkOf(p,value),a=by(p.parts,t.fromBank),b=by(p.parts,t.toBank),quote=s=>'"'+String(s??'').replace(/"/g,'""')+'"';return[['Position','Slot','Circuit','Kind','AWG','Breaker A','Bank A','Bank B','Contacts','Connector'],...t.wireIds.map((id,i)=>{const w=by(p.wires,id),s=a.bank.slots[i];return[i+1,s.id,w.name||id,w.kind,w.awg,w.breakerAmps||'',a.name,b.name,w.kind==='power'?'+ / -':'CAN H / CAN L',s.connector||'powerpole'];})].map(row=>row.map(quote).join(',')).join('\r\n');}
 export function renderTrunkList(project,selected,fmt=fmtDefault){return(project.trunks||[]).map(t=>`<button class="harness-list-item ${selected?.kind==='trunk'&&selected.id===t.id?'active':''}" data-choose-trunk="${esc(t.id)}"><strong>${esc(t.name)}</strong><span>${t.wireIds.length} pairs · ${t.lengthMM===null?'length unknown':esc(fmt(t.lengthMM))}</span></button>`).join('')||'<p class="muted">No removable trunks yet. Group circuits between two connector banks to keep their connector order together.</p>';}
-export function trunkInspector(project,value,fmt=fmtDefault){const t=trunkOf(project,value);if(!t)return'';const a=by(project.parts,t.fromBank),b=by(project.parts,t.toBank),route=trunkRoute(project,t);return`<h2>${esc(t.name)}</h2><p class="muted">Removable cable assembly · ${t.wireIds.length} ordered pairs</p><p>${esc(a.name)} → ${esc(b.name)}</p><p>Physical trunk: <strong>${t.lengthMM===null?'Unknown':esc(fmt(t.lengthMM))}</strong><br>Assembly slack: ${esc(fmt(t.slack||0))}</p><p class="muted">Three separate assemblies: source breakout, removable trunk, destination breakout. Physical trunk length is independent of the drawing.</p><p>Minimum trunk bend radius: <strong>${esc(fmt(route.spec.minRadius))}</strong> · ${route.spec.assumedRadius?(route.spec.inline?'largest member-wire minimum; lane width adds to the centerline radius':'planning assumption: six cable diameters or at least 30 mm'):'configured minimum, bounded by the largest member-wire minimum'}. Cable diameter: ${esc(fmt(route.spec.diameter))}.</p><p class="muted">Drag corner handles; midpoint adds a corner; double-click removes a corner. Endpoint escape adapters are generated and locked.</p>${route.warnings.length?`<p class="error">${route.warnings.map(esc).join('<br>')}</p>`:''}<div class="actions"><button data-route-trunk-from="${esc(t.fromBank)}">Reroute from ${esc(a.name)}</button><button data-route-trunk-from="${esc(t.toBank)}">Reroute from ${esc(b.name)}</button><button data-clear-trunk-points="${esc(t.id)}">Clear trunk corners</button></div><table class="harness-map"><thead><tr><th>Slot</th><th>Circuit</th><th>Pair</th></tr></thead><tbody>${t.wireIds.map((id,i)=>{const w=by(project.wires,id);return`<tr><td>${esc(a.bank.slots[i].id)}</td><td>${esc(w.name||id)}</td><td>${w.kind==='can'?'CAN H/L':'+/−'} · ${esc(w.awg)} AWG${w.breakerAmps?' · '+esc(w.breakerAmps)+' A':''}</td></tr>`;}).join('')}</tbody></table><div class="actions"><button data-edit-trunk="${esc(t.id)}">Edit trunk / order</button><button data-download-trunk="${esc(t.id)}">Download pin map</button><button data-detach-trunk="${esc(t.id)}">Ungroup trunk into wires</button></div>`;}
+export function trunkInspector(project,value,fmt=fmtDefault){const t=trunkOf(project,value);if(!t)return'';const a=by(project.parts,t.fromBank),b=by(project.parts,t.toBank),route=trunkRoute(project,t);return`<h2>Trunk</h2><label class="field">Name<input data-field="name" maxlength="120" value="${esc(t.name)}"></label><p class="muted">Removable cable assembly · ${t.wireIds.length} ordered pairs</p><p>${esc(a.name)} → ${esc(b.name)}</p><p>Physical trunk: <strong>${t.lengthMM===null?'Unknown':esc(fmt(t.lengthMM))}</strong><br>Assembly slack: ${esc(fmt(t.slack||0))}</p><p class="muted">Three separate assemblies: source breakout, removable trunk, destination breakout. Physical trunk length is independent of the drawing.</p><p>Minimum trunk bend radius: <strong>${esc(fmt(route.spec.minRadius))}</strong> · ${route.spec.assumedRadius?(route.spec.inline?'largest member-wire minimum; lane width adds to the centerline radius':'planning assumption: six cable diameters or at least 30 mm'):'configured minimum, bounded by the largest member-wire minimum'}. Cable diameter: ${esc(fmt(route.spec.diameter))}.</p><p class="muted">Drag corner handles; midpoint adds a corner; double-click removes a corner. Endpoint escape adapters are generated and locked.</p>${route.warnings.length?`<p class="error">${route.warnings.map(esc).join('<br>')}</p>`:''}<div class="actions"><button data-route-trunk-from="${esc(t.fromBank)}">Reroute from ${esc(a.name)}</button><button data-route-trunk-from="${esc(t.toBank)}">Reroute from ${esc(b.name)}</button><button data-clear-trunk-points="${esc(t.id)}">Clear trunk corners</button></div><table class="harness-map"><thead><tr><th>Slot</th><th>Circuit</th><th>Pair</th></tr></thead><tbody>${t.wireIds.map((id,i)=>{const w=by(project.wires,id);return`<tr><td>${esc(a.bank.slots[i].id)}</td><td>${esc(w.name||id)}</td><td>${w.kind==='can'?'CAN H/L':'+/−'} · ${esc(w.awg)} AWG${w.breakerAmps?' · '+esc(w.breakerAmps)+' A':''}</td></tr>`;}).join('')}</tbody></table><div class="actions"><button data-edit-trunk="${esc(t.id)}">Edit trunk / order</button><button data-download-trunk="${esc(t.id)}">Download pin map</button><button data-detach-trunk="${esc(t.id)}">Ungroup trunk into wires</button></div>`;}
 export function renderBankArt(def,part){
  if(part.bank.connectionType==='zip-tie'){
   const vertical=def.housingVertical,x=vertical?def.w/2:def.w,y=vertical?def.h:def.h/2;
@@ -76,10 +76,48 @@ export function trunkRoute(project,value,{grid=project.gridSpacing??12.7}={}){
  const route=buildCornerRoute(a.xy,b.xy,nodes,{fromDirection:straight?undefined:a.dir,toDirection:straight?undefined:b.dir,grid,minRadius:spec.centerRadius,fromClearance:ends[0].bank.connectionType==='powerpole'?5:0,toClearance:ends[1].bank.connectionType==='powerpole'?5:0,pruneLoops:!(t.breaks||[]).length}),curve=roundedRoute(route.controlPoints,spec.centerRadius),violations=[...route.invalidSegments,...curve.violations],warnings=[...route.warnings];
  if(curve.violations.length)warnings.push('Some trunk corners have insufficient space for the minimum cable bend radius.');
  const logical=[a.xy,...nodes,b.xy],breakMarkers=(t.breaks||[]).flatMap(i=>{const x=logical[i],y=logical[i+1];return x&&y?[{index:i,point:[(x[0]+y[0])/2,(x[1]+y[1])/2]}]:[];});
- return{...route,curve,spec,members,conductors,violations,warnings:[...new Set(warnings)],breakMarkers};
+ return{...route,curve,spec,members,conductors,tied:ends.some(bank=>bank.bank.connectionType==='zip-tie'),violations,warnings:[...new Set(warnings)],breakMarkers};
 }
-export function renderTrunkSVG(project,value,selected,fmt=fmtDefault){const t=trunkOf(project,value);if(!t)return'';const route=trunkRoute(project,t),width=route.spec.diameter,curve=route.curve;try{const middle=curve.samples[Math.floor(curve.samples.length/2)],active=selected?.kind==='trunk'&&selected.id===t.id;const a=by(project.parts,t.fromBank),b=by(project.parts,t.toBank);
- const tied=[a,b].some(bank=>bank.bank.connectionType==='zip-tie');
+function labelSegments(samples){
+ const legs=[];let length=0;
+ for(let i=1;i<samples.length;i++){
+  const a=samples[i-1],b=samples[i],dx=b[0]-a[0],dy=b[1]-a[1],span=Math.hypot(dx,dy);
+  if(!span)continue;
+  legs.push({a,dx,dy,span,start:length});length+=span;
+ }
+ return{legs,length};
+}
+export function trunkLabelPlacement(route,point){
+ const {legs,length}=labelSegments(route.curve.samples);
+ let best=null,distance=Infinity;
+ for(const {a,dx,dy,span,start} of legs){
+  const x=point[0]-a[0],y=point[1]-a[1];
+  const t=Math.max(0,Math.min(1,(x*dx+y*dy)/(span*span)));
+  const px=x-dx*t,py=y-dy*t,gap=Math.hypot(px,py);
+  if(gap>=distance)continue;
+  distance=gap;best={fraction:(start+t*span)/length,offset:Math.max(-10000,Math.min(10000,(dx*py-dy*px)/span))};
+ }
+ return best;
+}
+export function trunkLabelAnchor(route,position){
+ const {legs,length}=labelSegments(route.curve.samples);
+ if(!legs.length)return route.curve.samples[0]??[0,0];
+ const station=length*(position?.fraction??.5),leg=legs.find(l=>station<=l.start+l.span)??legs.at(-1);
+ const t=(station-leg.start)/leg.span,x=leg.a[0]+t*leg.dx,y=leg.a[1]+t*leg.dy;
+ if(!position)return[x,y-route.spec.diameter/2-15];
+ return[x-leg.dy*position.offset/leg.span,y+leg.dx*position.offset/leg.span];
+}
+export function renderTrunkLabelSVG(t,route,selected,fmt=fmtDefault){
+ const [x,y]=trunkLabelAnchor(route,t.labelPosition),active=selected?.kind==='trunk'&&selected.id===t.id;
+ const caption=`${t.name} · ${t.wireIds.length} pairs`,estimated=caption.length*2.9,width=Math.max(134,Math.min(340,estimated+14));
+ const detail=route.tied?'Secured bundle · '+fmt(route.curve.length):'Schematic removable · '+(t.lengthMM===null?'// length unknown':fmt(t.lengthMM));
+ return `<g data-trunk-label="${esc(t.id)}" data-trunk="${esc(t.id)}" transform="translate(${x} ${y})" style="cursor:grab">
+  <title>Drag the label. Edit the name in the trunk inspector.</title>
+  <rect x="${-width/2}" y="-13" width="${width}" height="27" rx="4" fill="#14212e" stroke="${active?'#8bdcc2':'#708295'}"/>
+  <text text-anchor="middle" y="-2" fill="#e6edf4" font-size="5"${estimated>width-14?` textLength="${width-14}" lengthAdjust="spacingAndGlyphs"`:''}>${esc(caption)}</text>
+  <text text-anchor="middle" y="7" fill="#aebfce" font-size="4.3">${esc(detail)}</text></g>`;
+}
+export function renderTrunkSVG(project,value,selected,fmt=fmtDefault,{route,label=true}={}){const t=trunkOf(project,value);if(!t)return'';route??=trunkRoute(project,t);const width=route.spec.diameter,curve=route.curve;try{const active=selected?.kind==='trunk'&&selected.id===t.id;const a=by(project.parts,t.fromBank),b=by(project.parts,t.toBank);
  const fromPins=t.wireIds.flatMap((_,i)=>powerpoleContacts(project,a,a.bank.slots[i].id,'trunk'));
  const toPins=t.wireIds.flatMap((_,i)=>powerpoleContacts(project,b,b.bank.slots[i].id,'trunk'));
  const fromDirection=matingPose(project,a.id).dir,toDirection=matingPose(project,b.id).dir;
@@ -112,7 +150,7 @@ export function renderTrunkSVG(project,value,selected,fmt=fmtDefault){const t=tr
   return member.colors.map((color,i)=>strand(twist.traces[index(i)],0,color,member.od));
  });
  if(route.spec.inline)strands.sort((a,b)=>Number(a.color==='#ed625e')-Number(b.color==='#ed625e'));
- return`<g data-trunk="${esc(t.id)}" class="trunk-assembly"><path d="${jacket}" fill="none" stroke="${active?'#8bdcc2':'#56697b'}" stroke-width="${width+2}" stroke-linecap="round"/><path d="${jacket}" fill="none" stroke="#273646" stroke-width="${width}" stroke-linecap="round"/>${strands.map(s=>s.svg).join('')}${crossings.join('')}<path d="${curve.path}" fill="none" stroke="transparent" stroke-width="${Math.max(width+8,16)}" pointer-events="stroke"/>${route.breakMarkers.map(m=>`<g class="trunk-break" transform="translate(${m.point[0]},${m.point[1]})"><path d="M-5-7L-1 7M1-7L5 7" stroke="#e9bf65" stroke-width="2"/><title>Schematic length break; physical trunk length is independent</title></g>`).join('')}<g transform="translate(${middle[0]},${middle[1]-width/2-15})"><rect x="-67" y="-13" width="134" height="27" rx="4" fill="#14212e" stroke="${active?'#8bdcc2':'#708295'}"/><text text-anchor="middle" y="-2" fill="#e6edf4" font-size="5">${esc(t.name)} · ${t.wireIds.length} pairs</text><text text-anchor="middle" y="7" fill="#aebfce" font-size="4.3">${tied?'Secured bundle · '+esc(fmt(curve.length)):'Schematic removable · '+(t.lengthMM===null?'// length unknown':esc(fmt(t.lengthMM)))}</text></g></g>`;}catch{
+ return`<g data-trunk="${esc(t.id)}" class="trunk-assembly"><path d="${jacket}" fill="none" stroke="${active?'#8bdcc2':'#56697b'}" stroke-width="${width+2}" stroke-linecap="round"/><path d="${jacket}" fill="none" stroke="#273646" stroke-width="${width}" stroke-linecap="round"/>${strands.map(s=>s.svg).join('')}${crossings.join('')}<path d="${curve.path}" fill="none" stroke="transparent" stroke-width="${Math.max(width+8,16)}" pointer-events="stroke"/>${route.breakMarkers.map(m=>`<g class="trunk-break" transform="translate(${m.point[0]},${m.point[1]})"><path d="M-5-7L-1 7M1-7L5 7" stroke="#e9bf65" stroke-width="2"/><title>Schematic length break; physical trunk length is independent</title></g>`).join('')}${label?renderTrunkLabelSVG(t,route,selected,fmt):''}</g>`;}catch{
   return `<g data-trunk="${esc(t.id)}" class="trunk-assembly"><title>${esc(t.name)} · Contact detail unavailable</title><path d="${curve.path}" fill="none" stroke="#8bdcc2" stroke-width="${width}" stroke-linecap="round"/></g>`;
  }}
 export function installHarnessUI(api){
