@@ -1,9 +1,9 @@
 import {applyBatteryFeed,batteryFeed,batteryConnectorGauges} from './battery-feeds.js?v=3';
-import {bundleRadiusOverrides} from './bundle-radius.js?v=50';
+import {bundleRadiusOverrides} from './bundle-radius.js?v=51';
 import {leadBundleGeometry} from './lead-bundling.js?v=42';
 import {replacementPorts,replacePart} from './replace-part.js?v=38';
 import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector,reshapeInlineConnector,changeBundlePointType,syncBundlePoints} from './inline-bundles.js?v=51';
-import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=50';
+import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=51';
 import {minimumGauge,gaugeAllowed,selectFuse,protectionType,fuseAppearance} from './fuse-rules.js?v=12';
 import {moveWireEnd,relocateWireEnd,terminationError,endpointOccupants} from './endpoint-editing.js?v=53';
 import {conductorTrace} from './conductor-geometry.js?v=49';
@@ -28,7 +28,7 @@ import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbo
 import {prepopulatePower} from './power-policies.js?v=12';
 import {library,kinds,demo,definition} from './library.js?v=53';
 import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=53';
-import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=42';
+import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=43';
 import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogonal.js?v=54';
 import {renderComponentArt} from './component-art.js?v=39';
 import {makeExample} from './examples.js?v=13';
@@ -65,7 +65,7 @@ function portDirection(end){const p=partBy(end.part),d=definition(p),t=d.ports.f
 function pending(w){return !portPosition(w.from)||!portPosition(w.to);}
 function rawPlan(w,cornerRadii){if(w.routeFailed&&!w.points?.length&&!w.harness&&!w.bankBreakout)return{runs:[],segments:[],violations:[],spec:wireSpec(w),unknown:true,knownLength:0,unrouted:true};if(w.bankBreakout){const e=routeEditor(w);if(portPosition(e.from)&&portPosition(e.to)){const p=routePlan(e,portPosition(e.from),portPosition(e.to),project.boards,partBy(e.from.part).side||'front',partBy(e.to.part).side||'front',{fromDirection:portDirection(e.from),toDirection:portDirection(e.to),grid:Number($('#grid').value),cornerRadii});p.unknown=true;p.runs.forEach(r=>{r.fromEndpoint=e.from;r.toEndpoint=e.to;r.pointCount=e.points.length;});return p;}}if(w.harness&&!pending(w))return harnessRoutePlan(project,w,library,{cornerRadii,grid:Number($('#grid').value)});if(pending(w))return{runs:[],segments:[],violations:[],spec:wireSpec(w),unknown:true,knownLength:0,pending:true};return routePlan(w,portPosition(w.from),portPosition(w.to),project.boards,partBy(w.from.part).side||'front',partBy(w.to.part).side||'front',{fromDirection:portDirection(w.from),toDirection:portDirection(w.to),grid:Number($('#grid').value),cornerRadii});}
 function unbundledPlan(w){return rawPlan(w);}
-function plan(w){const original=unbundledPlan(w);if(!routingBundles.length||!original.runs.length)return original;let delta=0;const p={...original,runs:original.runs.map(run=>{const laneRadii=new Map(),controls=rectilinearLanes(w.id,run.controlPoints||run.points,routingBundles,{side:run.side,referenceRoutes:routingReferences,sharedRadii:sharedBendRadii.get(w.id),laneRadii});if(controls.length>1008)return run;const lane=eraseRouteLoops(controls.map(point=>({point})),{preserveStart:true,preserveEnd:true}).entries.map(e=>e.point);const curve=roundedRoute(lane,original.spec.centerRadius,{cornerRadii:laneRadii,side:run.side});delta+=curve.length-run.length;return{...run,...curve,laneControls:lane,controls:run.controls,controlPoints:run.controlPoints,sourceIndices:run.sourceIndices,routingWarnings:[...(run.routingWarnings||[]),...curve.violations.map(()=> 'Bundle needs more room for its minimum-radius rectilinear lane corners.')]};})};p.knownLength+=delta;return p;}
+function plan(w){const original=unbundledPlan(w);if(!routingBundles.length||!original.runs.length)return original;let delta=0;const p={...original,runs:original.runs.map(run=>{const laneRadii=new Map(),controls=rectilinearLanes(w.id,run.controlPoints||run.points,routingBundles,{side:run.side,referenceRoutes:routingReferences,sharedRadii:sharedBendRadii.get(w.id),laneRadii,minimumRadius:original.spec.centerRadius});if(controls.length>1008)return run;const lane=eraseRouteLoops(controls.map(point=>({point})),{preserveStart:true,preserveEnd:true}).entries.map(e=>e.point);const curve=roundedRoute(lane,original.spec.centerRadius,{cornerRadii:laneRadii,side:run.side});delta+=curve.length-run.length;return{...run,...curve,laneControls:lane,controls:run.controls,controlPoints:run.controlPoints,sourceIndices:run.sourceIndices,routingWarnings:[...(run.routingWarnings||[]),...curve.violations.map(()=> 'Bundle needs more room for its minimum-radius rectilinear lane corners.')]};})};p.knownLength+=delta;p.violations=p.runs.flatMap(run=>run.violations);return p;}
 function lengthLabel(w){if(w.routeFailed&&!w.points?.length&&!w.harness&&!w.bankBreakout)return 'Unrouted · hand routing required';if(w.bankBreakout)return 'Copied breakout · new trunk required';if(pending(w))return 'Unassigned output · autoroute to assign';const p=plan(w);return (p.unknown?'Known runs: ':'Plan: ')+fmt(p.knownLength)+(p.unknown?' + unknown':'');}
 function sideClass(side){return side==='back'?'back-side':'';}
 function sideOpacity(side){return layer==='both'||layer===side?1:.16;}

@@ -34,7 +34,7 @@ export function roundedRoute(input,radius,{cornerRadii,side='front'}={}){
   const a=points[i-1],b=points[i],c=points[i+1],u=unit(a,b),v=unit(b,c),dot=Math.max(-1,Math.min(1,u[0]*v[0]+u[1]*v[1])),turn=Math.acos(dot),cross=u[0]*v[1]-u[1]*v[0];
   if(turn<EPS)continue;
   if(Math.PI-turn<1e-6){violations.push({index:indices[i],radius:0,required:radius,reason:'u-turn'});continue;}
-  const tangent=Math.tan(turn/2),override=cornerRadii?.get(side+':'+b.map(n=>Number(n.toFixed(6))).join(',')),requested=override?.radius??radius,required=override?.required??radius;
+  const tangent=Math.tan(turn/2),override=cornerRadii?.get(side+':'+b.map(n=>Number(n.toFixed(6))).join(',')),required=Math.max(radius,override?.required??radius),requested=Math.max(radius,override?.radius??radius);
   corners[i]={index:indices[i],vertex:b,u,v,turn,sign:Math.sign(cross),tangent,required,trim:requested*tangent};
  }
  // Two close orthogonal corners are one compound curve. Reserve their
@@ -57,7 +57,18 @@ export function roundedRoute(input,radius,{cornerRadii,side='front'}={}){
  // Each reduction can only free space on neighboring legs, so a single pass cannot introduce an overlap.
  for(let i=0;i<points.length-1;i++){
   const a=corners[i],b=corners[i+1],sum=(a?.trim??0)+(b?.trim??0),available=distance(points[i],points[i+1]);
-  if(sum>available&&sum>EPS){const ratio=available/sum;if(a)a.trim*=ratio;if(b)b.trim*=ratio;}
+  if(sum<=available||sum<=EPS)continue;
+  const minTrim=c=>c?Math.min(c.trim,c.tangent===undefined?c.trim:c.required*c.tangent):0;
+  const minA=minTrim(a),minB=minTrim(b),minimum=minA+minB;
+  if(minimum<=available){
+   const excessFraction=(available-minimum)/(sum-minimum);
+   if(a)a.trim=minA+(a.trim-minA)*excessFraction;
+   if(b)b.trim=minB+(b.trim-minB)*excessFraction;
+  }else{
+   const ratio=available/minimum;
+   if(a)a.trim=minA*ratio;
+   if(b)b.trim=minB*ratio;
+  }
  }
  let path='M'+xy(points[0]),samples=[[...points[0]]],total=0,last=points[0];
  const line=p=>{if(distance(last,p)>EPS){path+=' L'+xy(p);total+=distance(last,p);samples.push([...p]);last=p;}};

@@ -52,3 +52,20 @@ test('thin and thick wires follow concentric arcs around the same shared corner'
  assert.ok(Math.abs(Math.abs(bends[0].radius-bends[1].radius)-6.1)<1e-6);
  assert.equal(curves[1].corners[0].radius,routes[1].radius,'an unshared corner keeps its own radius');
 });
+
+test('an inside Ethernet lane keeps its radius beside a shorter thin-wire bend',async()=>{
+ const {bundleRadiusOverrides}=await import('../dist/bundle-radius.js');
+ const {roundedRoute}=await import('../dist/routing.js');
+ const thin={wireId:'thin',side:'front',width:3,radius:5,points:[[70,-55],[70,0],[100,0],[100,22],[150,22]]};
+ const cable={wireId:'ethernet',side:'front',width:6,radius:24,points:[[0,-90],[0,0],[100,0],[100,100],[190,100]]};
+ const routes=[thin,cable],bundles=findWireBundles(routes),shared=bundleRadiusOverrides(routes,{bundles});
+ assert.ok(shared.get(cable.wireId).get('front:100,0').radius<cable.radius);
+ const laneRadii=new Map();
+ const points=rectilinearLanes(cable.wireId,cable.points,bundles,{
+  referenceRoutes:routes,sharedRadii:shared.get(cable.wireId),laneRadii,minimumRadius:cable.radius
+ });
+ const curve=roundedRoute(points,cable.radius,{cornerRadii:laneRadii}),bend=curve.corners[1];
+ assert.ok(bend.vertex[0]<100&&bend.vertex[1]>0,'Ethernet is the inside lane');
+ assert.ok(bend.radius>=cable.radius-1e-6);
+ assert.deepEqual(curve.violations,[]);
+});

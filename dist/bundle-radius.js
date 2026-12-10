@@ -14,6 +14,12 @@ export function bundleRadiusOverrides(routes,{grid,gap=.6,bundles}={}){
 function localCornerRadii(routes,bundles,gap){
  const sites=[],spans=bundles.flatMap(b=>b.sections||[b]);
  for(const route of routes){const points=route.points.filter((p,i,a)=>!i||Math.hypot(p[0]-a[i-1][0],p[1]-a[i-1][1])>EPS);
+  // Inline ties and lane joins can add controls on a straight leg.
+  // Only a change in direction affects the space available to round a bend.
+  for(let i=points.length-2;i>0;i--){
+   const a=points[i-1],p=points[i],b=points[i+1],run=axis(a,p),n=run==='x'?0:1;
+   if(run&&run===axis(p,b)&&(p[n]-a[n])*(b[n]-p[n])>0)points.splice(i,1);
+  }
   for(let i=1;i<points.length-1;i++){const p=points[i],before=axis(points[i-1],p),after=axis(p,points[i+1]);if(!before||!after||before===after)continue;
    const attached=spans.filter(b=>b.side===(route.side||'front')&&b.wireIds.includes(route.wireId)&&b.points.some(q=>near(q,p)));if(!attached.length)continue;
    const legs=[points[i-1],points[i+1]].map(q=>[Math.sign(q[0]-p[0]),Math.sign(q[1]-p[1])].join(',')).sort().join(';');
