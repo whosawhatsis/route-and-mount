@@ -37,7 +37,7 @@ export function powerpoleContacts(project,part,slotId,side){
  const w=part.w??def.w,h=part.h??def.h,angle=part.angle*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
  return slot.pins.map(pin=>{
   let x=(side==='trunk'&&mate.dx?mate.x:pin.x)*w/def.w;
-  const y=(side==='trunk'&&mate.dy?mate.y:pin.y)*h/def.h;
+  let y=(side==='trunk'&&mate.dy?mate.y:pin.y)*h/def.h;
   if(side==='trunk'&&part.inlineConnector&&!part.bank.mated){
    x+=mate.dx*inlineMateDepth*w/def.w;y+=mate.dy*inlineMateDepth*h/def.h;
   }
@@ -77,7 +77,7 @@ export function trunkRoute(project,value,{grid=project.gridSpacing??12.7}={}){
  const logical=[a.xy,...nodes,b.xy],breakMarkers=(t.breaks||[]).flatMap(i=>{const x=logical[i],y=logical[i+1];return x&&y?[{index:i,point:[(x[0]+y[0])/2,(x[1]+y[1])/2]}]:[];});
  return{...route,curve,spec,conductors,violations,warnings:[...new Set(warnings)],breakMarkers};
 }
-export function renderTrunkSVG(project,value,selected,fmt=fmtDefault){const t=trunkOf(project,value);if(!t)return'';try{const route=trunkRoute(project,t),width=route.spec.diameter,curve=route.curve,middle=curve.samples[Math.floor(curve.samples.length/2)],active=selected?.kind==='trunk'&&selected.id===t.id;const a=by(project.parts,t.fromBank),b=by(project.parts,t.toBank);
+export function renderTrunkSVG(project,value,selected,fmt=fmtDefault){const t=trunkOf(project,value);if(!t)return'';const route=trunkRoute(project,t),width=route.spec.diameter,curve=route.curve;try{const middle=curve.samples[Math.floor(curve.samples.length/2)],active=selected?.kind==='trunk'&&selected.id===t.id;const a=by(project.parts,t.fromBank),b=by(project.parts,t.toBank);
  const tied=[a,b].some(bank=>bank.bank.connectionType==='zip-tie');
  const fromPins=t.wireIds.flatMap((_,i)=>powerpoleContacts(project,a,a.bank.slots[i].id,'trunk'));
  const toPins=t.wireIds.flatMap((_,i)=>powerpoleContacts(project,b,b.bank.slots[i].id,'trunk'));
@@ -96,7 +96,9 @@ export function renderTrunkSVG(project,value,selected,fmt=fmtDefault){const t=tr
  });
  if(route.spec.inline)strands=strands.map((svg,i)=>({svg,color:route.conductors[i].color})).sort((a,b)=>
   Number(a.color==='#ed625e')-Number(b.color==='#ed625e')).map(s=>s.svg);
- return`<g data-trunk="${esc(t.id)}" class="trunk-assembly"><path d="${jacket}" fill="none" stroke="${active?'#8bdcc2':'#56697b'}" stroke-width="${width+2}" stroke-linecap="round"/><path d="${jacket}" fill="none" stroke="#273646" stroke-width="${width}" stroke-linecap="round"/>${strands.join('')}<path d="${curve.path}" fill="none" stroke="transparent" stroke-width="${Math.max(width+8,16)}" pointer-events="stroke"/>${route.breakMarkers.map(m=>`<g class="trunk-break" transform="translate(${m.point[0]},${m.point[1]})"><path d="M-5-7L-1 7M1-7L5 7" stroke="#e9bf65" stroke-width="2"/><title>Schematic length break; physical trunk length is independent</title></g>`).join('')}<g transform="translate(${middle[0]},${middle[1]-width/2-15})"><rect x="-67" y="-13" width="134" height="27" rx="4" fill="#14212e" stroke="${active?'#8bdcc2':'#708295'}"/><text text-anchor="middle" y="-2" fill="#e6edf4" font-size="5">${esc(t.name)} · ${t.wireIds.length} pairs</text><text text-anchor="middle" y="7" fill="#aebfce" font-size="4.3">${tied?'Secured bundle · '+esc(fmt(curve.length)):'Schematic removable · '+(t.lengthMM===null?'// length unknown':esc(fmt(t.lengthMM)))}</text></g></g>`;}catch{return'';}}
+ return`<g data-trunk="${esc(t.id)}" class="trunk-assembly"><path d="${jacket}" fill="none" stroke="${active?'#8bdcc2':'#56697b'}" stroke-width="${width+2}" stroke-linecap="round"/><path d="${jacket}" fill="none" stroke="#273646" stroke-width="${width}" stroke-linecap="round"/>${strands.join('')}<path d="${curve.path}" fill="none" stroke="transparent" stroke-width="${Math.max(width+8,16)}" pointer-events="stroke"/>${route.breakMarkers.map(m=>`<g class="trunk-break" transform="translate(${m.point[0]},${m.point[1]})"><path d="M-5-7L-1 7M1-7L5 7" stroke="#e9bf65" stroke-width="2"/><title>Schematic length break; physical trunk length is independent</title></g>`).join('')}<g transform="translate(${middle[0]},${middle[1]-width/2-15})"><rect x="-67" y="-13" width="134" height="27" rx="4" fill="#14212e" stroke="${active?'#8bdcc2':'#708295'}"/><text text-anchor="middle" y="-2" fill="#e6edf4" font-size="5">${esc(t.name)} · ${t.wireIds.length} pairs</text><text text-anchor="middle" y="7" fill="#aebfce" font-size="4.3">${tied?'Secured bundle · '+esc(fmt(curve.length)):'Schematic removable · '+(t.lengthMM===null?'// length unknown':esc(fmt(t.lengthMM)))}</text></g></g>`;}catch{
+  return `<g data-trunk="${esc(t.id)}" class="trunk-assembly"><title>${esc(t.name)} · Contact detail unavailable</title><path d="${curve.path}" fill="none" stroke="#8bdcc2" stroke-width="${width}" stroke-linecap="round"/></g>`;
+ }}
 export function installHarnessUI(api){
  if(document.getElementById('harness-dialog'))throw Error('Harness UI is already installed.');
  const dialog=document.createElement('dialog');dialog.id='harness-dialog';dialog.className='wide-dialog harness-dialog';document.body.append(dialog);let mode='bank',editing=null,order=[],trunkPreset={};
