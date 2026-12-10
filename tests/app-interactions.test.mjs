@@ -339,12 +339,47 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const lead=(powered.project||powered).wires.find(w=>w.from.part===battery.id&&w.to.part==='breaker-1');
  assert.equal(lead?.construction,'single');
  clickPort(battery.id,'positive');
- assert.match(get('#status').textContent,/Breaker end picked up/);
+ assert.match(get('#status').textContent,/Opposite feed end picked up/);
  assert.equal(targetClasses('breaker-1','in'),'valid-target');
  assert.equal(targetClasses('breaker-1','out'),'invalid-target');
  assert.equal(targetClasses('route-check-a',pairPort),'invalid-target');
  assert.equal(targetClasses(source.id,'battery-positive'),'invalid-target');
  for(const fn of get('document').listeners.keydown||[])fn({key:'Escape',target:new Element(),preventDefault(){}});
+
+ clickPort('breaker-1','in');
+ assert.equal(targetClasses(battery.id,'positive'),'valid-target');
+ assert.equal(targetClasses('breaker-1','out'),'invalid-target');
+ for(const fn of get('document').listeners.keydown||[])fn({key:'Escape',target:new Element(),preventDefault(){}});
+
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[
+  {op:'remove_wire',id:lead.id},
+  {op:'add_part',id:'retry-breaker',type:'catalog-120a-main-breaker-153120',board:'route-check-board',x:850,y:325},
+  {op:'add_part',id:'blocked-breaker-exit',type:'ethernet-switch',board:'route-check-board',x:820,y:310}
+ ]});
+ clickPort(battery.id,'positive');
+ clickPort('retry-breaker','in');
+ const failedState=await window.FIRSTWiring.execute('wiring_get_project');
+ const failedLead=failedState.project.wires.find(w=>w.from.part===battery.id&&w.to.part==='retry-breaker');
+ assert.equal(failedLead?.routeFailed,true);
+ assert.deepEqual(failedLead.points,[]);
+ const dotted=new Element();dotted.dataset.wire=failedLead.id;
+ for(const fn of canvas.listeners.contextmenu||[])fn({...event,target:dotted});
+ const deleteDotted=get('#canvas-menu').children.find(button=>button.textContent==='Remove unrouted connection');
+ assert.ok(deleteDotted);
+ for(const fn of deleteDotted.listeners.click||[])await fn();
+ const removed=await window.FIRSTWiring.execute('wiring_get_project');
+ assert.ok(!removed.project.wires.some(w=>w.id===failedLead.id));
+ for(const fn of get('document').listeners.keydown||[])fn({key:'z',metaKey:true,target:new Element(),preventDefault(){}});
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[{op:'remove_part',id:'blocked-breaker-exit'}]});
+ clickPort('retry-breaker','in');
+ assert.equal(targetClasses(battery.id,'positive'),'valid-target');
+ assert.equal(targetClasses('retry-breaker','out'),'invalid-target');
+ clickPort(battery.id,'positive');
+ const retried=await window.FIRSTWiring.execute('wiring_get_project');
+ const routed=retried.project.wires.find(w=>w.id===failedLead.id);
+ assert.equal(routed.routeFailed,undefined,routed.routeDiagnostic);
+ assert.equal(routed.routing,'orthogonal');
+ assert.doesNotMatch(canvas.innerHTML,new RegExp(`data-wire="${failedLead.id}" class="wire-group unrouted-wire"`));
 
  get('#appearance').value='boxes';
 

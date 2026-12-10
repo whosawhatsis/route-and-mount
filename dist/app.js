@@ -539,7 +539,24 @@ function setTab(name){tab=name;for(const button of document.querySelectorAll('[d
 function setTool(name){if(pickupRollback){project=pickupRollback;pickupRollback=null;}tool=name;placing=null;draft=null;viaMode=false;reconnecting=null;renderLibrary();renderCanvas();}
 function choose(kind,id){selected={kind,id};wireSection='from';render();}
 function pointer(event){const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(svg.getScreenCTM().inverse());return[p.x,p.y];}
-function startPort(part,port){placing=null;const p=partBy(part),t=definition(p).ports.find(p=>p.id===port);if(t.protocol==='trunk'){routeTrunkPort(part);return;}if(draft?.trunk){toast('Finish the trunk at another combined connector.');return;}if(t.unresolved){toast('This is a retired schematic anchor. Reconnect the route to a real connector.');return;}if(reconnecting){try{const result=pickupRollback?movePendingEnd({part,port}):moveWireEnd(project,library,{wireId:reconnecting.wire,end:reconnecting.end,target:{part,port}});if(!pickupRollback)snapshot();project=result.project;reconnecting=result.pickedUp;if(!reconnecting)pickupRollback=null;selected={kind:'wire',id:reconnecting?.wire||selected?.id};if(!reconnecting)tool='select';update();status(reconnecting?'Connected. Displaced wire end picked up; choose another highlighted port.':'Wire end moved; fuse and route corners retained.');}catch(error){toast(error.message);}return;}if(!draft){draft={from:{part,port},kind:t.kind,construction:t.conductors===1?'single':t.conductors===3?'triple':undefined,awg:batteryConnectorGauges[p.type]||kinds[t.kind].awg,...(t.protocol==='cannect'?{cable:{protocol:'cannect'}}:{}),side:p.side||'front',posture:Math.abs(portDirection({part,port})[0])>.5?'vertical-first':'horizontal-first',points:[]};status(`Routing ${kinds[t.kind].label}: choose a destination port.`);}else{
+function startPort(part,port){placing=null;const p=partBy(part),t=definition(p).ports.find(p=>p.id===port);if(t.protocol==='trunk'){routeTrunkPort(part);return;}if(draft?.trunk){toast('Finish the trunk at another combined connector.');return;}if(t.unresolved){toast('This is a retired schematic anchor. Reconnect the route to a real connector.');return;}if(reconnecting){
+ try{
+  const wireId=reconnecting.wire,target={part,port};
+  const result=pickupRollback?movePendingEnd(target):moveWireEnd(project,library,{wireId,end:reconnecting.end,target});
+  if(!pickupRollback)snapshot();
+  project=result.project;
+  const wire=wireBy(wireId),retry=wire.routeFailed&&!wire.points?.length&&!wire.harness&&!wire.bankBreakout;
+  const routed=retry?routeNewWire(wire):wire;
+  if(retry)project.wires[project.wires.indexOf(wire)]=routed;
+  reconnecting=result.pickedUp;
+  if(!reconnecting){pickupRollback=null;tool='select';}
+  selected={kind:'wire',id:reconnecting?.wire||wireId};update();
+  if(reconnecting)status('Connected. Displaced wire end picked up; choose another highlighted port.');
+  else if(routed.routeFailed)status('Connection is unrouted. '+routed.routeDiagnostic);
+  else status(retry?'Wire routed. Drag corners to adjust it.':'Wire end moved; fuse and route corners retained.');
+ }catch(error){toast(error.message);}
+ return;
+}if(!draft){draft={from:{part,port},kind:t.kind,construction:t.conductors===1?'single':t.conductors===3?'triple':undefined,awg:batteryConnectorGauges[p.type]||kinds[t.kind].awg,...(t.protocol==='cannect'?{cable:{protocol:'cannect'}}:{}),side:p.side||'front',posture:Math.abs(portDirection({part,port})[0])>.5?'vertical-first':'horizontal-first',points:[]};status(`Routing ${kinds[t.kind].label}: choose a destination port.`);}else{
  if(draft.from.part===part&&draft.from.port===port)return;
  const sourcePort=definition(partBy(draft.from.part)).ports.find(p=>p.id===draft.from.port);const error=terminationError(project,library,draft,'to',{part,port});if(error){toast(error);return;}
  const protectionError=manualFeedOutputError(draft.from,{part,port});if(protectionError){toast(protectionError);return;}
@@ -574,9 +591,9 @@ function activateCanvasPort(end){
  const w=linked.find(w=>w.id===selected?.id)||linked[0];
  setTool('select');selected={kind:'wire',id:w.id};
  const clicked=w.from.part===end.part&&w.from.port===end.port?'from':'to';
- const batteryPositive=batteryConnectorGauges[component.type]&&end.port==='positive';
- reconnecting={wire:w.id,end:batteryPositive?(clicked==='from'?'to':'from'):clicked};
- render();status(batteryPositive?'Breaker end picked up. Choose a highlighted LINE terminal; Esc cancels.':'Wire end picked up. Click a highlighted port; Esc cancels.');
+ const fixedFeed=batteryFeed(project,w);
+ reconnecting={wire:w.id,end:fixedFeed?(clicked==='from'?'to':'from'):clicked};
+ render();status(fixedFeed?'Opposite feed end picked up. Choose a highlighted terminal; Esc cancels.':'Wire end picked up. Click a highlighted port; Esc cancels.');
 }
 function beginBankDrag(component,pos,event,end=null){
  const d=definition(component),g=globalPart(component);
@@ -630,7 +647,13 @@ svg.addEventListener('contextmenu',event=>{
  const aligned=event.target.closest('[data-bundle]');
  const wire=event.target.closest('[data-wire]');
  const actions=[];
- if(selected?.wires?.length>1&&!trunk&&!bank?.inlineConnector){
+ const failed=wire&&wireBy(wire.dataset.wire);
+ const unrouted=failed?.routeFailed&&!failed.points?.length&&!failed.harness&&!failed.bankBreakout;
+ if(unrouted){
+  actions.push(['Retry routing',()=>runAutoroute([failed.id]).catch(()=>{})],
+   ['Remove unrouted connection',()=>{setTool('select');choose('wire',failed.id);removeSelected();}]);
+ }
+ if(!unrouted&&selected?.wires?.length>1&&!trunk&&!bank?.inlineConnector){
   const point=pointer(event),wireIds=[...selected.wires];
   actions.push(['Zip tie selected wires here',()=>tieSelectedWires(wireIds,point)]);
  }
@@ -645,7 +668,7 @@ svg.addEventListener('contextmenu',event=>{
   const id=trunk.dataset.trunk;
   actions.push(['Select shared route',()=>choose('trunk',id)],
    ['Ungroup shared route',()=>{choose('trunk',id);removeSelected();}]);
- }else if(!partTarget&&(aligned||wire)){
+ }else if(!unrouted&&!partTarget&&(aligned||wire)){
   const pos=pointer(event),runs=aligned?wireBundles.filter(b=>b.id===aligned.dataset.bundle):singleWireSpans([wire.dataset.wire]);
   const match=runs.map(run=>({run,hit:bundleHit(run,pos)})).filter(x=>x.hit).sort((a,b)=>a.hit.distance-b.hit.distance)[0];
   if(match){
