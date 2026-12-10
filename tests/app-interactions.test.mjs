@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 class Element{
  constructor(id=''){this.id=id;this.children=[];this.hidden=id==='#canvas-menu';this.dataset={};this.value='';this.innerHTML='';this.textContent='';this.checked=true;this.style={};this.listeners={};this.classList={toggle(){},add(){},remove(){},contains(){return false;}};}
  append(child){this.children.push(child);}replaceChildren(){this.children=[];}get firstElementChild(){return this.children[0];}
- addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(name,value){(this.attributes??={})[name]=value;}getAttribute(name){return this.attributes?.[name]??null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-resize-board]'&&this.dataset.resizeBoard)return this;if(selector==='[data-wire]'&&this.dataset.wire)return this;if(selector==='[data-trunk]'&&this.dataset.trunk)return this;if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-shared-corner]'&&this.dataset.sharedCorner)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='[data-bank-grip]'&&this.dataset.bankGrip)return this;if(selector==='[data-handle]'&&this.dataset.handle!==undefined)return this;if(selector==='[data-midpoint]'&&this.dataset.midpoint!==undefined)return this;if(selector==='button'&&this.button)return this;return null;}
+ addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(name,value){(this.attributes??={})[name]=value;}getAttribute(name){return this.attributes?.[name]??null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-resize-board]'&&this.dataset.resizeBoard)return this;if(selector==='[data-wire]'&&this.dataset.wire)return this;if(selector==='[data-trunk]'&&this.dataset.trunk)return this;if(selector==='[data-trunk-label]'&&this.dataset.trunkLabel)return this;if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-shared-corner]'&&this.dataset.sharedCorner)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='[data-bank-grip]'&&this.dataset.bankGrip)return this;if(selector==='[data-handle]'&&this.dataset.handle!==undefined)return this;if(selector==='[data-midpoint]'&&this.dataset.midpoint!==undefined)return this;if(selector==='button'&&this.button)return this;return null;}
 }
 test('app renders, highlights valid terminations, picks up occupied ports and selects fuse gauges',async()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
@@ -532,8 +532,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.equal(resized.parts.find(p=>p.id==='lead-switch').x,100);
 
 
- // Pick the hidden trunk from an overlapping run, then click through another
- // trunk's port markup both to add a corner and to finish at the actual mate.
+ // Left-click through overlapping trunks, then route from a bank as with a wire.
  await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[
   {op:'add_board',id:'overlap-board',x:2400,y:600,width:450,height:300},
   ...[['lower-start',40,'right'],['lower-end',340,'left'],['upper-start',70,'right'],['upper-end',370,'left']].map(([id,x,face])=>
@@ -542,16 +541,23 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
   {op:'create_trunk',id:'upper-trunk',name:'Upper trunk',fromBank:'upper-start',toBank:'upper-end'}
  ]});
  const topTrunk=new Element();topTrunk.dataset.trunk='upper-trunk';
- for(const fn of canvas.listeners.contextmenu||[])fn({...event,target:topTrunk,clientX:2600,clientY:667.95});
- const lowerAction=get('#canvas-menu').children.find(b=>b.textContent.startsWith('Reroute Lower trunk'));
- assert.ok(lowerAction);
- assert.ok(get('#canvas-menu').children.some(b=>b.textContent.startsWith('Reroute Upper trunk')));
- for(const fn of lowerAction.listeners.click||[])fn();
+ send('pointerdown',topTrunk,2600,667.95);
+ send('pointerup',topTrunk,2600,667.95);
+ assert.match(get('#inspector').innerHTML,/value="Upper trunk"/);
+ send('pointerdown',topTrunk,2600,667.95);
+ send('pointerup',topTrunk,2600,667.95);
+ assert.match(get('#inspector').innerHTML,/value="Lower trunk"/);
+ const {matingPose,trunkLabelAnchor}=await import('../dist/harness-ui.js');
+ const sourcePort=new Element();sourcePort.dataset={part:'lower-start',port:'trunk'};
+ const atStart=(await window.FIRSTWiring.execute('wiring_get_project')).project;
+ const bankStart=matingPose(atStart,'lower-start').xy;
+ send('pointerdown',sourcePort,...bankStart);
+ send('pointerup',sourcePort,...bankStart);
+ assert.match(get('#status').textContent,/route trunk corners/);
  const coveredPort=new Element();coveredPort.dataset={part:'upper-start',port:'trunk'};
  send('pointerdown',coveredPort,2570,705);
  send('pointerdown',coveredPort,2650,780);
  const beforeReroute=(await window.FIRSTWiring.execute('wiring_get_project')).project;
- const {matingPose}=await import('../dist/harness-ui.js');
  const mate=matingPose(beforeReroute,'lower-end').xy;
  send('pointerdown',topTrunk,...mate);
  const afterReroute=(await window.FIRSTWiring.execute('wiring_get_project')).project;
@@ -560,5 +566,24 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.deepEqual(afterReroute.trunks.find(t=>t.id==='upper-trunk'),beforeReroute.trunks.find(t=>t.id==='upper-trunk'));
  assert.match(get('#inspector').innerHTML,/data-route-trunk-from="lower-start"/);
  assert.match(get('#inspector').innerHTML,/data-route-trunk-from="lower-end"/);
+
+
+ const lower=afterReroute.trunks.find(t=>t.id==='lower-trunk');
+ const initialLabel=trunkLabelAnchor(trunkRoute(afterReroute,lower),lower.labelPosition);
+ const label=new Element();label.dataset={trunkLabel:lower.id,trunk:lower.id};
+ send('pointerdown',label,...initialLabel);
+ send('pointermove',label,initialLabel[0]+65,initialLabel[1]+45);
+ send('pointerup',label,initialLabel[0]+65,initialLabel[1]+45);
+ const labelMoved=(await window.FIRSTWiring.execute('wiring_get_project')).project;
+ const movedTrunk=labelMoved.trunks.find(t=>t.id===lower.id);
+ assert.ok(movedTrunk.labelPosition.fraction>=0&&movedTrunk.labelPosition.fraction<=1);
+ assert.notDeepEqual(trunkLabelAnchor(trunkRoute(labelMoved,movedTrunk),movedTrunk.labelPosition),initialLabel);
+ assert.deepEqual(movedTrunk.points,lower.points);
+ const rename=new Element();rename.dataset.field='name';rename.value='Front left swerve';
+ for(const fn of get('#inspector').listeners.change||[])fn({target:rename});
+ const renamed=(await window.FIRSTWiring.execute('wiring_get_project')).project;
+ assert.equal(renamed.trunks.find(t=>t.id===lower.id).name,'Front left swerve');
+ assert.match(canvas.innerHTML,/Front left swerve · 0 pairs/);
+ assert.deepEqual(renamed.trunks.find(t=>t.id==='upper-trunk'),beforeReroute.trunks.find(t=>t.id==='upper-trunk'));
 
 });
