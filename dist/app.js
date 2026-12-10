@@ -16,9 +16,9 @@ import {rotationRingRadius,rotationAtPointer,nextRotationSnap} from './rotation.
 import {attachPartToBoard} from './board-placement.js?v=23';
 import {collapseRouteLoops,materializeRouteRun,moveRouteWithParts,simplifyRoutePoints} from './route-editing.js?v=51';
 import {eraseRouteLoops,snapRouteCorner} from './route-loops.js';
-import {moveBoardWithRoutes} from './board-routing.js?v=23';
+import {moveBoardWithRoutes,rotateBoardWithRoutes} from './board-routing.js?v=24';
 import {findWireBundles} from './wire-bundles.js?v=25';
-import {installModuleUI,renderExternalList} from './module-ui.js?v=23';
+import {installModuleUI,renderExternalList} from './module-ui.js?v=24';
 import {canCapabilities,validateCANSettings,canIdIssues} from './can-devices.js?v=12';
 import {makeHarnessExample} from './harness-example.js?v=12';
 import {canUsePowerpole,circuitBreakouts,createTrunk,reorderTrunk,updateTrunkCircuits,detachTrunk,validateHarnesses} from './harness.js?v=51';
@@ -33,7 +33,7 @@ import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogo
 import {renderComponentArt,renderFixedJumper} from './component-art.js?v=40';
 import {makeExample} from './examples.js?v=13';
 import {reassignClassOutputs,portsCompatible} from './connections.js?v=54';
-import {registerAgentTools} from './agent-control.js?v=52';
+import {registerAgentTools} from './agent-control.js?v=53';
 import {parseSVG} from './import-svg.js?v=12';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),id=()=>crypto.randomUUID();
 let project=validateProject(demo(),library),selected=null,tool='select',placing=null,draft=null,drag=null,view=[-65,-65,892,587],history=[],future=[],tab='parts',units=localStorage.getItem('fw-units')||'in',layer='both',viaMode=false,reconnecting=null,pickupRollback=null,saveTimer,wireSection='from',wireBundles=[],routingBundles=[],routingReferences=[],sharedBendRadii=new Map(),lastRoutePointTap=null,lastBundleTap=null,lastWireTap=null;
@@ -129,7 +129,7 @@ function inlineContactFans(w,run){
    return Math.abs(v[0]*tangent[0]+v[1]*tangent[1])<.05&&pointSegment(center,a,b)<.05;
   });
   if(segment<1)continue;
-  const contacts=powerpoleContacts(project,bank,bank.bank.slots[index]?.id,'board');
+  const contacts=powerpoleContacts(project,bank,bank.inlineConnector.slotIds?.[index]??bank.bank.slots[index]?.id,'board');
   const forward=controls[segment].map((n,i)=>n-controls[segment-1][i]);
   if(contacts.length)fans.push({center,normal,tangent,depth,contacts,forward});
  }
@@ -543,7 +543,7 @@ function renderInspector(){
  }else if(selected.kind==='bundle'){out=bundleInspector(o);
  }else if(selected.kind==='trunk'){out=trunkInspector(project,o,fmt);
  }else if(selected.kind==='board'){
- const bb=bounds(o.outline);out=`<div class="selection-kind">${o.shape==='cad'?'Imported CAD':'Rectangle board'}</div><div class="selection-name">${esc(o.name)}</div><div class="selection-subtitle">${esc(fmt(bb.maxX-bb.minX))} × ${esc(fmt(bb.maxY-bb.minY))}${o.holes.length?` · ${o.holes.length} cutouts`:''}</div>${field(`Board thickness (${units})`,'thickness',inputNum(o.thickness||3.2),'number','min="0.1" step="any"')}${field('Board name','name',o.name,'text','maxlength="80"')}<div class="two-col">${field(`Assembly X (${units})`,'x',inputNum(o.x),'number','step="any"')}${field(`Assembly Y (${units})`,'y',inputNum(o.y),'number','step="any"')}</div>${o.shape==='rectangle'?`<div class="two-col">${field(`Width (${units})`,'width',inputNum(o.width),'number','min="0.1" step="any"')}${field(`Height (${units})`,'height',inputNum(o.height),'number','min="0.1" step="any"')}</div>`:`${field('Scale outline by','scale',1,'number','min="0.001" step="any"')}<p class="note">Scale changes the outline, not component sizes. Check the dimensions against your CAD drawing.</p>`}<div class="module-copy-actions"><label class="field">Number of module copies<input id="module-copy-count" type="number" min="1" max="${100-project.boards.length}" step="1" value="1" required ${project.boards.length>=100?'disabled':''}></label><button id="review-module-copies" ${project.boards.length>=100?'disabled':''}>Review module copies</button></div><div class="actions"><button id="delete" class="danger" ${project.boards.length===1?'disabled':''}>Delete board</button></div><p class="note">Part positions are relative to this board. Moving the board carries its parts, attached wire spans, bends and vias. Cross-board gap points stay in assembly coordinates.</p>`;
+ const bb=bounds(o.outline);out=`<div class="selection-kind">${o.shape==='cad'?'Imported CAD':'Rectangle board'}</div><div class="selection-name">${esc(o.name)}</div><div class="selection-subtitle">${esc(fmt(bb.maxX-bb.minX))} × ${esc(fmt(bb.maxY-bb.minY))}${o.holes.length?` · ${o.holes.length} cutouts`:''}</div>${field(`Board thickness (${units})`,'thickness',inputNum(o.thickness||3.2),'number','min="0.1" step="any"')}${field('Board name','name',o.name,'text','maxlength="80"')}<div class="two-col">${field(`Assembly X (${units})`,'x',inputNum(o.x),'number','step="any"')}${field(`Assembly Y (${units})`,'y',inputNum(o.y),'number','step="any"')}</div>${o.shape==='rectangle'?`<div class="two-col">${field(`Width (${units})`,'width',inputNum(o.width),'number','min="0.1" step="any"')}${field(`Height (${units})`,'height',inputNum(o.height),'number','min="0.1" step="any"')}</div>`:`${field('Scale outline by','scale',1,'number','min="0.001" step="any"')}<p class="note">Scale changes the outline, not component sizes. Check the dimensions against your CAD drawing.</p>`}<button id="rotate" class="full">Rotate board 90°</button><div class="module-copy-actions"><label class="field">Number of module copies<input id="module-copy-count" type="number" min="1" max="${100-project.boards.length}" step="1" value="1" required ${project.boards.length>=100?'disabled':''}></label><button id="review-module-copies" ${project.boards.length>=100?'disabled':''}>Review module copies</button></div><div class="actions"><button id="delete" class="danger" ${project.boards.length===1?'disabled':''}>Delete board</button></div><p class="note">Part positions are relative to this board. Moving the board carries its parts, attached wire spans, bends and vias. Cross-board gap points stay in assembly coordinates.</p>`;
  }else{
  const pp=plan(o),spec=pp.spec,edit=routeEditor(o),endLabel=end=>`${partBy(end.part).name} / ${definition(partBy(end.part)).ports.find(p=>p.id===end.port)?.label||o.fromClass?.class||'Unassigned output'}`;
  out=`<div class="selection-kind">${spec.paired?(spec.twisted?'Twisted pair':spec.count===3?'Three conductors':'Wire pair'):'Single cable'}</div><div class="selection-name">${esc(o.name)}</div>${field('Wire label','name',o.name,'text','maxlength="80"')}${o.harness?`<p class="note">Member ${esc(o.harness.slot)} of <button data-choose-trunk="${esc(o.harness.trunk)}">${esc((project.trunks||[]).find(t=>t.id===o.harness.trunk)?.name||'Trunk')}</button>. Original endpoints and circuit identity are preserved.</p>${selectField('Editable breakout','harnessSection',wireSection,[['from','Source harness'],['to','Destination harness']])}`:''}<div class="route-end">From: ${esc(endLabel(o.from))}<br>To: ${esc(endLabel(o.to))}</div>${equivalentPortFields(o)}<div class="actions"><button data-reconnect="from">Reconnect source</button><button data-reconnect="to">Reconnect destination</button></div>${o.kind==='power'?field('Branch breaker / fuse (A)','breakerAmps',o.breakerAmps??'','number','min="1" max="60" step="1" placeholder="Specify breaker"'):''}${o.cable?`<p class="note">${esc(o.cable.type)} · ${esc(o.cable.protocol)} · ${o.cable.conductors} conductors inside one jacket. Carries CAN and sensor power.</p>`:''}${o.policy?`<p class="note">${esc(o.policy.status||'Planning')} · ${esc(o.policy.note||'')}${o.policy.source?` <a href="${esc(o.policy.source)}" target="_blank" rel="noopener">Source</a>`:''}</p>`:''}<button id="autoroute-selected" class="full">Autoroute this connection</button>${selectField('Construction','construction',o.construction||(o.kind==='can'?'twisted':o.kind==='power'?'pair':'single'),[['single','Single cable'],['pair','Parallel pair'],['twisted','Twisted pair'],['triple','Three conductors']])}${wireGaugeField(o)}
@@ -1137,7 +1137,11 @@ async function removeSelected(){const o=chosen();if(!o||selected.kind==='parts'|
 }
 function duplicate(){const o=chosen();if(!o||!['part','board'].includes(selected.kind))return;if(selected.kind==='board'){moduleUI.reviewBoard(o.id);return;}snapshot();const n=structuredClone(o);n.id=id();n.name+=' copy';n.x+=25.4;n.y+=25.4;delete n.canId;project.parts.push(n);selected.id=n.id;update();}
 function setPartAngle(p,angle){for(const w of project.wires)if(w.from.part===p.id||w.to.part===p.id)clearRoute(w);const def=definition(p),c=transform([def.w/2,def.h/2],p.x,p.y,p.angle);p.angle=angle;const delta=transform([def.w/2,def.h/2],0,0,p.angle);p.x=c[0]-delta[0];p.y=c[1]-delta[1];}
-function rotate(){if(selected?.kind!=='part')return;snapshot();setPartAngle(chosen(),nextRotationSnap(chosen().angle));update();}
+function rotate(){
+ if(selected?.kind==='board'){snapshot();rotateBoardWithRoutes(project,selected.id);update();return;}
+ if(selected?.kind!=='part')return;
+ snapshot();setPartAngle(chosen(),nextRotationSnap(chosen().angle));update();
+}
 
 function commitField(event){
  const field=event.target.dataset.field,o=chosen();if(event.target.dataset.switchField&&o?.type==='ethernet-switch'){try{const next=structuredClone(project),p=next.parts.find(p=>p.id===o.id),key=event.target.dataset.switchField;p.switch={...definition(p).switch,[key]:key==='portCount'?Number(event.target.value):event.target.value};rawDefinition(p,library);const valid=validateProject(next,library);snapshot();project=valid;update();}catch(error){toast(error.message);renderInspector();}return;}if(event.target.dataset.swapEnd&&selected?.kind==='wire'){try{const result=swapEquivalentPort(project,library,{wireId:o.id,end:event.target.dataset.swapEnd,port:event.target.value});const next=validateProject(result.project,library);snapshot();project=next;update();}catch(error){toast(error.message);renderInspector();}return;}if(event.target.dataset.viaDiameter!==undefined&&o){const d=Number(event.target.value);if(d>0&&d<=500){snapshot();routeEditor(o).points[Number(event.target.dataset.viaDiameter)].diameter=d;update();}return;}if(['canId','canBus'].includes(field)){const next=structuredClone(project),part=next.parts.find(p=>p.id===o.id);try{if(field==='canId'){if(!event.target.value.trim())delete part.canId;else part.canId=Number(event.target.value);}else part.canBus=event.target.value.trim();validateCANSettings(part,library);snapshot();project=next;update();}catch(error){toast(error.message);renderInspector();}return;}if(field==='harnessSection'){wireSection=event.target.value;render();return;}if(!field||!o)return;if(selected.kind==='trunk')return;let v=event.target.value;if(event.target.type==='number'){if(!v.trim()){toast('Enter a dimension.');renderInspector();return;}v=Number(v);if(!Number.isFinite(v)||Math.abs(v)>1e6||(['width','height','w','h','scale','thickness','od','bendRadius'].includes(field)&&v<=0)||(field==='slack'&&(v<0||v*factor()>10000))||(field==='od'&&(v<.1||v>50))||(field==='bendRadius'&&(v<.1||v>1000))||(field==='thickness'&&v*factor()>100)){toast('Enter a valid dimension.');renderInspector();return;}if(field==='breakerAmps'&&!connectionModel.breakerRatings.includes(v)){toast('Choose a supported 5–40 A branch breaker rating.');renderInspector();return;}if(['x','y','width','height','w','h','slack','thickness'].includes(field))v*=factor();}
@@ -1554,8 +1558,14 @@ function persistLaneOrder(bundle,id,slot,order){
    }
    paired.add(trunk.id);
   }else{
-   const slots=new Map(members.map((id,i)=>[id,bank.bank.slots[i]]));
-   bank.inlineConnector.wireIds=[...ids];bank.bank.slots=ids.map(id=>slots.get(id));
+   const slotIds=bank.inlineConnector.slotIds;
+   const slots=new Map(members.map((id,i)=>[id,slotIds?bank.bank.slots.find(s=>s.id===slotIds[i]):bank.bank.slots[i]]));
+   bank.inlineConnector.wireIds=[...ids];
+   if(slotIds){
+    let index=0;
+    bank.inlineConnector.slotIds=ids.map(id=>slots.get(id).id);
+    bank.bank.slots=bank.bank.slots.map(s=>slotIds.includes(s.id)?slots.get(ids[index++]):s);
+   }else bank.bank.slots=ids.map(id=>slots.get(id));
   }
  }
 }
