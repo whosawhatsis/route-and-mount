@@ -177,7 +177,9 @@ export function buildConnections(source,library,requests,options={}){
  const usedIds=new Set([...project.boards,...project.parts,...project.wires].map(o=>o.id));let serial=1;
  for(const row of pending){const {r,from,to,fromPort,toPort,cls,kind}=row;let id=r.id;if(id&&usedIds.has(id))fail(`Connection ID "${id}" already exists.`,r.sourceLine);if(!id){do{id='connection-'+serial++;}while(usedIds.has(id));}usedIds.add(id);if(row.assignment)row.assignment.wireId=id;
   const w={id,name:r.name,kind,awg:r.awg||({power:'12',can:'22',ethernet:'24',signal:'22'}[kind]),slack:r.slack??50,from:{part:from.id,...(fromPort?{port:fromPort.id}:{})},to:{part:to.id,port:toPort.id},points:[],breaks:[]};
-  if(r.construction||fromPort?.conductors===3)w.construction=r.construction||(fromPort?.conductors===3?'triple':undefined);
+  const construction=r.construction??fromPort?.construction??toPort.construction??(fromPort?.conductors===3?'triple':undefined);
+  if(construction)w.construction=construction;
+  const wireColors=fromPort?.colors??toPort.colors;if(wireColors)w.colors=[...wireColors];
   if(fromPort?.protocol==='cannect'){w.construction='single';w.cable={type:fromPort.cable||toPort.cable||'CAT5e',protocol:'cannect',conductors:8,carries:['can','sensor-power']};}
   if(cls)w.fromClass={part:from.id,class:cls.id};if(r.breakerAmps!==undefined)w.breakerAmps=r.breakerAmps;if(r.currentA!==undefined)w.currentA=r.currentA;if(r.voltage!==undefined)w.voltage=r.voltage;
   const batteryError=batteryEndpointError(project,w.from,w.to);if(batteryError)fail(batteryError,r.sourceLine);

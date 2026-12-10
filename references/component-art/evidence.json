@@ -1,6 +1,22 @@
 {
   "date": "2026-12-04",
   "illustrations": "Original simplified SVG illustrations, using footprint connector coordinates. Housing details are illustrative; geometry data is authoritative. Photographs are vendor reference material, not runtime assets. Copyright remains with respective vendors.",
+  "robotSignalLights": {
+    "view": "Upright side elevation for wiring layouts. Lens and stem silhouettes are simplified. Terminal-group exit is schematic.",
+    "illustrationReference": "https://docs.wpilib.org/en/stable/_images/frc-control-system-layout-rev.svg",
+    "allenBradley": {
+      "part": "855PB-B12ME522",
+      "envelopeMM": [45, 72],
+      "terminals": "La and Lb are joined by the fixed jumper. The external pair lands at Lb and N.",
+      "wiringSource": "https://github.com/wpilibsuite/wpilib-docs/blob/main/source/docs/zero-to-robot/step-1/basic-robot-wiring.rst#robot-signal-light",
+      "source": "https://literature.rockwellautomation.com/idc/groups/literature/documents/td/855-td001_-en-p.pdf#page=98"
+    },
+    "andyMark": {
+      "part": "am-3583",
+      "envelopeMM": [57, 82],
+      "source": "https://s3.amazonaws.com/docusync-files/f80675b8fd3f67805b70baa97b963cbc7cfbea3c112879e4332bdc96640c6094/am-3583%20Robot%20Signal%20Light.PDF"
+    }
+  },
   "vh109": {
     "cad": "https://frc-radio.vivid-hosting.net/tech-specs/cad-files-and-drawings",
     "ports": "https://frc-radio.vivid-hosting.net/tech-specs/ports",
