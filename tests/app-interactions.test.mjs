@@ -15,6 +15,16 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.match(get('#library').innerHTML,/data-add="battery-sb50"/);
  assert.match(get('#library').innerHTML,/data-add="battery-sb120"/);
  assert.doesNotMatch(get('#library').innerHTML,/class="category-title">Batteries<|data-add="catalog-anderson-sb/);
+ const coreRsl=get('#canvas').innerHTML.split('data-port="rsl" data-part="core-1"')[1]?.split('data-port=')[0];
+ assert.match(coreRsl,/class="port-role"[^>]*>RSL<\/text>/);
+ get('#search').value='RSL';
+ for(const fn of get('#search').listeners.input||[])fn();
+ assert.match(get('#library').innerHTML,/data-add="catalog-robot-signal-light-855pb-b12me522"/);
+ assert.match(get('#library').innerHTML,/data-add="catalog-robot-signal-light-am-3583"/);
+ assert.match(get('#library').innerHTML,/<polygon[^>]*fill="#f6a83e"/);
+ assert.match(get('#library').innerHTML,/Fixed RSL jumper · La to Lb/);
+ get('#search').value='';
+ for(const fn of get('#search').listeners.input||[])fn();
  const state=await window.FIRSTWiring.execute('wiring_get_project'),project=state.project||state;
  const w=project.wires.find(w=>w.from.port&&w.to.port);assert.ok(w);
  const port=new Element();port.dataset={part:w.to.part,port:w.to.port};

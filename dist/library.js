@@ -87,10 +87,23 @@ for(const [key,fp] of Object.entries(currentFootprints)){
  const retired=fp.ports?old.ports.filter(p=>!fp.ports.some(q=>q.id===p.id)).map(p=>({...p,unresolved:true,label:'Retired revision anchor: '+p.label})):[];
  library[key]={...old,...fp,retiredPorts:[...(old.retiredPorts||[]),...retired]};
 }
+for(const key of ['systemcore','catalog-systemcore-2-gb']){
+ for(const p of library[key].ports){
+  if(p.id==='rsl')Object.assign(p,{label:'RSL · Robot Signal Light output',marking:'RSL',role:'output',conductors:2,construction:'pair'});
+  else if(p.id==='bridge')p.marking='BRIDGE';
+  else if(p.id==='link')p.marking='LINK';
+  else if(p.id==='eth')p.marking='ETH';
+  else if(p.id==='io')p.marking='SMART I/O';
+  else if(/^io\d$/.test(p.id))p.marking=p.id.toUpperCase();
+  else if(p.id==='i2c')p.marking='I²C';
+  else if(/^i2c\d$/.test(p.id))p.marking='I²C'+p.id.at(-1);
+  else if(/^(can|usb)\d$/.test(p.id))p.marking=p.id.toUpperCase();
+ }
+}
 import {customParts,rawDefinition} from './custom-parts.js?v=12';
-import {hardwareAdditions} from './hardware-additions.js?v=12';
+import {hardwareAdditions} from './hardware-additions.js?v=13';
 Object.assign(library,customParts);
-for(const [key,value] of Object.entries(hardwareAdditions))library[key]={...library[key],...value,geometrySource:value.source||library[key]?.geometrySource,source:library[key]?.catalog?library[key].source:value.source||library[key]?.source,name:library[key]?.catalog?library[key].name:value.name||library[key]?.name};
+for(const [key,value] of Object.entries(hardwareAdditions))library[key]={...library[key],...value,geometrySource:value.geometrySource||value.source||library[key]?.geometrySource,source:library[key]?.catalog?library[key].source:value.source||library[key]?.source,name:library[key]?.catalog?library[key].name:value.name||library[key]?.name};
 for(const [model,width] of [[44,47.4],[60,63.5]]){
  const part=library['catalog-kraken-x'+model];
  const source=`https://docs.wcproducts.com/welcome/electronics/kraken-x${model}/kraken-x${model}-motor/overview-and-features/physical-specifications`;

@@ -2,7 +2,22 @@
 // Device geometry and functional connectors come exclusively from the footprint.
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r=(x,y,w,h,fill,rx=1)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}"/>`;
+export function renderFixedJumper(def){
+ if(!def.fixedJumper)return '';
+ const points=def.fixedJumper.map(([x,y])=>`${x*def.w},${y*def.h}`).join(' ');
+ const [x,y]=def.fixedJumper[0];
+ return `<g class="fixed-jumper" pointer-events="none"><title>Fixed RSL jumper · La to Lb</title>
+  <polyline points="${points}" fill="none" stroke="#ed625e" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="${x*def.w}" cy="${y*def.h}" r="1.2" fill="#d4ad59"/></g>`;
+}
 export function renderComponentArt(def,type='',angle=0){
+ if(def.beacon){
+  const {w,h}=def,outline=def.outline.map(p=>p.join(',')).join(' '),lens=def.outline.filter((_,i)=>i<3||i===def.outline.length-1).map(p=>p.join(',')).join(' ');
+  return `<g class="component-art" pointer-events="none" aria-hidden="true"><polygon points="${outline}" fill="#262a30"/>
+   <polygon points="${lens}" fill="#f6a83e"/>${r(w*.12,h*.48,w*.76,h*.035,'#414953',.4)}
+   ${r(w*.34,h*.87,w*.32,h*.13,'#555c63',.5)}<circle cx="${w*.41}" cy="${h*.93}" r="${w*.035}" fill="#d4ad59"/>
+   <circle cx="${w*.59}" cy="${h*.93}" r="${w*.035}" fill="#d4ad59"/>${def.fixedJumper?`<circle cx="${w/2}" cy="${h*.93}" r="${w*.035}" fill="#d4ad59"/>`:''}</g>`;
+ }
  const key=`${type} ${def.name||''} ${def.label||''}`.toLowerCase();
  const radio=/vh.?109|radio/.test(key),core=/systemcore|system core/.test(key),power=/pdh|pdp|power distribution/.test(key),motor=/spark|talon/.test(key),vision=/limelight/.test(key),cannect=/cannect/.test(key);
  if(!radio&&!core&&!power&&!motor&&!vision&&!cannect)return '';

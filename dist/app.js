@@ -26,13 +26,13 @@ import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=50';
 import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts} from './harness-ui.js?v=52';
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
 import {prepopulatePower} from './power-policies.js?v=12';
-import {library,kinds,demo,definition} from './library.js?v=53';
+import {library,kinds,demo,definition} from './library.js?v=54';
 import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=53';
 import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=43';
 import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogonal.js?v=54';
-import {renderComponentArt} from './component-art.js?v=39';
+import {renderComponentArt,renderFixedJumper} from './component-art.js?v=40';
 import {makeExample} from './examples.js?v=13';
-import {reassignClassOutputs,portsCompatible} from './connections.js?v=53';
+import {reassignClassOutputs,portsCompatible} from './connections.js?v=54';
 import {registerAgentTools} from './agent-control.js?v=52';
 import {parseSVG} from './import-svg.js?v=12';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),id=()=>crypto.randomUUID();
@@ -248,7 +248,7 @@ function bankGripMarkup(bank,scale){
 let spaceHeld=false,spacePanned=false,placementPointer=null,pointerOnCanvas=false;
 function previewArt(def,type){
  const art=renderComponentArt(def,type);
- if(art)return art;
+ if(art)return art+renderFixedJumper(def);
  const size=Math.min(def.w,def.h);
  return `<path d="${svgPath([def.outline||rectangle(def.w,def.h)])}" fill="#2c3b49" stroke="${esc(def.color)}" stroke-width="${size*.045}"/>${
   def.ports.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="${size*.055}" fill="${kinds[p.kind].color}"/>`).join('')}`;
@@ -398,6 +398,18 @@ function resizeBoard(gesture,pos){
  renderCanvas();
 }
 
+function portMarking(part,def,port,hasFuse){
+ if(port.unresolved)return '';
+ const name=port.label.split(' · ')[0];
+ const role=port.role==='input'?'IN':port.role==='output'?'OUT':'';
+ const label=port.polarity||port.marking||(hasFuse?'':name.length<=12?name:role);
+ if(!label)return '';
+ const i2c=port.marking&&port.id.startsWith('i2c');
+ const [dx,dy]=i2c?[0,1]:port.marking&&(port.dx||port.dy)?[port.dx||0,port.dy||0]:nearestEdgeDirection(port,def);
+ const offset=port.polarity?5:def.fixedJumper?12:7,x=port.x-dx*(offset+label.length*.95),y=port.y-dy*(offset+(i2c&&port.id==='i2c1'?4:0));
+ return `<text class="port-role" transform="rotate(${-part.angle} ${x} ${y})" x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central">${esc(label)}</text>`;
+}
+
 function renderCanvas(alignment=null){
  const sharpRoutes=[];for(const w of project.wires){const p=unbundledPlan(w);for(const run of p.runs)if((run.controlPoints||run.points).length<=20000)sharpRoutes.push({wireId:w.id,side:run.side,points:run.controlPoints||run.points,width:p.spec.od*p.spec.count+p.spec.gap*(p.spec.count-1),radius:p.spec.centerRadius});}routingReferences=sharpRoutes;
  const gridSpacing=Number($('#grid').value);
@@ -439,8 +451,9 @@ function renderCanvas(alignment=null){
  }
  if(art&&/VH.?109/i.test(def.name))out+=`<text class="part-name" transform="rotate(${-p.angle} ${def.w/2} ${def.h/2})" pointer-events="none" x="${def.w/2}" y="${def.h/2}" fill="#edf2f7">VH-109</text>`;
  if(canCapabilities(def,p.type).addressable)out+=`<g class="can-id-badge" transform="rotate(${-p.angle} ${def.w/2} ${Math.max(1,def.h/2+6)+4.5})" pointer-events="none"><rect x="${Math.max(1,def.w/2-16)}" y="${Math.max(1,def.h/2+6)}" width="32" height="9" rx="2"/><text x="${def.w/2}" y="${Math.max(1,def.h/2+6)+6.5}" text-anchor="middle">CAN ${p.canId??'?'} </text></g>`;
+ out+=renderFixedJumper(def);
  const fuseLabels=portFuseLabels(p,def);
- for(const port of def.ports){if(port.id==='battery'&&def.ports.some(t=>t.id==='battery-positive')&&!project.wires.some(w=>[w.from,w.to].some(e=>e.part===p.id&&e.port==='battery')))continue;if(p.bank?.connectionType==='zip-tie'&&port.bankRole!=='trunk')continue;for(const pin of port.pins||[])out+=`<circle class="terminal-pin" cx="${pin.x}" cy="${pin.y}" r="1.2"><title>${esc(port.label)} · ${esc(pin.label||'terminal')}</title></circle>`;out+=`<g class="port ${portTargetState(p,port)} ${draft?.from.part===p.id&&draft?.from.port===port.id?'start':''}" data-port="${esc(port.id)}" data-part="${esc(p.id)}"><title>${esc(p.name)} · ${esc(port.label)} · ${kinds[port.kind].label}</title><circle cx="${port.x}" cy="${port.y}" r="${def.verifiedPorts?3.5:7}" fill="transparent" stroke="none"/>${p.bank?.connectionType==='zip-tie'?'':connectorGlyphSVG(port,{size:7})}${fuseLabels.get(port.id)||''}${port.polarity||['input','output'].includes(port.role)?`<text class="port-role" transform="rotate(${-p.angle} ${port.x+5} ${port.y-4})" x="${port.x+5}" y="${port.y-4}">${port.polarity||(port.role==='input'?'IN':'OUT')}</text>`:''}</g>`;}out+='</g>';
+ for(const port of def.ports){if(port.id==='battery'&&def.ports.some(t=>t.id==='battery-positive')&&!project.wires.some(w=>[w.from,w.to].some(e=>e.part===p.id&&e.port==='battery')))continue;if(p.bank?.connectionType==='zip-tie'&&port.bankRole!=='trunk')continue;for(const pin of port.pins||[])out+=`<circle class="terminal-pin" cx="${pin.x}" cy="${pin.y}" r="1.2"><title>${esc(port.label)} · ${esc(pin.label||'terminal')}</title></circle>`;out+=`<g class="port ${portTargetState(p,port)} ${draft?.from.part===p.id&&draft?.from.port===port.id?'start':''}" data-port="${esc(port.id)}" data-part="${esc(p.id)}"><title>${esc(p.name)} · ${esc(port.label)} · ${kinds[port.kind].label}</title><circle cx="${port.x}" cy="${port.y}" r="${def.verifiedPorts?3.5:7}" fill="transparent" stroke="none"/>${p.bank?.connectionType==='zip-tie'?'':connectorGlyphSVG(port,{size:7})}${fuseLabels.get(port.id)||''}${portMarking(p,def,port,fuseLabels.has(port.id))}</g>`;}out+='</g>';
  }
  if(selected?.kind==='part'){const p=chosen(),d=definition(p),g=globalPart(p),c=transform([d.w/2,d.h/2],g.x,g.y,p.angle),radius=rotationRingRadius(d.w,d.h),h=transform([d.w/2,d.h/2-radius],g.x,g.y,p.angle),active=drag?.kind==='rotate';out+=`<g class="rotation-control ${active?'rotating':''}"><circle class="rotation-ring" cx="${c[0]}" cy="${c[1]}" r="${radius}" pointer-events="none"/>${Array.from({length:8},(_,i)=>{const a=i*Math.PI/4,x=Math.sin(a),y=-Math.cos(a);return `<path class="rotation-tick" d="M${c[0]+x*(radius-4)},${c[1]+y*(radius-4)} L${c[0]+x*(radius+4)},${c[1]+y*(radius+4)}"/>`;}).join('')}<path d="M${c[0]},${c[1]} L${h[0]},${h[1]}"/><circle data-rotate-handle="true" cx="${h[0]}" cy="${h[1]}" r="6"/>${active?`<text class="rotation-readout" x="${c[0]}" y="${c[1]+radius+14}" text-anchor="middle">${p.angle}° · ${drag.step===1?'free 1°':'snap 45°'}</text>`:''}<title>Drag rotation handle: inside ring snaps to absolute 45°; outside rotates by 1°</title></g>`;}
  const canvasRect=svg.getBoundingClientRect(),pixelScale=Math.min(canvasRect.width/view[2],canvasRect.height/view[3]);
@@ -554,7 +567,7 @@ function renderLibrary(){
  const q=$('#search').value.toLowerCase(),scope=$('#catalog-scope').value;let category='';
  const entries=Object.entries(library).filter(([key,d])=>{
   const scopeMatch=scope==='named'?(d.catalog||d.supplemental)&&!d.generic:scope==='current'?d.status==='2026 manual'&&!d.generic:scope==='next'?d.status==='2027 announced'||!!d.nextSeason:scope==='generic'?d.generic:scope==='verified'?d.verifiedPorts:!d.catalog;
-  return !d.legacyOnly&&scopeMatch&&`${d.name} ${d.maker} ${d.category} ${d.partNumbers||''} ${d.rule||''}`.toLowerCase().includes(q);
+  return !d.legacyOnly&&scopeMatch&&`${d.name} ${d.short||''} ${d.maker} ${d.category} ${d.partNumbers||''} ${d.rule||''}`.toLowerCase().includes(q);
  }).sort((a,b)=>{const order=['Control','Power distribution','Motor control','Networking','Power regulation','Circuit protection','Servo power','Pneumatics','Indicators','Motors','Battery connectors','Connectors','MXP accessories'];const rank=c=>order.includes(c)?order.indexOf(c):99;return rank(a[1].category)-rank(b[1].category)||a[1].category.localeCompare(b[1].category)||a[1].name.localeCompare(b[1].name);});
  $('#part-count').textContent=entries.length+' shown';
  $('#library').innerHTML=entries.map(([key,d])=>{let heading=d.category!==category?`<div class="category-title">${esc(d.category)}</div>`:'';category=d.category;return heading+`<button class="part-card ${placing===key?'chosen':''}" data-add="${key}" title="${esc(d.name+' · '+(d.partNumbers||'')+' · '+(d.accuracy||''))}"><svg class="part-icon" aria-hidden="true" viewBox="-2 -2 ${d.w+4} ${d.h+4}">${previewArt(d,key)}</svg><span><strong>${esc(d.short||d.name)}</strong><small>${d.verifiedPorts?'CAD · ':''}${d.status==='2027 announced'?'2027 announced':d.nextSeason?'2027 change':d.generic?'Generic allowance':d.customizable?'Customizable footprint':d.supplemental?'Vendor library · verify season':d.catalog?'2026 manual':'Layout aid'}${d.verifiedEnvelope?' · '+esc(fmt(d.w))+' × '+esc(fmt(d.h)):''}</small></span><span class="plus">＋</span></button>`;}).join('')||'<p class="muted">No matching parts.</p>';
@@ -580,7 +593,7 @@ function startPort(part,port){placing=null;const p=partBy(part),t=definition(p).
   else status(retry?'Wire routed. Drag corners to adjust it.':'Wire end moved; fuse and route corners retained.');
  }catch(error){toast(error.message);}
  return;
-}if(!draft){draft={from:{part,port},kind:t.kind,construction:t.conductors===1?'single':t.conductors===3?'triple':undefined,awg:batteryConnectorGauges[p.type]||kinds[t.kind].awg,...(t.protocol==='cannect'?{cable:{protocol:'cannect'}}:{}),side:p.side||'front',posture:Math.abs(portDirection({part,port})[0])>.5?'vertical-first':'horizontal-first',points:[]};status(`Routing ${kinds[t.kind].label}: choose a destination port.`);}else{
+}if(!draft){draft={from:{part,port},kind:t.kind,construction:t.construction??(t.conductors===1?'single':t.conductors===3?'triple':undefined),awg:batteryConnectorGauges[p.type]||kinds[t.kind].awg,...(t.protocol==='cannect'?{cable:{protocol:'cannect'}}:{}),side:p.side||'front',posture:Math.abs(portDirection({part,port})[0])>.5?'vertical-first':'horizontal-first',points:[]};status(`Routing ${kinds[t.kind].label}: choose a destination port.`);}else{
  if(draft.from.part===part&&draft.from.port===port)return;
  const sourcePort=definition(partBy(draft.from.part)).ports.find(p=>p.id===draft.from.port);const error=terminationError(project,library,draft,'to',{part,port});if(error){toast(error);return;}
  const protectionError=manualFeedOutputError(draft.from,{part,port});if(protectionError){toast(protectionError);return;}
@@ -590,7 +603,8 @@ function startPort(part,port){placing=null;const p=partBy(part),t=definition(p).
   const finish=nextCornerPath(draftLastCorner(),target,draft.posture,Number($('#grid').value));
   for(const [x,y] of [...finish.points.slice(1,-1),target])points.push({type:'waypoint',x,y});
  }
- const from=partBy(draft.from.part),w={id:id(),name:`${from.name} to ${p.name}`,kind:draft.kind,construction:draft.construction,awg:kinds[draft.kind].awg,slack:50,from:draft.from,to:{part,port},points,breaks:[],routing:'corners'};
+ const from=partBy(draft.from.part),w={id:id(),name:`${from.name} to ${p.name}`,kind:draft.kind,construction:draft.construction??t.construction,awg:kinds[draft.kind].awg,slack:50,from:draft.from,to:{part,port},points,breaks:[],routing:'corners'};
+ const wireColors=sourcePort.colors??t.colors;if(wireColors)w.colors=[...wireColors];
  if(sourcePort.protocol==='cannect'){w.construction='single';w.cable={type:sourcePort.cable||t.cable||'CAT5e',protocol:'cannect',conductors:8,carries:['can','sensor-power']};}
  finishManualWire(w,auto);}
 
@@ -1192,7 +1206,7 @@ window.FIRSTWiring=agentTools.control;
 agentTools.ready.then(()=>{$('#agent-status').textContent=agentTools.registered?'WebMCP tools registered. JavaScript action API also available.':'JavaScript action API available at window.FIRSTWiring. This browser does not expose WebMCP.';});
 
 // Connection-list editor: saving records circuits; only the explicit Autoroute action assigns outputs.
-import * as connectionModel from './connections.js?v=53';
+import * as connectionModel from './connections.js?v=54';
 let connectionDraftRows=[],connectionBatchIds=[],connectionEditingExisting=false;
 const connectionPart=ref=>partBy(ref)||project.parts.filter(p=>p.name===ref).length===1&&project.parts.find(p=>p.name===ref);
 const connectionLivePorts=part=>part?definition(part).ports.filter(p=>!p.unresolved):[];
