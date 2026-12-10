@@ -1,3 +1,4 @@
+import {transform} from './geometry.js?v=12';
 import {findWireBundles} from './wire-bundles.js?v=25';
 import {createConnectorBank,createTrunk,bankDefinition,powerpole,canUsePowerpole} from './harness.js?v=51';
 
@@ -55,11 +56,15 @@ export function applyLaneOrder(project,bundle,gap=.6){
 
 // Interpolate the two selected points into the route without moving its corners.
 function cutRoute(points,p){
+ let cut=null;
  for(let i=1;i<points.length;i++){
   const {point,t}=projectPoint(points[i-1],points[i],p);
-  if(close(point,p))return{index:i-1+t};
+  if(!close(point,p))continue;
+  const index=i-1+t;
+  if(cut&&Math.abs(cut.index-index)>1e-6)return null;
+  cut={index};
  }
- return null;
+ return cut;
 }
 
 function clean(points){
@@ -74,6 +79,7 @@ function clean(points){
 }
 
 function splitRoute(points,a,b){
+ points=points.filter((p,i)=>!i||!close(p,points[i-1]));
  const first=cutRoute(points,a),last=cutRoute(points,b);
  if(!first||!last||Math.abs(first.index-last.index)<1e-6)return null;
  const reversed=first.index>last.index,lo=reversed?last:first,hi=reversed?first:last;
@@ -89,6 +95,7 @@ function splitRoute(points,a,b){
 function placeBank(bank,board,point,worldFace,paired){
  const localFace=bank.side==='back'&&['left','right'].includes(worldFace)?(worldFace==='left'?'right':'left'):worldFace;
  bank.bank.face=localFace;
+ bank.angle=0;
  const def=bankDefinition(bank),port=def.ports.find(p=>p.id==='trunk');
  const x=bank.side==='back'?def.w-port.x:port.x;
  bank.x=point[0]-board.x-(paired?x:def.w/2);
@@ -211,8 +218,12 @@ export function addInlineConnector(source,{boardId,side,point,direction,wireIds,
  for(const peer of project.parts.filter(p=>p!==bank&&p.side===side&&p.inlineConnector&&
   wireIds.length===p.inlineConnector.wireIds.length&&wireIds.every(id=>p.inlineConnector.wireIds.includes(id))&&
   !project.trunks?.some(t=>t.fromBank===p.id||t.toBank===p.id))){
+  // A two-end trunk cannot consume an existing third fixture or a via/break.
+  // Leave the new connector inline and preserve every original circuit.
+  if(wires.some(w=>w.breaks?.length||w.points?.some(n=>n.type==='via'||n.bundlePoint&&n.bundlePoint!==peer.id))||
+   project.parts.some(p=>p!==peer&&p!==bank&&p.inlineConnector?.wireIds.some(id=>wireIds.includes(id))))continue;
   const peerBoard=project.boards.find(b=>b.id===peer.board),def=bankDefinition(peer);
-  const origin=[peerBoard.x+peer.x+def.w/2,peerBoard.y+peer.y+def.h/2];
+  const origin=transform([def.w/2,def.h/2],peerBoard.x+peer.x,peerBoard.y+peer.y,peer.angle);
   if(distance(origin,point)<(connectionType==='zip-tie'&&peer.bank.connectionType==='zip-tie'?6:powerpole.matedDepth))continue;
   const spans=wires.map(w=>{
    const pieces=routes.filter(r=>r.wireId===w.id);
