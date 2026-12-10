@@ -339,6 +339,9 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const lead=(powered.project||powered).wires.find(w=>w.from.part===battery.id&&w.to.part==='breaker-1');
  assert.equal(lead?.construction,'single');
  clickPort(battery.id,'positive');
+ assert.match(get('#status').textContent,/Breaker end picked up/);
+ assert.equal(targetClasses('breaker-1','in'),'valid-target');
+ assert.equal(targetClasses('breaker-1','out'),'invalid-target');
  assert.equal(targetClasses('route-check-a',pairPort),'invalid-target');
  assert.equal(targetClasses(source.id,'battery-positive'),'invalid-target');
  for(const fn of get('document').listeners.keydown||[])fn({key:'Escape',target:new Element(),preventDefault(){}});
