@@ -1,3 +1,4 @@
+import {twistedPairGeometry} from './twisted-pair.js?v=13';
 import {conductorTrace} from './conductor-geometry.js?v=34';
 import {powerpole,bankDefinition,createConnectorBank,createTrunk,detachTrunk,updateTrunkCircuits,validateHarnesses} from './harness.js?v=51';
 import {roundedRoute,wireSpec,resolveNode,offsetPolyline} from './routing.js?v=44';
@@ -75,7 +76,7 @@ export function trunkRoute(project,value,{grid=project.gridSpacing??12.7}={}){
  const route=buildCornerRoute(a.xy,b.xy,nodes,{fromDirection:straight?undefined:a.dir,toDirection:straight?undefined:b.dir,grid,minRadius:spec.centerRadius,fromClearance:ends[0].bank.connectionType==='powerpole'?5:0,toClearance:ends[1].bank.connectionType==='powerpole'?5:0,pruneLoops:!(t.breaks||[]).length}),curve=roundedRoute(route.controlPoints,spec.centerRadius),violations=[...route.invalidSegments,...curve.violations],warnings=[...route.warnings];
  if(curve.violations.length)warnings.push('Some trunk corners have insufficient space for the minimum cable bend radius.');
  const logical=[a.xy,...nodes,b.xy],breakMarkers=(t.breaks||[]).flatMap(i=>{const x=logical[i],y=logical[i+1];return x&&y?[{index:i,point:[(x[0]+y[0])/2,(x[1]+y[1])/2]}]:[];});
- return{...route,curve,spec,conductors,violations,warnings:[...new Set(warnings)],breakMarkers};
+ return{...route,curve,spec,members,conductors,violations,warnings:[...new Set(warnings)],breakMarkers};
 }
 export function renderTrunkSVG(project,value,selected,fmt=fmtDefault){const t=trunkOf(project,value);if(!t)return'';const route=trunkRoute(project,t),width=route.spec.diameter,curve=route.curve;try{const middle=curve.samples[Math.floor(curve.samples.length/2)],active=selected?.kind==='trunk'&&selected.id===t.id;const a=by(project.parts,t.fromBank),b=by(project.parts,t.toBank);
  const tied=[a,b].some(bank=>bank.bank.connectionType==='zip-tie');
@@ -88,15 +89,30 @@ export function renderTrunkSVG(project,value,selected,fmt=fmtDefault){const t=tr
   return first&&last?Math.sign((last[0]-first[0])*normal[0]+(last[1]-first[1])*normal[1]):0;
  };
  const laneSign=pinOrder(fromPins)||1;
- let lane=-route.conductors.reduce((n,c)=>n+c.width+.3,0)/2;
- let strands=route.conductors.map((c,i)=>{
-  const offset=lane+c.width/2;lane+=c.width+.3;
-  const points=fromPins.length||toPins.length?conductorTrace(curve.samples,offset*laneSign,{fromPin:fromPins[i],toPin:toPins[i],fromDirection,toDirection,fanLength:24}):offsetPolyline(curve.samples,offset);
-  return `<polyline points="${points.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${esc(c.color)}" stroke-width="${c.width}" pointer-events="none"/>`;
+ let lane=-route.conductors.reduce((n,c)=>n+c.width+.3,0)/2,pinIndex=0;
+ const crossings=[];
+ const makeStrand=(points,color,width)=>`<polyline points="${points.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${esc(color)}" stroke-width="${width}" pointer-events="none"/>`;
+ const strand=(samples,offset,color,width)=>{
+  const fromPin=fromPins[pinIndex],toPin=toPins[pinIndex++];
+  const points=fromPin||toPin?conductorTrace(samples,offset,{fromPin,toPin,fromDirection,toDirection,fanLength:24}):offsetPolyline(samples,offset);
+  return {color,svg:makeStrand(points,color,width)};
+ };
+ const strands=route.members.flatMap((member,memberIndex)=>{
+  const pitch=member.od+.3,count=member.count;
+  const first=lane+member.od/2;lane+=count*pitch;
+  if(!member.twisted)return member.colors.map((color,i)=>strand(curve.samples,(first+i*pitch)*laneSign,color,member.od));
+  const center=offsetPolyline(curve.samples,(first+pitch/2)*laneSign);
+  const twist=twistedPairGeometry(center,{offset:pitch/2,straightEnds:[fromPins.length?24:0,toPins.length?24:0]});
+  const index=i=>laneSign>0?1-i:i;
+  for(const crossing of twist.crossings){
+   const part=twist.traces[crossing.over].slice(crossing.fromIndex,crossing.toIndex+1);
+   const path='M'+part.map(p=>p.join(',')).join(' L'),over=index(crossing.over);
+   crossings.push(`<g class="twist-crossing" data-trunk-pair="${memberIndex}" data-over="${over}" pointer-events="none"><path class="twist-crossing-shadow" d="${path}" stroke-width="${member.od+.6}"/><path class="conductor" d="${path}" stroke="${esc(member.colors[over])}" stroke-width="${member.od}"/></g>`);
+  }
+  return member.colors.map((color,i)=>strand(twist.traces[index(i)],0,color,member.od));
  });
- if(route.spec.inline)strands=strands.map((svg,i)=>({svg,color:route.conductors[i].color})).sort((a,b)=>
-  Number(a.color==='#ed625e')-Number(b.color==='#ed625e')).map(s=>s.svg);
- return`<g data-trunk="${esc(t.id)}" class="trunk-assembly"><path d="${jacket}" fill="none" stroke="${active?'#8bdcc2':'#56697b'}" stroke-width="${width+2}" stroke-linecap="round"/><path d="${jacket}" fill="none" stroke="#273646" stroke-width="${width}" stroke-linecap="round"/>${strands.join('')}<path d="${curve.path}" fill="none" stroke="transparent" stroke-width="${Math.max(width+8,16)}" pointer-events="stroke"/>${route.breakMarkers.map(m=>`<g class="trunk-break" transform="translate(${m.point[0]},${m.point[1]})"><path d="M-5-7L-1 7M1-7L5 7" stroke="#e9bf65" stroke-width="2"/><title>Schematic length break; physical trunk length is independent</title></g>`).join('')}<g transform="translate(${middle[0]},${middle[1]-width/2-15})"><rect x="-67" y="-13" width="134" height="27" rx="4" fill="#14212e" stroke="${active?'#8bdcc2':'#708295'}"/><text text-anchor="middle" y="-2" fill="#e6edf4" font-size="5">${esc(t.name)} · ${t.wireIds.length} pairs</text><text text-anchor="middle" y="7" fill="#aebfce" font-size="4.3">${tied?'Secured bundle · '+esc(fmt(curve.length)):'Schematic removable · '+(t.lengthMM===null?'// length unknown':esc(fmt(t.lengthMM)))}</text></g></g>`;}catch{
+ if(route.spec.inline)strands.sort((a,b)=>Number(a.color==='#ed625e')-Number(b.color==='#ed625e'));
+ return`<g data-trunk="${esc(t.id)}" class="trunk-assembly"><path d="${jacket}" fill="none" stroke="${active?'#8bdcc2':'#56697b'}" stroke-width="${width+2}" stroke-linecap="round"/><path d="${jacket}" fill="none" stroke="#273646" stroke-width="${width}" stroke-linecap="round"/>${strands.map(s=>s.svg).join('')}${crossings.join('')}<path d="${curve.path}" fill="none" stroke="transparent" stroke-width="${Math.max(width+8,16)}" pointer-events="stroke"/>${route.breakMarkers.map(m=>`<g class="trunk-break" transform="translate(${m.point[0]},${m.point[1]})"><path d="M-5-7L-1 7M1-7L5 7" stroke="#e9bf65" stroke-width="2"/><title>Schematic length break; physical trunk length is independent</title></g>`).join('')}<g transform="translate(${middle[0]},${middle[1]-width/2-15})"><rect x="-67" y="-13" width="134" height="27" rx="4" fill="#14212e" stroke="${active?'#8bdcc2':'#708295'}"/><text text-anchor="middle" y="-2" fill="#e6edf4" font-size="5">${esc(t.name)} · ${t.wireIds.length} pairs</text><text text-anchor="middle" y="7" fill="#aebfce" font-size="4.3">${tied?'Secured bundle · '+esc(fmt(curve.length)):'Schematic removable · '+(t.lengthMM===null?'// length unknown':esc(fmt(t.lengthMM)))}</text></g></g>`;}catch{
   return `<g data-trunk="${esc(t.id)}" class="trunk-assembly"><title>${esc(t.name)} · Contact detail unavailable</title><path d="${curve.path}" fill="none" stroke="#8bdcc2" stroke-width="${width}" stroke-linecap="round"/></g>`;
  }}
 export function installHarnessUI(api){
