@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import {library} from '../dist/library.js';
 
 test('gallery lists every catalog device and filters by search and category', async()=>{
- const elements=Object.fromEntries(['query','category','count','gallery'].map(id=>['#'+id,{
+ const elements=Object.fromEntries(['query','category','review-filter','count','gallery','review-message','download-review'].map(id=>['#'+id,{
   value:'',textContent:'',innerHTML:'',listeners:{},
   insertAdjacentHTML(_,html){this.innerHTML+=html;},
   addEventListener(type,listener){this.listeners[type]=listener;}
  }]));
  globalThis.document={querySelector:selector=>elements[selector]};
  globalThis.location={hash:''};
+ const saved=new Map([['fw-gallery-review-v1','{"pdh":"ok"}']]);
+ globalThis.localStorage={getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)};
  await import('../dist/gallery.js');
  const gallery=elements['#gallery'],search=elements['#query'],category=elements['#category'];
  assert.equal((gallery.innerHTML.match(/<article /g)||[]).length,Object.keys(library).length);
@@ -22,5 +24,29 @@ test('gallery lists every catalog device and filters by search and category', as
  assert.doesNotMatch(gallery.innerHTML,/id="pdh"/);
  category.value='Power distribution';
  category.listeners.change();
- assert.equal(gallery.innerHTML,'');
+ assert.match(gallery.innerHTML,/No devices match/);
+ search.value='';
+ category.value='';
+ const filter=elements['#review-filter'];
+ filter.value='ok';
+ filter.listeners.change();
+ assert.match(gallery.innerHTML,/id="pdh"/);
+ assert.doesNotMatch(gallery.innerHTML,/id="radio"/);
+ filter.value='remove';
+ gallery.querySelector=()=>null;
+ gallery.querySelectorAll=()=>gallery.innerHTML.match(/<article /g)||[];
+ filter.focus=()=>{};
+ gallery.listeners.change({target:{dataset:{reviewDevice:'radio'},value:'remove'}});
+ assert.equal(JSON.parse(saved.get('fw-gallery-review-v1')).radio,'remove');
+ filter.listeners.change();
+ assert.match(gallery.innerHTML,/data-review-device="radio" data-state="remove"/);
+ let download;
+ document.createElement=()=>({click(){download=this;}});
+ elements['#download-review'].listeners.click();
+ assert.equal(download.download,'first-wiring-gallery-review.json');
+ const payload=await (await fetch(download.href)).json();
+ assert.deepEqual(payload.devices.map(({id,status})=>[id,status]).sort(),[['pdh','ok'],['radio','remove']]);
+ filter.value='unreviewed';
+ gallery.listeners.change({target:{dataset:{reviewDevice:'radio'},value:'unreviewed'}});
+ assert.equal(Object.hasOwn(JSON.parse(saved.get('fw-gallery-review-v1')),'radio'),false);
 });
