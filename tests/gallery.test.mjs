@@ -36,10 +36,11 @@ test('gallery lists every catalog device and filters by search and category', as
  gallery.querySelector=()=>null;
  gallery.querySelectorAll=()=>gallery.innerHTML.match(/<article /g)||[];
  filter.focus=()=>{};
- gallery.listeners.change({target:{dataset:{reviewDevice:'radio'},value:'remove'}});
+ gallery.listeners.change({target:{dataset:{reviewDevice:'radio'},checked:true,value:'remove'}});
  assert.equal(JSON.parse(saved.get('fw-gallery-review-v1')).radio,'remove');
  filter.listeners.change();
- assert.match(gallery.innerHTML,/data-review-device="radio" data-state="remove"/);
+ assert.match(gallery.innerHTML,/type="radio" name="review-radio" value="remove" data-review-device="radio" checked/);
+ assert.match(gallery.innerHTML,/type="radio" name="review-radio" value="revise" data-review-device="radio">/);
  let download;
  document.createElement=()=>({click(){download=this;}});
  elements['#download-review'].listeners.click();
@@ -47,6 +48,6 @@ test('gallery lists every catalog device and filters by search and category', as
  const payload=await (await fetch(download.href)).json();
  assert.deepEqual(payload.devices.map(({id,status})=>[id,status]).sort(),[['pdh','ok'],['radio','remove']]);
  filter.value='unreviewed';
- gallery.listeners.change({target:{dataset:{reviewDevice:'radio'},value:'unreviewed'}});
+ gallery.listeners.change({target:{dataset:{reviewDevice:'radio'},checked:true,value:'unreviewed'}});
  assert.equal(Object.hasOwn(JSON.parse(saved.get('fw-gallery-review-v1')),'radio'),false);
 });

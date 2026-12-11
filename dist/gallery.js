@@ -19,9 +19,9 @@ try{
 }
 function reviewControl(type,part){
  const current=review.get(type)||'unreviewed';
- return `<label class="review-label">Review<select aria-label="Review ${esc(part.name)}" data-review-device="${esc(type)}" data-state="${current}">
-  ${Object.entries(statusLabels).map(([status,label])=>`<option value="${status}"${status===current?' selected':''}>${label}</option>`).join('')}
- </select></label>`;
+ return `<fieldset class="review-options" aria-label="Review ${esc(part.name)}"><legend>Review</legend><div class="review-row">
+  ${Object.entries(statusLabels).map(([status,label])=>`<label><input type="radio" name="review-${esc(type)}" value="${status}" data-review-device="${esc(type)}"${status===current?' checked':''}><span>${label}</span></label>`).join('')}
+ </div></fieldset>`;
 }
 
 function card(type,part){
@@ -58,10 +58,9 @@ category.addEventListener('change',render);
 reviewFilter.addEventListener('change',render);
 gallery.addEventListener('change',event=>{
  const control=event.target,id=control.dataset.reviewDevice,status=control.value;
- if(!id||!Object.hasOwn(library,id)||!Object.hasOwn(statusLabels,status))return;
+ if(!control.checked||!id||!Object.hasOwn(library,id)||!Object.hasOwn(statusLabels,status))return;
  if(status==='unreviewed')review.delete(id);
  else review.set(id,status);
- control.dataset.state=status;
  try{
   localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(review)));
   $('#review-message').textContent=`${library[id].name} marked ${statusLabels[status]}.`;
