@@ -14,7 +14,7 @@ import {rawDefinition} from './custom-parts.js?v=12';
 import {twistedPairGeometry} from './twisted-pair.js?v=12';
 import {rotationRingRadius,rotationAtPointer,nextRotationSnap} from './rotation.js?v=12';
 import {attachPartToBoard} from './board-placement.js?v=23';
-import {collapseRouteLoops,materializeRouteRun,moveRouteWithParts,simplifyRoutePoints} from './route-editing.js?v=51';
+import {collapseRouteLoops,materializeRouteRun,moveRouteWithParts,simplifyRoutePoints} from './route-editing.js?v=52';
 import {eraseRouteLoops,snapRouteCorner} from './route-loops.js';
 import {completeCopiedTrunks} from './board-duplication.js?v=25';
 import {moveBoardWithRoutes,rotateBoardWithRoutes} from './board-routing.js?v=24';
@@ -123,7 +123,7 @@ function issues(){
  }
  for(const w of project.wires){
   const name=checkCircuitName(w);
-  const add=(message,markers)=>list.push({wire:w.id,markers,message:`${name}: ${message}`});
+  const add=(message,markers,section)=>list.push({wire:w.id,markers,section,message:`${name}: ${message}`});
   if(w.routeFailed)add(w.routeDiagnostic||'Needs manual routing.');
   if(pending(w)){add('output is unassigned. Autoroute to assign an eligible connector.',[portPosition(w.to)].filter(Boolean));continue;}
   for(const end of[w.from,w.to]){
@@ -131,10 +131,14 @@ function issues(){
    if(definition(p).ports.find(t=>t.id===end.port)?.unresolved)add('obsolete schematic connector; reconnect this endpoint.',[portPosition(end)].filter(Boolean));
   }
   const p=plan(w);
-  for(const message of new Set(p.runs.flatMap(r=>r.routingWarnings||[])))add(message);
-  if(p.violations.length){
-   const markers=p.runs.flatMap(run=>run.violations.map(v=>v.point||(run.laneControls||run.controlPoints)[v.controlIndex??v.index]).filter(Boolean));
-   add(`${p.violations.length} bend(s) below the selected minimum radius.`,markers);
+  for(const section of w.harness?['from','to']:[undefined]){
+   const runs=p.runs.filter(run=>run.section===section||!w.harness);
+   const warnings=new Set(runs.flatMap(run=>run.routingWarnings||[]));
+   for(const message of warnings){
+    if(!message.startsWith('Rotated connector exit')&&!message.startsWith('Bundle needs more room for its minimum-radius'))add(message,undefined,section);
+   }
+   const violations=runs.flatMap(run=>run.violations.map(v=>v.point||(run.laneControls||run.controlPoints)[v.controlIndex??v.index]));
+   if(violations.length)add(`${violations.length} bend(s) below the selected minimum radius.`,violations.filter(Boolean),section);
   }
   if(p.sideMismatch)add('destination is on the other side; add or remove a pass-through.',[portPosition(w.to)].filter(Boolean));
   for(const n of (w.harness?[...w.harness.fromPoints,...w.harness.toPoints]:w.points).filter(n=>n.type==='via')){
@@ -174,6 +178,11 @@ function issueGeometry(issue){
 function focusIssue(index){
  const issue=layoutIssues[index];
  if(!issue)return;
+ if(issue.wire||issue.trunk){
+  selected=issue.wire?{kind:'wire',id:issue.wire}:{kind:'trunk',id:issue.trunk};
+  wireSection=issue.section||'from';
+  renderInspector();
+ }
  activeIssue={index,message:issue.message};
  const geometry=issueGeometry(issue),points=geometry.markers.length?geometry.markers:geometry.points;
  if(points.length){
@@ -292,7 +301,8 @@ function renderWire(w,bendMarkers,joiningId,surfaces){
 }
 
 function editableWireRuns(w){
- return unbundledPlan(w).runs.filter(run=>!w.harness||run.section===wireSection);
+ const editable=w.routeFailed?{...w,routeFailed:false}:w;
+ return unbundledPlan(editable).runs.filter(run=>!w.harness||run.section===wireSection);
 }
 
 function midpointMarkup(a,b,corners,index,trunk,stroke,scale){
@@ -645,7 +655,7 @@ function renderInspector(){
  const bb=bounds(o.outline);out=`<div class="selection-kind">${o.shape==='cad'?'Imported CAD':'Rectangle board'}</div><div class="selection-name">${esc(o.name)}</div><div class="selection-subtitle">${esc(fmt(bb.maxX-bb.minX))} × ${esc(fmt(bb.maxY-bb.minY))}${o.holes.length?` · ${o.holes.length} cutouts`:''}</div>${field(`Board thickness (${units})`,'thickness',inputNum(o.thickness||3.2),'number','min="0.1" step="any"')}${field('Board name','name',o.name,'text','maxlength="80"')}<div class="two-col">${field(`Assembly X (${units})`,'x',inputNum(o.x),'number','step="any"')}${field(`Assembly Y (${units})`,'y',inputNum(o.y),'number','step="any"')}</div>${o.shape==='rectangle'?`<div class="two-col">${field(`Width (${units})`,'width',inputNum(o.width),'number','min="0.1" step="any"')}${field(`Height (${units})`,'height',inputNum(o.height),'number','min="0.1" step="any"')}</div>`:`${field('Scale outline by','scale',1,'number','min="0.001" step="any"')}<p class="note">Scale changes the outline, not component sizes. Check the dimensions against your CAD drawing.</p>`}<button id="rotate" class="full">Rotate board 90°</button><div class="module-copy-actions"><label class="field">Number of module copies<input id="module-copy-count" type="number" min="1" max="${100-project.boards.length}" step="1" value="1" required ${project.boards.length>=100?'disabled':''}></label><button id="review-module-copies" ${project.boards.length>=100?'disabled':''}>Review module copies</button></div><div class="actions"><button id="delete" class="danger" ${project.boards.length===1?'disabled':''}>Delete board</button></div><p class="note">Part positions are relative to this board. Moving the board carries its parts, attached wire spans, bends and vias. Cross-board gap points stay in assembly coordinates.</p>`;
  }else{
  const pp=plan(o),spec=pp.spec,edit=routeEditor(o),endLabel=end=>`${partBy(end.part).name} / ${definition(partBy(end.part)).ports.find(p=>p.id===end.port)?.label||o.fromClass?.class||'Unassigned output'}`;
- out=`<div class="selection-kind">${spec.paired?(spec.twisted?'Twisted pair':spec.count===3?'Three conductors':'Wire pair'):'Single cable'}</div><div class="selection-name">${esc(o.name)}</div>${field('Wire label','name',o.name,'text','maxlength="80"')}${o.harness?`<p class="note">Member ${esc(o.harness.slot)} of <button data-choose-trunk="${esc(o.harness.trunk)}">${esc((project.trunks||[]).find(t=>t.id===o.harness.trunk)?.name||'Trunk')}</button>. Original endpoints and circuit identity are preserved.</p>${selectField('Editable breakout','harnessSection',wireSection,[['from','Source harness'],['to','Destination harness']])}`:''}<div class="route-end">From: ${esc(endLabel(o.from))}<br>To: ${esc(endLabel(o.to))}</div>${equivalentPortFields(o)}<div class="actions"><button data-reconnect="from">Reconnect source</button><button data-reconnect="to">Reconnect destination</button></div>${o.kind==='power'?field('Branch breaker / fuse (A)','breakerAmps',o.breakerAmps??'','number','min="1" max="60" step="1" placeholder="Specify breaker"'):''}${o.cable?`<p class="note">${esc(o.cable.type)} · ${esc(o.cable.protocol)} · ${o.cable.conductors} conductors inside one jacket. Carries CAN and sensor power.</p>`:''}${o.policy?`<p class="note">${esc(o.policy.status||'Planning')} · ${esc(o.policy.note||'')}${o.policy.source?` <a href="${esc(o.policy.source)}" target="_blank" rel="noopener">Source</a>`:''}</p>`:''}<button id="autoroute-selected" class="full">Autoroute this connection</button>${selectField('Construction','construction',o.construction||(o.kind==='can'?'twisted':o.kind==='power'?'pair':'single'),[['single','Single cable'],['pair','Parallel pair'],['twisted','Twisted pair'],['triple','Three conductors']])}${wireGaugeField(o)}
+ out=`<div class="selection-kind">${spec.paired?(spec.twisted?'Twisted pair':spec.count===3?'Three conductors':'Wire pair'):'Single cable'}</div><div class="selection-name">${esc(o.name)}</div>${field('Wire label','name',o.name,'text','maxlength="80"')}${o.harness?`<p class="note">Member ${esc(o.harness.slot)} of <button data-choose-trunk="${esc(o.harness.trunk)}">${esc((project.trunks||[]).find(t=>t.id===o.harness.trunk)?.name||'Trunk')}</button>. Original endpoints and circuit identity are preserved.</p>${selectField('Editable breakout','harnessSection',wireSection,[['from','Source harness'],['to','Destination harness']])}`:''}<div class="route-end">From: ${esc(endLabel(o.from))}<br>To: ${esc(endLabel(o.to))}</div>${equivalentPortFields(o)}<div class="actions"><button data-reconnect="from">Reconnect source</button><button data-reconnect="to">Reconnect destination</button></div>${o.kind==='power'?field('Branch breaker / fuse (A)','breakerAmps',o.breakerAmps??'','number','min="1" max="60" step="1" placeholder="Specify breaker"'):''}${o.cable?`<p class="note">${esc(o.cable.type)} · ${esc(o.cable.protocol)} · ${o.cable.conductors} conductors inside one jacket. Carries CAN and sensor power.</p>`:''}${o.policy?`<p class="note">${esc(o.policy.status||'Planning')} · ${esc(o.policy.note||'')}${o.policy.source?` <a href="${esc(o.policy.source)}" target="_blank" rel="noopener">Source</a>`:''}</p>`:''}<div class="actions"><button id="simplify-route" ${pending(o)?'disabled':''}>Simplify wire</button><button id="autoroute-selected">Autoroute this connection</button></div>${selectField('Construction','construction',o.construction||(o.kind==='can'?'twisted':o.kind==='power'?'pair':'single'),[['single','Single cable'],['pair','Parallel pair'],['twisted','Twisted pair'],['triple','Three conductors']])}${wireGaugeField(o)}
  <div class="conductor-colors">${spec.colors.map((c,i)=>field('Conductor '+String.fromCharCode(65+i),'color'+i,c,'color')).join('')}</div>
  ${field('Insulated wire OD (mm)','od',spec.od.toFixed(2),'number','min="0.1" max="50" step="0.1"')}${field('Minimum inner wire bend radius (mm)','bendRadius',spec.minRadius.toFixed(2),'number','min="0.1" max="1000" step="0.5"')}
  <p class="note">${o.od?'Custom OD':'OD starts as AWG copper diameter + 1 mm insulation allowance'}. ${o.bendRadius?'Custom minimum radius':'Default 4 × OD is a planning assumption'}. Enter the wire manufacturer’s diameter and minimum bend radius. Widths are drawn to scale.</p>
@@ -656,7 +666,7 @@ function renderInspector(){
  <button id="wire-via" class="full">Add board pass-through</button><button id="interboard-breaks" class="full">Mark inter-board spans schematic</button>
  <h2 style="margin:20px 0 10px">Route segments</h2>${pp.segments.filter(seg=>!o.harness||seg.section===wireSection).map(seg=>`<div class="segment-row"><span>${seg.index+1} · ${seg.side} ${seg.broken?'· unknown span':''}</span><button data-break="${seg.index}" aria-label="${seg.broken?'Measure':'Mark schematic break on'} segment ${seg.index+1}">${seg.broken?'Restore run':'Length break'}</button></div>`).join('')}
  ${edit.points.map((n,i)=>n.type==='via'?`<div class="via-inspector"><strong>Pass-through ${i+1} · ${esc(boardBy(n.board).name)}</strong><label class="field">Hole diameter (mm)<input type="number" min="1" max="500" step="1" value="${n.diameter}" data-via-diameter="${i}"></label><button data-remove-via="${i}">Remove pass-through</button></div>`:`<div class="segment-row"><span>Bend ${i+1}</span><button data-remove-via="${i}">Remove bend</button></div>`).join('')}
- <p class="note">Drag a filled waypoint to move it; drag a segment midpoint to add one. Double-click a bend handle or via to remove it. Simplify route removes redundant bends while keeping vias and length breaks. Back-side routes are dashed; board coordinates always use the front datum; back-mounted component geometry is mirrored.</p><div class="actions"><button id="simplify-route">Simplify route</button><button id="clear-points">Direct route</button><button id="delete" class="danger">Delete</button></div>`;
+ <p class="note">Drag a filled waypoint to move it; drag a segment midpoint to add one. Double-click a bend handle or via to remove it. Simplify wire removes redundant bends and checks bend radius while keeping fixed route points. Back-side routes are dashed; board coordinates always use the front datum; back-mounted component geometry is mirrored.</p><div class="actions"><button id="clear-points">Direct route</button><button id="delete" class="danger">Delete</button></div>`;
  }
  $('#inspector').innerHTML=out;
 }
@@ -1347,7 +1357,7 @@ document.addEventListener('click',event=>{
  if(button.dataset.routeTrunkFrom){setTool('select');routeTrunkPort(button.dataset.routeTrunkFrom);return;}
  if(button.dataset.clearTrunkPoints){const t=(project.trunks||[]).find(t=>t.id===button.dataset.clearTrunkPoints);if(t){snapshot();const context=trunkCornerContext(t);t.points=nextCornerPath(context.fromAnchor,context.toAnchor,'horizontal-first',Number($('#grid').value)).points.slice(1,-1).map(([x,y])=>({type:'waypoint',x,y}));t.breaks=[];update();}return;}if(button.id==='review-module-copies'&&selected?.kind==='board'){moduleUI.reviewBoard(selected.id,Number($('#module-copy-count').value));return;}if(d.tab)setTab(d.tab);if(d.add){setTool('select');placementPointer=null;placing=d.add;renderLibrary();renderCanvas();status('Click a board to place '+library[placing].name+'.');}
  if(d.chooseBundle)choose('bundle',d.chooseBundle);if(d.chooseBoard)choose('board',d.chooseBoard);if(d.chooseWire)choose('wire',d.chooseWire);if(d.startPort)startPort(selected.id,d.startPort);if(d.reconnect){const wire=selected.id;setTool('select');reconnecting={wire,end:d.reconnect};toast('Click a matching real connector for this endpoint.');}if(d.break!==undefined&&selected?.kind==='wire'){snapshot();const w=routeEditor(chosen()),i=Number(d.break);w.breaks=w.breaks.includes(i)?w.breaks.filter(x=>x!==i):[...w.breaks,i];update();}if(d.removeVia!==undefined){snapshot();removeNode(chosen(),Number(d.removeVia));update();}
- const actions={'undo':undo,'redo':redo,'zoom-in':()=>zoom(.8),'zoom-out':()=>zoom(1.25),'fit':fitView,'rotate':rotate,'rotate-drag':()=>{svg.focus();toast('Drag the rotation handle. Inside the ring snaps to absolute 45°; outside allows 1° increments.');},'via-tool':()=>{if(!draft&&selected?.kind!=='wire'){toast('Start or select a route first.');return;}viaMode=!viaMode;renderCanvas();},'wire-via':()=>{viaMode=true;renderCanvas();},'interboard-breaks':()=>{const w=routeEditor(chosen()),segments=plan(w).segments.filter(s=>{const a=boardAt(s.from,true),b=boardAt(s.to,true);return a&&b&&a.id!==b.id;});if(!segments.length){toast('No segment directly joins two board outlines. Use the segment Length break buttons.');return;}snapshot();w.breaks=[...new Set([...w.breaks,...segments.map(s=>s.index)])];update();},'duplicate':duplicate,'delete':removeSelected,'simplify-route':()=>{const w=chosen(),e=routeEditor(w);if(!portPosition(e.from)||!portPosition(e.to)){toast('Assign the connection endpoints before simplifying.');return;}snapshot();const cuts=collapseRouteLoops(e,portPosition(e.from),portPosition(e.to),project.boards),result=simplifyRoutePoints(e,portPosition(e.from),portPosition(e.to),project.boards);if(cuts||result.removed)clearRoute(w);update();toast(cuts?'Collapsed overlapping loops.':result.removed?`Removed ${result.removed} redundant route point${result.removed===1?'':'s'}.`:'No redundant bends. Double-click a bend or via to remove it explicitly.');},'clear-points':()=>{snapshot();clearRoute(chosen());const e=routeEditor(chosen()),context=cornerContext(chosen());e.points=nextCornerPath(context.fromAnchor,context.toAnchor,'horizontal-first',Number($('#grid').value)).points.slice(1,-1).map(([x,y])=>({type:'waypoint',x,y}));e.breaks=[];update();},'add-board':()=>$('#board-dialog').showModal(),'import-board':()=>{$('#cad-error').textContent='';$('#cad-dialog').showModal();},'open-project':()=>$('#project-file').click(),'save-project':downloadProject,'load-example':async()=>{if(await confirmAction('Replace this layout with the starter example? Save a project file first to keep a separate copy. You can undo this.')){snapshot();project=validateProject(demo(),library);selected=null;setTool('select');update();fitView();}},'sample-cad':loadShapedExample};actions[button.id]?.();if(button.classList.contains('close-dialog'))button.closest('dialog').close();
+ const actions={'undo':undo,'redo':redo,'zoom-in':()=>zoom(.8),'zoom-out':()=>zoom(1.25),'fit':fitView,'rotate':rotate,'rotate-drag':()=>{svg.focus();toast('Drag the rotation handle. Inside the ring snaps to absolute 45°; outside allows 1° increments.');},'via-tool':()=>{if(!draft&&selected?.kind!=='wire'){toast('Start or select a route first.');return;}viaMode=!viaMode;renderCanvas();},'wire-via':()=>{viaMode=true;renderCanvas();},'interboard-breaks':()=>{const w=routeEditor(chosen()),segments=plan(w).segments.filter(s=>{const a=boardAt(s.from,true),b=boardAt(s.to,true);return a&&b&&a.id!==b.id;});if(!segments.length){toast('No segment directly joins two board outlines. Use the segment Length break buttons.');return;}snapshot();w.breaks=[...new Set([...w.breaks,...segments.map(s=>s.index)])];update();},'duplicate':duplicate,'delete':removeSelected,'simplify-route':simplifySelectedWire,'clear-points':()=>{snapshot();clearRoute(chosen());const e=routeEditor(chosen()),context=cornerContext(chosen());e.points=nextCornerPath(context.fromAnchor,context.toAnchor,'horizontal-first',Number($('#grid').value)).points.slice(1,-1).map(([x,y])=>({type:'waypoint',x,y}));e.breaks=[];update();},'add-board':()=>$('#board-dialog').showModal(),'import-board':()=>{$('#cad-error').textContent='';$('#cad-dialog').showModal();},'open-project':()=>$('#project-file').click(),'save-project':downloadProject,'load-example':async()=>{if(await confirmAction('Replace this layout with the starter example? Save a project file first to keep a separate copy. You can undo this.')){snapshot();project=validateProject(demo(),library);selected=null;setTool('select');update();fitView();}},'sample-cad':loadShapedExample};actions[button.id]?.();if(button.classList.contains('close-dialog'))button.closest('dialog').close();
 });
 $('#search').addEventListener('input',renderLibrary);$('#catalog-scope').addEventListener('change',renderLibrary);$('#units').addEventListener('change',()=>{units=$('#units').value;localStorage.setItem('fw-units',units);renderLibrary();render();});$('#grid').addEventListener('change',()=>{project.gridSpacing=Number($('#grid').value);update();});$('#layer').addEventListener('change',()=>{layer=$('#layer').value;renderCanvas();});
 $('#board-form').addEventListener('submit',event=>{event.preventDefault();const f=new FormData(event.target),scale=f.get('units')==='in'?25.4:1,w=Number(f.get('width'))*scale,h=Number(f.get('height'))*scale;if(!w||!h||w>20000||h>20000){toast('Use positive board dimensions up to 20,000 mm.');return;}const bb=bounds(project.boards.flatMap(b=>b.outline.map(p=>[p[0]+b.x,p[1]+b.y])));snapshot();const b={id:id(),name:f.get('name'),shape:'rectangle',x:bb.maxX+50,y:bb.minY,width:w,height:h,thickness:3.2,outline:rectangle(w,h),holes:[]};project.boards.push(b);selected={kind:'board',id:b.id};$('#board-dialog').close();setTab('boards');update();fitView();});
@@ -1485,6 +1495,76 @@ $('#connection-autoroute').addEventListener('click',async()=>{
  catch(error){$('#connection-error').textContent=error.message;}finally{button.disabled=false;}
 });
 // End connection-list editor.
+
+function simplifySelectedWire(){
+ if(selected?.kind!=='wire')return;
+ const w=chosen(),edit=routeEditor(w),from=portPosition(edit.from),to=portPosition(edit.to);
+ if(!from||!to)return;
+ const grid=Number($('#grid').value);
+ const quality=wire=>{
+  const p=unbundledPlan(wire),runs=p.runs.filter(run=>!wire.harness||run.section===wireSection);
+  return {bends:runs.reduce((sum,run)=>sum+Math.max(0,run.controlPoints.length-2),0),
+   violations:runs.flatMap(run=>run.violations).length,sideMismatch:p.sideMismatch};
+ };
+ const original=quality(w);
+ const displayed=plan(w).runs.filter(run=>!w.harness||run.section===wireSection).flatMap(run=>run.violations).length;
+ const trial=structuredClone(w),route=routeEditor(trial);
+ const anchored=edit.breaks?.length||edit.points.some(n=>n.type==='via'||n.bundlePoint||n.board||n.leadMerge||n.locked);
+ const cuts=anchored?0:collapseRouteLoops(route,from,to,project.boards);
+ const {removed}=simplifyRoutePoints(route,from,to,project.boards);
+ const cleaned=quality(trial);
+ let best=(cuts||removed)&&cleaned.violations<=original.violations&&cleaned.bends<=original.bends&&
+  (!cuts||!handRouteConflict(project,library,route,grid))?route:null;
+ let score=best?cleaned:original;
+ if(score.violations&&edit.points.length<=998&&!edit.points.some(n=>n.bundlePoint||n.leadMerge)&&!score.sideMismatch){
+  const base=best?trial:w,baseEdit=routeEditor(base),context=cornerContext(w);
+  const locked=baseEdit.points.flatMap((n,i)=>n.type==='via'||n.board||n.locked||n.generated||
+   baseEdit.breaks?.includes(i)||baseEdit.breaks?.includes(i+1)?[i]:[]);
+  const step=Math.max(grid,Math.ceil(wireSpec(w).centerRadius/grid)*grid);
+  const bends=unbundledPlan(base).runs.filter(run=>!w.harness||run.section===wireSection)
+   .flatMap(run=>run.violations.map(v=>run.controls[v.controlIndex]?.sourceIndex-1));
+  for(const index of [...new Set(bends)].filter(i=>i>=0&&i<baseEdit.points.length&&!locked.includes(i)).slice(0,6)){
+   const point=resolveNode(baseEdit.points[index],project.boards);
+   for(const delta of [grid,-grid,step,-step])for(const axis of [0,1]){
+    const candidate=structuredClone(base),e=routeEditor(candidate);
+    const moved=moveCorner(e.points,index,point.map((n,i)=>i===axis?n+delta:n),{...context,lockedIndices:locked});
+    if(moved.points.length!==e.points.length)continue;
+    e.points=moved.points;
+    if(candidate.harness)e.routing=undefined;
+    else if(candidate.bankBreakout)delete candidate.bankBreakout.routing;
+    else delete candidate.routing;
+    const result=quality(candidate);
+    if(result.violations>=score.violations||result.bends>score.bends||handRouteConflict(project,library,e,grid))continue;
+    best=e;score=result;
+   }
+  }
+ }
+ if(!anchored&&!w.harness&&!w.bankBreakout&&!score.sideMismatch&&(w.routeFailed||score.bends>1||score.violations||displayed)){
+  const routed=routeNewWire(w);
+  if(!routed.routeFailed){
+   const candidate=quality(routed);
+   if(w.routeFailed||candidate.violations<score.violations||
+      candidate.violations===score.violations&&candidate.bends<score.bends){
+    best=routed;score=candidate;
+   }
+  }
+ }
+ if(!best){
+  if(original.sideMismatch){toast('Add a pass-through to connect opposite faces.');return;}
+  toast(original.violations||displayed||w.routeFailed?'No simpler clear route found for this bend radius.':'No redundant bends found.');
+  return;
+ }
+ snapshot();
+ edit.points=best.points;edit.breaks=best.breaks||[];
+ if(w.harness){
+  edit.routing=undefined;
+  delete w.routeFailed;delete w.routeDiagnostic;
+ }else clearRoute(w);
+ if(best.routing==='orthogonal'&&!w.harness&&!w.bankBreakout)w.routing=best.routing;
+ activeIssue=null;update();
+ const remaining=plan(w).runs.some(run=>(!w.harness||run.section===wireSection)&&run.violations.length);
+ toast(remaining?'Wire simplified. Some bends still need more room.':'Wire simplified. Undo restores the previous route.');
+}
 
 function routeNewWire(w){
  const result=autorouteProject({...project,wires:[w]},library,{grid:Number($('#grid').value),clearance:2,bundle:false,direct:true});

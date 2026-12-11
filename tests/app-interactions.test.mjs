@@ -642,9 +642,9 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.ok(checked.every(m=>!m.includes('Removed switch to old camera')));
 
  const checks=get('#checks');
- const activateIssue=async label=>{
+ const activateIssue=async (label,prefix='')=>{
   const row=[...checks.innerHTML.matchAll(/data-layout-issue="(\d+)"[^>]*>([^<]+)/g)]
-   .find(([, ,message])=>message.includes(label));
+   .find(([, ,message])=>message.includes(label)&&message.includes(prefix));
   assert.ok(row,`expected a clickable check for ${label}`);
   const button=new Element();button.button=true;button.dataset.layoutIssue=row[1];
   for(const fn of get('document').listeners.click||[])await fn({target:button});
@@ -658,5 +658,25 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  ]});
  const overlapping=await activateIssue('Current source overlaps Collision copy');
  assert.equal((overlapping.match(/<path /g)||[]).length,2);
+
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[
+  {op:'add_board',id:'simplify-board',x:4000,y:100,width:600,height:400},
+  {op:'add_part',id:'simplify-a',name:'Simplify source',type:'ethernet-switch',board:'simplify-board',x:90,y:150,angle:90},
+  {op:'add_part',id:'simplify-b',type:'ethernet-switch',board:'simplify-board',x:370,y:250,angle:270},
+  {op:'connect',connection:{id:'simplify-wire',name:'Tight detour',from:{part:'simplify-a',port:'eth3'},to:{part:'simplify-b',port:'eth3'},kind:'ethernet'}},
+  {op:'update_wire',id:'simplify-wire',bendRadius:100,points:[[4110,300],[4110,360],[4150,360],[4150,300]].map(([x,y])=>({type:'waypoint',x,y}))}
+ ]});
+ const tight=(await window.FIRSTWiring.execute('wiring_get_project')).project.wires.find(w=>w.name==='Tight detour');
+ const detourHighlight=await activateIssue('bend(s) below the selected minimum radius.', 'Simplify source / RJ45 3');
+ assert.match(detourHighlight,/<circle /);
+ assert.match(get('#inspector').innerHTML,/Tight detour.*id="simplify-route"/s);
+ assert.match(canvas.innerHTML,/data-handle=/);
+ const simplify=new Element('simplify-route');simplify.button=true;
+ for(const fn of get('document').listeners.click||[])await fn({target:simplify});
+ const simplified=await window.FIRSTWiring.execute('wiring_get_project');
+ assert.deepEqual(simplified.project.wires.find(w=>w.id===tight.id).points,[]);
+ assert.ok(simplified.issues.every(issue=>!issue.message.includes('Simplify source')));
+ for(const fn of get('document').listeners.keydown||[])fn({key:'z',metaKey:true,target:new Element(),preventDefault(){}});
+ assert.deepEqual((await window.FIRSTWiring.execute('wiring_get_project')).project.wires.find(w=>w.id===tight.id).points,tight.points);
 
 });
