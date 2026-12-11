@@ -641,4 +641,22 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.ok(checked.some(m=>/Current source \/ RJ45 1 → Current target \/ RJ45 2: Opposite-side/.test(m)));
  assert.ok(checked.every(m=>!m.includes('Removed switch to old camera')));
 
+ const checks=get('#checks');
+ const activateIssue=async label=>{
+  const row=[...checks.innerHTML.matchAll(/data-layout-issue="(\d+)"[^>]*>([^<]+)/g)]
+   .find(([, ,message])=>message.includes(label));
+  assert.ok(row,`expected a clickable check for ${label}`);
+  const button=new Element();button.button=true;button.dataset.layoutIssue=row[1];
+  for(const fn of get('document').listeners.click||[])await fn({target:button});
+  assert.ok(checks.innerHTML.includes(`data-layout-issue="${row[1]}" aria-pressed="true"`));
+  return canvas.innerHTML.match(/<g class="issue-highlight"[^>]*>(.*?)<\/g>/)?.[1];
+ };
+ assert.match(await activateIssue('Current source / RJ45 1'),/<path d="M[^"]+ L[^"]+"/);
+
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[
+  {op:'add_part',id:'collision-copy',name:'Collision copy',type:'ethernet-switch',board:'overlap-board',x:30,y:210}
+ ]});
+ const overlapping=await activateIssue('Current source overlaps Collision copy');
+ assert.equal((overlapping.match(/<path /g)||[]).length,2);
+
 });

@@ -41,3 +41,10 @@
 .part-card .part-icon{width:52px;height:38px;padding:4px;border:1px solid var(--line)}
 .placement-ghost,.selection-box{pointer-events:none}
 .selection-box{fill:#9be4bc24;stroke:#9be4bc;stroke-width:1.5;stroke-dasharray:5 3;vector-effect:non-scaling-stroke}
+
+.check-item{display:block;width:100%;text-align:left;white-space:normal}
+.check-item[aria-pressed="true"]{border-color:var(--accent);background:#253c39}
+.issue-highlight{pointer-events:none;fill:none;stroke:#b2ffd5}
+.issue-highlight path,.issue-highlight circle{vector-effect:non-scaling-stroke}
+.issue-highlight path{stroke-width:3;stroke-dasharray:5 5}
+.issue-highlight circle{stroke-width:2}

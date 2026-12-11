@@ -109,12 +109,83 @@ function checkCircuitName(w){
   return `${part.name}${port?' / '+port.label:''}`;
  }).join(' → ');
 }
-function issues(){const list=canIdIssues(project,library).map(i=>({ids:i.partIds,message:i.message}));for(const p of project.parts){const b=boardBy(p.board);if(!p.inlineConnector&&[...b.holes,...viaNodes().filter(n=>n.board===b.id).map(n=>circlePoly(n.x,n.y,n.diameter))].some(h=>overlap(partPoly(p,true),h)))list.push({ids:[p.id],message:`${p.name} overlaps a cutout or pass-through on ${b.name}.`});}
- for(let i=0;i<project.parts.length;i++)for(let j=i+1;j<project.parts.length;j++){const a=project.parts[i],b=project.parts[j];if((a.side||'front')===(b.side||'front')&&overlap(partPoly(a),partPoly(b)))list.push({ids:[a.id,b.id],message:`${a.name} overlaps ${b.name}.`});}
- for(const w of project.wires){const name=checkCircuitName(w);if(w.routeFailed)list.push({ids:[],message:`${name}: ${w.routeDiagnostic||'Needs manual routing.'}`});if(pending(w)){list.push({ids:[],message:`${name}: output is unassigned. Autoroute to assign an eligible connector.`});continue;}for(const end of[w.from,w.to]){const p=partBy(end.part);if(definition(p).ports.find(t=>t.id===end.port)?.unresolved)list.push({ids:[],message:`${name}: obsolete schematic connector; reconnect this endpoint.`});}const p=plan(w);for(const message of new Set(p.runs.flatMap(r=>r.routingWarnings||[])))list.push({ids:[],message:`${name}: ${message}`});if(p.violations.length)list.push({ids:[],message:`${name}: ${p.violations.length} bend(s) below the selected minimum radius.`});if(p.sideMismatch)list.push({ids:[],message:`${name}: destination is on the other side; add or remove a pass-through.`});
- for(const n of (w.harness?[...w.harness.fromPoints,...w.harness.toPoints]:w.points).filter(n=>n.type==='via')){const b=boardBy(n.board),poly=circlePoly(n.x,n.y,n.diameter);if(!fits(poly,b.outline))list.push({ids:[],message:`${name}: pass-through is too close to the board edge.`});if(n.diameter<wireSpec(w).od*wireSpec(w).count+wireSpec(w).gap*(wireSpec(w).count-1))list.push({ids:[],message:`${name}: pass-through is narrower than the wire bundle.`});}}
- for(const t of project.trunks||[]){const route=trunkRoute(project,t,{grid:Number($('#grid').value)});if(route.violations.length)list.push({ids:[],message:`${t.name}: ${route.violations.length} trunk bend(s) below the selected minimum radius.`});for(const warning of route.warnings)list.push({ids:[],message:`${t.name}: ${warning}`});}
- return list;}
+let activeIssue=null,layoutIssues=[];
+function issues(){
+ const list=canIdIssues(project,library).map(i=>({ids:i.partIds,message:i.message}));
+ for(const p of project.parts){
+  const b=boardBy(p.board);
+  if(!p.inlineConnector&&[...b.holes,...viaNodes().filter(n=>n.board===b.id).map(n=>circlePoly(n.x,n.y,n.diameter))].some(h=>overlap(partPoly(p,true),h)))
+   list.push({ids:[p.id],message:`${p.name} overlaps a cutout or pass-through on ${b.name}.`});
+ }
+ for(let i=0;i<project.parts.length;i++)for(let j=i+1;j<project.parts.length;j++){
+  const a=project.parts[i],b=project.parts[j];
+  if((a.side||'front')===(b.side||'front')&&overlap(partPoly(a),partPoly(b)))list.push({ids:[a.id,b.id],message:`${a.name} overlaps ${b.name}.`});
+ }
+ for(const w of project.wires){
+  const name=checkCircuitName(w);
+  const add=(message,markers)=>list.push({wire:w.id,markers,message:`${name}: ${message}`});
+  if(w.routeFailed)add(w.routeDiagnostic||'Needs manual routing.');
+  if(pending(w)){add('output is unassigned. Autoroute to assign an eligible connector.',[portPosition(w.to)].filter(Boolean));continue;}
+  for(const end of[w.from,w.to]){
+   const p=partBy(end.part);
+   if(definition(p).ports.find(t=>t.id===end.port)?.unresolved)add('obsolete schematic connector; reconnect this endpoint.',[portPosition(end)].filter(Boolean));
+  }
+  const p=plan(w);
+  for(const message of new Set(p.runs.flatMap(r=>r.routingWarnings||[])))add(message);
+  if(p.violations.length){
+   const markers=p.runs.flatMap(run=>run.violations.map(v=>v.point||(run.laneControls||run.controlPoints)[v.controlIndex??v.index]).filter(Boolean));
+   add(`${p.violations.length} bend(s) below the selected minimum radius.`,markers);
+  }
+  if(p.sideMismatch)add('destination is on the other side; add or remove a pass-through.',[portPosition(w.to)].filter(Boolean));
+  for(const n of (w.harness?[...w.harness.fromPoints,...w.harness.toPoints]:w.points).filter(n=>n.type==='via')){
+   const b=boardBy(n.board),poly=circlePoly(n.x,n.y,n.diameter),markers=[resolveNode(n,project.boards)];
+   if(!fits(poly,b.outline))add('pass-through is too close to the board edge.',markers);
+   const spec=wireSpec(w);
+   if(n.diameter<spec.od*spec.count+spec.gap*(spec.count-1))add('pass-through is narrower than the wire bundle.',markers);
+  }
+ }
+ for(const t of project.trunks||[]){
+  const route=trunkRoute(project,t,{grid:Number($('#grid').value)});
+  if(route.violations.length)list.push({trunk:t.id,markers:route.violations.map(v=>v.point).filter(Boolean),message:`${t.name}: ${route.violations.length} trunk bend(s) below the selected minimum radius.`});
+  for(const warning of route.warnings)list.push({trunk:t.id,message:`${t.name}: ${warning}`});
+ }
+ return list;
+}
+function issueGeometry(issue){
+ const outlines=(issue.ids||[]).map(id=>partPoly(partBy(id))),paths=[],points=outlines.flat();
+ const markers=[...(issue.markers||[])];
+ if(issue.trunk){
+  const route=trunkRoute(project,issue.trunk,{grid:Number($('#grid').value)});
+  paths.push(route.curve.path);points.push(...route.controlPoints);
+ }
+ if(issue.wire){
+  const w=wireBy(issue.wire),ends=[portPosition(w.from),portPosition(w.to)].filter(Boolean);
+  if(!pending(w)&&!w.routeFailed){
+   const p=plan(w);
+   for(const run of p.runs){paths.push(run.path);points.push(...(run.laneControls||run.controlPoints||run.points));}
+   for(const seg of p.segments.filter(s=>s.broken)){paths.push(`M${seg.from} L${seg.to}`);points.push(seg.from,seg.to);}
+  }else if(ends.length===2){
+   paths.push(`M${ends[0]} L${ends[1]}`);points.push(...ends);
+  }
+  if(!points.length&&!markers.length)markers.push(...ends);
+ }
+ return {paths:[...outlines.map(poly=>svgPath([poly])),...paths],markers,points};
+}
+function focusIssue(index){
+ const issue=layoutIssues[index];
+ if(!issue)return;
+ activeIssue={index,message:issue.message};
+ const geometry=issueGeometry(issue),points=geometry.markers.length?geometry.markers:geometry.points;
+ if(points.length){
+  const bb=bounds(points),[x,y,w,h]=view;
+  if(bb.minX<x+15||bb.maxX>x+w-15||bb.minY<y+15||bb.maxY>y+h-15){
+   const scale=Math.max(1,(bb.maxX-bb.minX+60)/w,(bb.maxY-bb.minY+60)/h);
+   view=[(bb.minX+bb.maxX-w*scale)/2,(bb.minY+bb.maxY-h*scale)/2,w*scale,h*scale];
+  }
+ }
+ renderCanvas();
+ $('#checks').querySelector(`[data-layout-issue="${index}"]`)?.focus({preventScroll:true});
+}
 function svgPath(contours){return contours.map(poly=>'M'+poly.map(p=>p.join(',')).join('L')+'Z').join(' ');}
 function previewWireEnd(run,port,end,cursor,radius){
  const direction=portDirection(port),axis=Math.abs(direction[0])<1e-6?1:Math.abs(direction[1])<1e-6?0:-1;
@@ -414,7 +485,7 @@ function renderCanvas(alignment=null){
  sharedBendRadii=bundleRadiusOverrides(sharpRoutes,{bundles:routingBundles});
  const oldBundle=selected?.kind==='bundle'?wireBundles.find(b=>b.id===selected.id):null;
  wireBundles=routingBundles;if(oldBundle&&!wireBundles.some(b=>b.id===selected.id)){const candidates=wireBundles.filter(b=>b.side===oldBundle.side&&b.axis===oldBundle.axis&&b.wireIds.some(id=>oldBundle.wireIds.includes(id))&&(b.axis==='polyline'?b.points.some(p=>oldBundle.points.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<.05)):Math.abs(b.coordinate-oldBundle.coordinate)<.05&&Math.min(b.end,oldBundle.end)>Math.max(b.start,oldBundle.start)));candidates.sort((a,b)=>b.wireIds.filter(id=>oldBundle.wireIds.includes(id)).length-a.wireIds.filter(id=>oldBundle.wireIds.includes(id)).length);if(candidates[0])selected.id=candidates[0].id;}
- const problems=issues(),invalid=new Set(problems.flatMap(x=>x.ids));const grid=Number($('#grid').value);
+ const problems=layoutIssues=issues(),invalid=new Set(problems.flatMap(x=>x.ids||[]));const grid=Number($('#grid').value);
  svg.setAttribute('viewBox',view.join(' '));svg.style.cursor=spaceHeld?'grab':placing?'copy':(draft||reconnecting)?'crosshair':'default';
  let out=`<defs><pattern id="grid-pattern" width="${grid}" height="${grid}" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r=".65" fill="#3a4a5b"/></pattern></defs><rect x="${view[0]}" y="${view[1]}" width="${view[2]}" height="${view[3]}" fill="url(#grid-pattern)"/>`;
  for(const b of project.boards){const bb=bounds(b.outline),sel=selected?.id===b.id;out+=`<g transform="translate(${b.x} ${b.y})"><path data-board="${esc(b.id)}" class="board-shape ${sel?'selected':''}" d="${svgPath([b.outline,...b.holes])}" fill-rule="evenodd"/><text data-board="${esc(b.id)}" data-board-drag="true" class="board-title" x="${bb.minX}" y="${bb.minY-16}">${esc(b.name)}</text><text class="dimension" x="${bb.minX}" y="${bb.maxY+17}">${esc(fmt(bb.maxX-bb.minX))} × ${esc(fmt(bb.maxY-bb.minY))}</text>${b.shape==='rectangle'?boardResizeEdges(b):''}</g>`;}
@@ -530,10 +601,18 @@ function renderCanvas(alignment=null){
   const {x,y,w,h}=selectionBox(drag.start,drag.current);
   out+=`<rect class="selection-box" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
  }
+ const issue=layoutIssues[activeIssue?.index];
+ if(issue&&issue.message===activeIssue.message){
+  const {paths,markers}=issueGeometry(issue);
+  out+=`<g class="issue-highlight" aria-hidden="true">${paths.map(d=>`<path d="${d}"/>`).join('')}${markers.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${Math.max(6,12/(pixelScale||1))}"/>`).join('')}</g>`;
+ }else activeIssue=null;
  svg.innerHTML=out;
  $('#zoom-level').textContent=Math.round(892/view[2]*100)+'%';$('#summary').textContent=`${project.boards.length} boards · ${project.parts.length} parts · ${project.wires.length} routes`;
  $('#via-tool').classList.toggle('active',viaMode);$('#mode-hint').textContent=reconnecting?'Click a matching connector to reconnect the selected route':viaMode?'Click a board to add a through-hole and switch route side':placing?`Place ${library[placing].name} · Esc cancels`:draft?'Click to set corners · Space flips elbow order · click a matching port to finish':'Drag background to select · Space + drag to pan';
- $('#check-count').textContent=problems.length?`${problems.length} issues`:'Clear';$('#checks').innerHTML=problems.length?problems.slice(0,8).map(x=>`<div class="check warning">△ ${esc(x.message)}</div>`).join('')+(problems.length>8?`<p class="muted">And ${problems.length-8} more…</p>`:''):'<div class="check ok">✓ No placement or planar bend issues.</div>';$('#checks').innerHTML+='<p class="note">Orange rings mark bends below their minimum radius. Hover for the required radius. Move adjacent corners farther apart to clear the warning.</p>';
+ $('#check-count').textContent=problems.length?`${problems.length} issues`:'Clear';
+ const checks=(problems.length?problems.map((issue,index)=>`<button type="button" class="check warning check-item" data-layout-issue="${index}" aria-pressed="${activeIssue?.index===index}">△ ${esc(issue.message)}</button>`).join(''):'<div class="check ok">✓ No placement or planar bend issues.</div>')+
+  '<p class="note">Orange rings mark bends below their minimum radius. Hover for the required radius. Move adjacent corners farther apart to clear the warning.</p>';
+ if($('#checks').innerHTML!==checks)$('#checks').innerHTML=checks;
 }
 function renderLists(){
  $('#external-list').innerHTML=renderExternalList(project);$('#suggest-externals').hidden=!(project.externalConnections||[]).length;
@@ -1254,6 +1333,7 @@ $('#inspector').addEventListener('change',commitField);
 $('#inspector').addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.matches('input')){event.preventDefault();commitField(event);}});
 document.addEventListener('click',event=>{
  const button=event.target.closest('button');if(!button)return;const d=button.dataset;
+ if(d.layoutIssue!==undefined){focusIssue(Number(d.layoutIssue));return;}
  if(button.dataset.bundlePointType&&selected?.kind==='part'){
   const bank=chosen();
   convertBundlePoint(bank,button.dataset.bundlePointType);return;
@@ -1314,7 +1394,7 @@ document.addEventListener('click',async event=>{const b=event.target.closest('bu
  if(b.id==='agent-read-state')$('#agent-result').textContent=JSON.stringify(project,null,2);
  if(b.id==='agent-tool-help')$('#agent-result').textContent=JSON.stringify(window.FIRSTWiring.tools,null,2);
 });
-const agentTools=registerAgentTools({library,getProject:()=>project,getIssues:issues,commit:next=>{const validated=validateProject(next,library);snapshot();project=validated;update();},onRegistrationError:error=>{$('#agent-status').textContent='JavaScript action API available. Browser WebMCP registration: '+error.message;}});
+const agentTools=registerAgentTools({library,getProject:()=>project,getIssues:()=>issues().map(({ids=[],message})=>({ids,message})),commit:next=>{const validated=validateProject(next,library);snapshot();project=validated;update();},onRegistrationError:error=>{$('#agent-status').textContent='JavaScript action API available. Browser WebMCP registration: '+error.message;}});
 window.FIRSTWiring=agentTools.control;
 agentTools.ready.then(()=>{$('#agent-status').textContent=agentTools.registered?'WebMCP tools registered. JavaScript action API also available.':'JavaScript action API available at window.FIRSTWiring. This browser does not expose WebMCP.';});
 
