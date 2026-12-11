@@ -1,3 +1,5 @@
+import {nearestEdgeDirection} from './orthogonal.js?v=54';
+
 // Original schematic illustrations; no copied Fritzing assets or runtime photographs.
 // Device geometry and functional connectors come exclusively from the footprint.
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -7,8 +9,8 @@ const stripe=(x,y,w,fill)=>r(x,y,w,.55,fill,.2);
 const label=(x,y,value,size,angle=0,color='#e3e8eb')=>
  `<text transform="rotate(${-angle} ${x} ${y})" x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-size="${size}" fill="${color}" font-weight="700">${esc(value)}</text>`;
 const art=(model,svg)=>`<g class="component-art" data-art-model="${model}" pointer-events="none" aria-hidden="true">${svg}</g>`;
-function portArt(p,markup){
- const angle=p.entryZ?0:p.dx===1?90:p.dx===-1?-90:p.dy===1?180:0;
+function portArt(p,markup,[dx,dy]=[p.dx,p.dy]){
+ const angle=p.entryZ?0:dx===1?90:dx===-1?-90:dy===1?180:0;
  return `<g data-art-port="${esc(p.id)}" transform="translate(${p.x} ${p.y}) rotate(${angle})">${markup}</g>`;
 }
 function jack(shielded){
@@ -23,18 +25,35 @@ function leverPair(width,depth,color,actuator='#ff9b34'){
   circle(x+cell*.5,depth*.18,cell*.14,'#17171a')).join('');
 }
 const usb=()=>r(-4,0,8,3.2,'#939ba2',1.2)+r(-3.4,.5,6.8,2.2,'#14181c',.75);
+function protectionSlot(port,mini=false){
+ const channel=/^ch(\d+)$/.exec(port.id);
+ if(!channel)return null;
+ const index=Number(channel[1]),fuse=mini||index>=20;
+ return {index,fuse,depth:fuse?11:16,center:fuse?19.5:31,innerWidth:fuse?3.6:6.8,innerLength:fuse?9:18};
+}
+export function distributionProtectionArt(port,angle,badge,amps,wireName,mini=false){
+ const slot=protectionSlot(port,mini);
+ if(!slot||!badge)return '';
+ const {fuse,center,innerWidth,innerLength}=slot;
+ const badgeWidth=fuse?5.4:9.8;
+ return `<g class="port-fuse" pointer-events="none"><title>${esc(badge.label+' · '+wireName)}</title>
+  <g transform="translate(${port.x} ${port.y-port.dy*center})">
+   ${r(-innerWidth/2,-innerLength/2,innerWidth,innerLength,badge.color,.75)}
+   <g transform="rotate(${-angle})">${r(-badgeWidth/2,-2.45,badgeWidth,4.9,badge.color,.75)}
+   ${label(0,0,amps+'A',fuse?2.6:3.8,0,'#12171c')}</g>
+  </g></g>`;
+}
 function pdhArt(def,angle){
  const {w,h}=def;
  let svg=r(0,0,w,h,'#202226',3)+r(2,2,w-4,h-4,'#383c40',3);
  svg+=r(165,20,w-167,h-36,'#272a2d',3)+r(167,23,w-172,46,'#43474b',3);
  for(const p of def.ports){
-  const channel=/^ch(\d+)$/.exec(p.id);
-  if(channel){
-   const n=Number(channel[1]),low=n>=20,span=low?6.4:13.6,depth=low?11:16;
+  const slotInfo=protectionSlot(p);
+  if(slotInfo){
+   const {index:n,fuse:low,depth,center,innerWidth,innerLength}=slotInfo,span=low?6.4:13.6;
    const shell=low?'#cf5b31':'#cd4c34';
-   const slot=low?r(-2.75,depth+3,5.5,11,n===23?'#a34832':'#7a7b73',1)+r(-1.8,depth+4,3.6,9,'#16181a',.8):
-    r(-5,depth+4,10,22,'#dadbd6',2)+r(-3.4,depth+6,6.8,18,'#14171a',1);
-   svg+=portArt(p,leverPair(span,depth,shell)+`<g data-protection-slot="${low?'fuse':'breaker'}">${slot}</g>`+
+   const slot=low?r(-2.75,depth+3,5.5,11,n===23?'#a34832':'#7a7b73',1):r(-5,depth+4,10,22,'#dadbd6',2);
+   svg+=portArt(p,leverPair(span,depth,shell)+`<g data-protection-slot="${low?'fuse':'breaker'}">${slot}${r(-innerWidth/2,center-innerLength/2,innerWidth,innerLength,'#14171a',1)}</g>`+
     circle(0,depth+(low?16:29),.85,'#889977'));
    svg+=label(p.x,p.y-p.dy*(depth+(low?20:33)),n,low?2.5:3,angle,'#bdc2bf');
   }else if(p.kind==='can'){
@@ -49,20 +68,46 @@ function pdhArt(def,angle){
  svg+=`<g data-art-feature="service-controls">${r(w-9,16,5,9,'#121619',1)}${r(w-8.4,17,3.8,7,'#8b9297',1)}${r(w-13,44,9,5,'#161819',.6)}${r(w-11,45,3,3,'#bcc4c3',.4)}${circle(w-7,53,1.2,'#93ad75')}</g>`;
  return art('pdh',svg);
 }
+function miniPowerArt(def,angle){
+ const {w,h}=def;
+ let svg=r(0,0,w,h,'#282b2f',2)+r(1.5,1.5,w-3,h-3,'#3c4145',1.5);
+ svg+=label(w/2,10,'REV MINI POWER MODULE',4.5,angle);
+ for(const p of def.ports){
+  const slot=protectionSlot(p,true);
+  if(!slot){
+   svg+=portArt(p,leverPair(15,9,'#bd4531')+circle(0,12,1,'#8fbe80'));
+   continue;
+  }
+  svg+=portArt(p,leverPair(9,11,'#bc4c36')+r(-2.75,14,5.5,11,'#a0a198',1)+r(-1.8,15,3.6,9,'#14171a',1)+circle(0,28,1,'#a1796c'));
+  svg+=label(p.x,p.y-31,slot.index,2.9,angle);
+ }
+ return art('rev-mini-power-module',svg);
+}
+function cancoderArt(def,angle){
+ const {w,h}=def,x=w/2,y=h*.56;
+ const outline=def.outline.map(p=>p.join(',')).join(' ');
+ let svg=`<polygon points="${outline}" fill="#aebdc5" stroke="#d8e0e4" stroke-width=".6"/>`;
+ svg+=circle(x,y,h*.24,'#c6d2d7')+circle(x,y,h*.151,'#8899a2')+circle(x,y,h*.115,'#c4ced2');
+ svg+=r(w*.23,h*.25,w*.54,h*.12,'#82968d',.8);
+ for(const p of def.ports)svg+=portArt(p,`<circle r="1.05" fill="${p.kind==='can'?'#d4ae5b':'#9a665b'}"/>`);
+ svg+=label(x,h*.84,'CANcoder',2.5,angle,'#303d43');
+ return art('cancoder',svg);
+}
 function radioArt(def,angle){
  const {w,h}=def,body=w-2.2,v2=body>118;
- let svg=r(0,0,body,h,'#25272a',3)+r(2,2,body-4,h-4,'#34383b',2)+stripe(4,h-3,body-8,'#535759');
+ let svg=r(0,0,body,h,'#25272a',3)+r(2,2,body-4,h-4,'#34383b',2)+r(0,9,12,h-18,'#171a1e',1)+r(body-12,5,12,h-10,'#171a1e',1)+stripe(4,h-3,body-8,'#535759');
+ svg+=r(body*.32,0,body*.32,10,'#1c2023',1.5)+stripe(body*.34,9,body*.28,'#586167');
  const colors=['#92be72','#92be72','#92be72','#509cdb','#92be72'];
  for(const [i,color] of colors.entries()){
   const x=body*(.35+i*.057);
   svg+=r(x-1.35,0,2.7,7,'#1b2023',.5)+r(x-.75,0,1.5,6,color,.4);
  }
- svg+=label(body/2,h*.44,'VIVID HOSTING',6,angle)+label(body/2,h*.59,v2?'ROBOT RADIO V2':'VH-109',4,angle,'#abb5bb');
+ svg+=label(body/2,h*.44,'VIVID HOSTING',6,angle)+label(body/2,h*.64,v2?'VH-109 V2':'VH-109',6,angle,'#abb5bb');
  for(const p of def.ports){
   const name={ds:'DS',aux1:'AUX1',aux2:'AUX2',eth:v2?'ROBOT':'RIO',power:'12V'}[p.id];
   svg+=portArt(p,p.kind==='ethernet'?jack(false):r(-5.5,0,11,7.8,'#24272b',.55)+
    r(-4.2,.7,3.6,4.6,'#d7d6ca',.4)+r(.6,.7,3.6,4.6,'#d7d6ca',.4));
-  if(name)svg+=label(p.x-p.dx*15,p.y,name,3.5,angle);
+  if(name)svg+=label(p.x-p.dx*18,p.y,name,4.2,angle);
  }
  return art(v2?'vh-109-v2':'vh-109',svg);
 }
@@ -100,6 +145,67 @@ function cannectArt(def,type,angle){
  if(inject)svg+=r(w*.33,h*.27,5,3,'#22282a',.4)+r(w*.35,h*.29,1.5,1.7,'#d6d2c4',.3);
  return art(type,svg);
 }
+// Family drawings describe the device type when a manufacturer-specific drawing is unavailable.
+function familyArt(def,type,angle){
+ const {w,h}=def,x=w/2,y=h/2,m=Math.min(w,h),name=def.short||def.name;
+ const category=def.category||'';
+ let body=r(0,0,w,h,'#20262b',m*.075)+r(m*.045,m*.045,w-m*.09,h-m*.09,'#39434c',m*.045);
+ let captionY=h*.76,detail='';
+ const screws=()=>[.12,.88].flatMap(a=>[.13,.87].map(b=>circle(w*a,h*b,m*.031,'#101419'))).join('');
+ const motor=/Motors|Servo$/.test(category)||/kraken|integral-controller|linear-actuator/.test(type);
+ if(motor){
+  const linear=/linear|actuator/.test(type);
+  body=r(w*.1,h*.14,w*.8,h*.69,'#282d32',m*.08)+r(w*.17,h*.2,w*.66,h*.56,'#555e67',m*.05);
+  detail=(linear?r(w*.43,0,w*.14,h*.55,'#9da7b0',1):r(w*.43,0,w*.14,h*.29,'#aeb4b8',1));
+  for(let i=0;i<5;i++)detail+=r(w*(.21+i*.118),h*.32,w*.057,h*.22,'#242b32',1);
+ }else if(category==='Cooling'){
+  detail=circle(x,y,m*.34,'#171d21');
+  for(let i=0;i<7;i++)detail+=`<path d="M${x} ${y} q${m*.32} ${-m*.33} ${m*.29} 0 q${-m*.03} ${m*.12} ${-m*.29} 0" transform="rotate(${i*360/7} ${x} ${y})" fill="#627380"/>`;
+  detail+=circle(x,y,m*.12,'#303b43')+screws();
+  captionY=h*.94;
+ }else if(/Connector/.test(category)||type==='exit'){
+  const anderson=type.includes('sb50')||type.includes('sb120');
+  body=r(w*.05,h*.12,w*.9,h*.75,anderson?'#45494c':'#3b4651',m*.095);
+  detail=r(w*.14,h*.21,w*.72,h*.47,'#202529',m*.055)+r(w*.49,h*.19,w*.02,h*.53,'#68717a',.2);
+  for(const i of [.34,.66])detail+=r(w*i-m*.085,h*.29,m*.17,h*.24,'#a09579',m*.03);
+ }else if(category==='Circuit protection'){
+  const breaker=type==='breaker'||type.includes('120a-main-breaker');
+  const fuse=/blade-fuse/.test(type);
+  detail=breaker?r(w*.20,h*.22,w*.60,h*.5,'#171b20',m*.07)+r(w*.39,h*.28,w*.22,h*.27,'#a62e2b',m*.05):
+   r(w*.19,h*.22,w*.62,h*.40,fuse?'#8a4637':'#171c20',m*.045)+
+   r(w*.29,h*.48,w*.12,h*.18,'#b1a594',.4)+r(w*.59,h*.48,w*.12,h*.18,'#b1a594',.4);
+  if(breaker)for(const p of def.ports)detail+=circle(p.x,p.y,m*.095,'#b3aa8b');
+ }else if(/Vision/.test(category)&&/camera/.test(type)){
+  body+=circle(x,h*.43,m*.26,'#1c2227')+circle(x,h*.43,m*.20,'#7b8994')+circle(x,h*.43,m*.15,'#13171d')+circle(x+m*.035,h*.38,m*.045,'#627c8f');
+ }else if(category==='Batteries'){
+  detail=r(w*.07,h*.2,w*.86,h*.55,'#1c2024',m*.07)+r(w*.2,h*.32,w*.6,h*.31,'#57626a',m*.05);
+ }else if(/Power distribution/.test(category)){
+  for(const p of def.ports.filter(p=>p.output)){
+   detail+=portArt(p,leverPair(Math.min(7,m*.20),m*.11,'#595e60')+r(-m*.035,m*.14,m*.07,m*.11,'#131719',.5));
+  }
+  detail+=screws();
+ }else if(/Pneumatics/.test(category)&&/pressure|solenoid|compressor/.test(type)){
+  detail=r(w*.2,h*.26,w*.6,h*.37,'#6a747d',m*.05)+r(w*.29,h*.28,w*.42,h*.30,'#252c32',m*.04);
+  for(const f of [.28,.72])detail+=circle(w*f,h*.43,m*.10,'#9ca4aa')+circle(w*f,h*.43,m*.053,'#222831');
+ }else if(/Sensors|MXP|Control|Servo power|regulation|Pneumatics|Actuators|Relays|Lighting/.test(category)){
+  const board=/arduino|mxp|adapter-board|sensor-board|digit-board/.test(type);
+  if(board)body+=r(w*.09,h*.1,w*.82,h*.8,'#225154',m*.045);
+  detail=screws()+r(w*.29,h*.24,w*.42,h*.34,'#252a30',m*.05);
+  for(let i=0;i<4;i++)detail+=r(w*(.32+i*.095),h*.19,w*.032,h*.046,'#a29c83',.25);
+  detail+=circle(w*.73,h*.53,m*.028,'#96b681');
+ }else{
+  detail=screws()+r(w*.25,h*.25,w*.5,h*.32,'#242c33',m*.06)+circle(w*.7,h*.46,m*.03,'#99b58c');
+ }
+ const ports=(def.ports||[]).map(p=>{
+  if(p.unresolved)return '';
+  const scale=Math.min(1,m/36);
+  const drawing=p.kind==='ethernet'||p.connector==='RJ45'?jack(true):
+   p.connector==='USB-C'?usb():p.conductors===2||p.kind==='can'?leverPair(6,5,'#62696f','#aa9f87'):
+   r(-2.25,0,4.5,4.5,'#989ea2',.45)+r(-1.45,.8,2.9,2.9,'#22282d',.25);
+  return portArt(p,`<g transform="scale(${scale})">${drawing}</g>`,nearestEdgeDirection(p,def));
+ }).join('');
+ return art('family',body+detail+ports+label(x,captionY,name,Math.min(m*.115,w*1.45/Math.max(9,name.length)),angle));
+}
 export function renderFixedJumper(def){
  if(!def.fixedJumper)return '';
  const points=def.fixedJumper.map(([x,y])=>`${x*def.w},${y*def.h}`).join(' ');
@@ -118,13 +224,15 @@ export function renderComponentArt(def,type='',angle=0){
  }
  const key=`${type} ${def.name||''} ${def.label||''}`.toLowerCase();
  if(type==='pdh')return pdhArt(def,angle);
+ if(type==='rev-mini-power-module')return miniPowerArt(def,angle);
+ if(type==='cancoder')return cancoderArt(def,angle);
  if(type==='radio'||type.includes('vh-109'))return radioArt(def,angle);
  if(type.startsWith('limelight')&&def.short)return limelightArt(def,type,angle);
  if(type.startsWith('swyft-cannect-')&&type.endsWith('-v2'))return cannectArt(def,type,angle);
  const radio=/radio/.test(key),core=/systemcore|system core/.test(key),power=/pdh|pdp|power distribution/.test(key),motor=/spark|talon/.test(key);
- if(!radio&&!core&&!power&&!motor)return '';
+ if(!radio&&!core&&!power&&!motor)return def.category?familyArt(def,type,angle):'';
  const {w,h}=def,body=w,color=core?'#263647':power?'#30363d':'#31363c';
- let svg=`<g class="component-art" pointer-events="none" aria-hidden="true">${r(0,0,body,h,color,Math.min(3,h/10))}`;
+ let svg=r(0,0,body,h,color,Math.min(3,h/10));
  if(core)svg+=r(7,7,w-14,h-14,'#14202c',2)+r(w*.35,h*.28,w*.32,h*.4,'#394958',1);
  if(radio)svg+=r(2,2,w-4,h-4,'#4b5157',2);
  if(motor){
@@ -139,6 +247,6 @@ export function renderComponentArt(def,type='',angle=0){
   const x=Math.max(0,Math.min(body-size,p.x-(dx>0?size:dx<0?0:size/2))),y=Math.max(0,Math.min(h-size,p.y-(dy>0?size:dy<0?0:size/2)));
   svg+=`<g data-art-port="${esc(p.id)}">${r(x,y,size,size,eth?'#aab0b3':pw?'#777a78':'#12171d',.6)}${r(x+1,y+1,size-2,size-2,eth?'#111820':pw?'#3b3f42':'#55616d',.2)}</g>`;
  }
- svg+=`<text transform="rotate(${-angle} ${body/2} ${h/2+2})" x="${body/2}" y="${h/2+2}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="${Math.min(5,h*.15)}" fill="#e3e8eb" font-weight="700">${esc(radio?def.short||def.name:core?'SYSTEMCORE':power?'POWER':/spark/.test(key)?'REV':'CTRE')}</text></g>`;
- return svg;
+ svg+=`<text transform="rotate(${-angle} ${body/2} ${h/2+2})" x="${body/2}" y="${h/2+2}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="${Math.min(5,h*.15)}" fill="#e3e8eb" font-weight="700">${esc(radio?def.short||def.name:core?'SYSTEMCORE':power?'POWER':/spark/.test(key)?'REV':'CTRE')}</text>`;
+ return art('family',svg);
 }

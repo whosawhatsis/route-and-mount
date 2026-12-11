@@ -101,6 +101,9 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const input=new Element();input.type='number';input.dataset.field='breakerAmps';input.value='30';for(const fn of get('#inspector').listeners.change||[])fn({target:input});
  const changed=await window.FIRSTWiring.execute('wiring_get_project'),wire=(changed.project||changed).wires.find(w=>w.id===created.id);assert.equal(wire.awg,'14');assert.equal(wire.breakerAmps,30);
  assert.match(get('#inspector').innerHTML,/value="16"[^>]*disabled/);assert.match(get('#canvas').innerHTML,/30A/);
+ assert.match(get('#canvas').innerHTML,/data-port="ch0"[^]*?translate\(19\.375 31\)[^]*?30A/);
+ get('#appearance').value='boxes';
+ for(const fn of get('#appearance').listeners.change||[])fn();
  const fuseBoxes=['ch20','ch21','ch22','ch23'].map(port=>{
   const marker=`data-port="${port}" data-part="${source.id}"`;
   const local=get('#canvas').innerHTML.split(marker)[1];
@@ -111,7 +114,8 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  for(const [i,[x,y,w,h]] of fuseBoxes.entries())for(const [a,b,c,d] of fuseBoxes.slice(i+1)){
   assert.ok(x+w<=a||a+c<=x||y+h<=b||b+d<=y);
  }
-
+ get('#appearance').value='illustrated';
+ for(const fn of get('#appearance').listeners.change||[])fn();
 
  const current=(changed.project||changed),network=current.wires.find(w=>w.kind==='ethernet'),radio=current.parts.find(p=>p.type==='radio'),{definition}=await import('../dist/library.js?v=12'),spare=definition(radio).ports.find(p=>p.kind==='ethernet'&&!current.wires.some(w=>[w.from,w.to].some(e=>e.part===radio.id&&e.port===p.id)));
  assert.ok(spare);const start=new Element();start.dataset={part:radio.id,port:spare.id};for(const fn of get('#canvas').listeners.pointerdown||[])fn({...event,target:start});

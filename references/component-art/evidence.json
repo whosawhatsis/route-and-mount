@@ -15,6 +15,11 @@
       "basis": "V2 product photos for the blue board, light tray, gray and orange levers, black modular jacks and on-board indicators."
     }
   },
+  "galleryArtwork": {
+    "miniPowerModule": "https://docs.revrobotics.com/ion-control/mpm/overview",
+    "cancoder": "../cancoder/evidence.json",
+    "fallback": "Family drawings describe recognizable device types. They use catalog connector coordinates and are not model-specific visual evidence."
+  },
   "robotSignalLights": {
     "view": "Upright side elevation for wiring layouts. Lens and stem silhouettes are simplified. Terminal-group exit is schematic.",
     "illustrationReference": "https://docs.wpilib.org/en/stable/_images/frc-control-system-layout-rev.svg",
