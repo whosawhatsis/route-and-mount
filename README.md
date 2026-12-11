@@ -15,7 +15,7 @@ For local use, run `npm start` from this directory, keep the server running, and
 - Route power pairs (red/black), twisted CAN pairs (yellow/green), three-phase bundles, Ethernet and signal connections. Conductor colors, gauge, insulation OD, minimum bend radius and service allowance are editable. Widths use physical SVG dimensions. Circular bends replace sharp corners; constrained radii are flagged.
 - Front/back component mounting, mirrored back-side geometry in a fixed front-coordinate datum, dashed back routes and selectable side views. Pass-through nodes create holes tied to board coordinates and switch route side. Break indicators identify unmeasured inter-board spans.
 - Rotation via degree entry, 90° action, R shortcut or drag handle (Shift snaps to15°); terminals and wires follow.
-- Board-edge, cutout and component-overlap checks. Undo/redo, local browser autosave, portable JSON save/open.
+- Board-edge, cutout and component-overlap checks. Undo/redo, local browser autosave, portable SVG save/open with embedded project JSON. Open also accepts legacy JSON files.
 
 ## Connections and agent controls
 

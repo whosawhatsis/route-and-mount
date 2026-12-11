@@ -679,4 +679,36 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  for(const fn of get('document').listeners.keydown||[])fn({key:'z',metaKey:true,target:new Element(),preventDefault(){}});
  assert.deepEqual((await window.FIRSTWiring.execute('wiring_get_project')).project.wires.find(w=>w.id===tight.id).points,tight.points);
 
+ const beforeExport=canvas.getAttribute('viewBox');
+ const saveProject=new Element('save-project');saveProject.button=true;
+ let exportedDrawing,download;
+ document.createElementNS=(namespace,tag)=>Object.assign(new Element(tag),{namespaceURI:namespace,prepend(...nodes){this.children.unshift(...nodes);}});
+ document.createElement=tag=>Object.assign(new Element(tag),{click(){download=this;}});
+ get('link[rel="stylesheet"]').href='https://local.test/style.css';
+ globalThis.fetch=async()=>({ok:true,text:async()=>'.board-shape{fill:#223344}'});
+ globalThis.XMLSerializer=class{serializeToString(svg){exportedDrawing=svg;return '<svg/>';}};
+ for(const fn of get('document').listeners.click||[])await fn({target:saveProject});
+ assert.equal(download.download,'first-wiring-project.svg');
+ assert.match(exportedDrawing.children.find(node=>node.id==='style').textContent,/\.board-shape/);
+ const metadata=exportedDrawing.children.find(node=>node.getAttribute('id')==='first-wiring-project');
+ assert.deepEqual(JSON.parse(metadata.textContent),(await window.FIRSTWiring.execute('wiring_get_project')).project);
+ assert.match(exportedDrawing.innerHTML,/class="board-shape/);
+ assert.doesNotMatch(exportedDrawing.innerHTML,/data-handle=|class="issue-highlight"/);
+ const [left, ,width]=exportedDrawing.getAttribute('viewBox').split(' ').map(Number);
+ assert.ok(left+width>=4600,'export includes the board outside the original viewport');
+ assert.equal(canvas.getAttribute('viewBox'),beforeExport);
+ globalThis.DOMParser=class{parseFromString(){
+  return {documentElement:{localName:'svg',namespaceURI:'http://www.w3.org/2000/svg',
+   children:[{localName:'metadata',id:metadata.getAttribute('id'),textContent:metadata.textContent}]}};
+ }};
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[{op:'remove_wire',id:tight.id}]});
+ const projectInput=get('#project-file'),dialog=get('#confirm-dialog');
+ projectInput.files=[{size:1024,text:async()=>'<svg/>'}];
+ const opening=projectInput.listeners.change[0]({target:projectInput});
+ await Promise.resolve();await Promise.resolve();
+ assert.equal(dialog.open,true);
+ dialog.returnValue='yes';dialog.close();
+ await opening;
+ assert.deepEqual((await window.FIRSTWiring.execute('wiring_get_project')).project.wires.find(w=>w.id===tight.id).points,tight.points);
+
 });
