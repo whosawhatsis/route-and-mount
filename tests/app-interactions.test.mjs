@@ -7,7 +7,7 @@ class Element{
 test('app renders, highlights valid terminations, picks up occupied ports and selects fuse gauges',async()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
  const panelButtons=['library','inspector'].map(name=>{
-  const button=new Element();button.dataset.togglePanel=name;
+  const button=get('#'+name+'-resize');button.dataset.togglePanel=name;
   button.textContent=name;
   button.setAttribute('aria-controls',name+'-sidebar');
   return button;
@@ -20,13 +20,13 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  for(const button of panelButtons){
   const panel=get('#'+button.getAttribute('aria-controls'));
   assert.equal(button.getAttribute('aria-expanded'),'true');
-  button.listeners.click[0]();
+  button.listeners.click[0]({detail:1});
   assert.equal(panel.hidden,true);
   assert.equal(button.getAttribute('aria-expanded'),'false');
  }
  assert.equal(get('#library-sidebar').hidden,true);
  assert.equal(get('#inspector-sidebar').hidden,true);
- for(const button of panelButtons)button.listeners.click[0]();
+ for(const button of panelButtons)button.listeners.click[0]({detail:1});
  assert.equal(get('#library-sidebar').hidden,false);
  assert.equal(get('#inspector-sidebar').hidden,false);
  const panelWidths=new Map();
@@ -41,9 +41,12 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
   handle.listeners.pointerup[0]({...pointer,type:'pointerup'});
   assert.equal(panelWidths.get(property),'305px');
   assert.equal(prefs.get(key),'305');
-  toggle.listeners.click[0]();toggle.listeners.click[0]();
+  toggle.listeners.click[0]({detail:1});
+  assert.equal(panel.hidden,false,'releasing a drag must not collapse the panel');
+  toggle.listeners.click[0]({detail:1});assert.equal(panel.hidden,true);
+  toggle.listeners.click[0]({detail:1});assert.equal(panel.hidden,false);
   assert.equal(panelWidths.get(property),'305px');
-  assert.equal(handle.getAttribute('aria-valuenow'),'305');
+  assert.equal(handle.getAttribute('aria-expanded'),'true');
   handle.listeners.pointerdown[0](pointer);
   handle.listeners.pointermove[0]({...pointer,clientX:300+sign*20});
   handle.listeners.pointercancel[0]({...pointer,type:'pointercancel'});

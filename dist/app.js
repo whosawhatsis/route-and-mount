@@ -1342,12 +1342,12 @@ function commitField(event){
 }
 $('#inspector').addEventListener('change',commitField);
 $('#inspector').addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.matches('input')){event.preventDefault();commitField(event);}});
-for(const button of document.querySelectorAll('[data-toggle-panel]')){
- const name=button.dataset.togglePanel,panel=$('#'+button.getAttribute('aria-controls'));
- const workspace=$('.workspace'),handle=$('#'+name+'-resize'),key='fw-panel-'+name,widthKey=key+'-width';
+for(const handle of document.querySelectorAll('[data-toggle-panel]')){
+ const name=handle.dataset.togglePanel,panel=$('#'+handle.getAttribute('aria-controls'));
+ const workspace=$('.workspace'),key='fw-panel-'+name,widthKey=key+'-width';
  const direction=name==='library'?1:-1,widthProperty='--'+name+'-width';
  const minWidth=140,maxWidth=640;
- let preferredWidth=Number(localStorage.getItem(widthKey))||null,resize=null;
+ let preferredWidth=Number(localStorage.getItem(widthKey))||null,resize=null,suppressClick=false;
  const setWidth=width=>{
   preferredWidth=width;
   if(width===null)workspace.style.removeProperty(widthProperty);
@@ -1359,49 +1359,49 @@ for(const button of document.querySelectorAll('[data-toggle-panel]')){
   const available=panel.getBoundingClientRect().width+canvasWidth-reserve;
   return Math.round(Math.max(minWidth,Math.min(width,maxWidth,available)));
  };
- const describeWidth=()=>{
-  if(panel.hidden)return;
-  const width=Math.round(panel.getBoundingClientRect().width);
-  handle.setAttribute('aria-valuenow',String(width));
-  handle.setAttribute('aria-valuetext',width+' pixels');
- };
  const setCollapsed=collapsed=>{
   panel.hidden=collapsed;
   workspace.classList.toggle(name+'-collapsed',collapsed);
-  button.setAttribute('aria-expanded',String(!collapsed));
-  button.title=(collapsed?'Show ':'Hide ')+button.textContent;
-  describeWidth();
+  handle.setAttribute('aria-expanded',String(!collapsed));
+  const label=name==='library'?'Library':'Inspector';
+  handle.setAttribute('aria-label',(collapsed?'Show ':'Hide ')+label);
+  handle.title=collapsed?'Show '+label:'Click to hide '+label+' · Drag to resize';
+  handle.innerHTML=`<span aria-hidden="true">${(name==='library')===collapsed?'›':'‹'}</span>`;
  };
  if(preferredWidth!==null)setWidth(Math.max(minWidth,Math.min(maxWidth,preferredWidth)));
  setCollapsed(localStorage.getItem(key)==='collapsed');
- button.addEventListener('click',()=>{
+ handle.addEventListener('click',event=>{
+  if(suppressClick&&event.detail>0){suppressClick=false;return;}
   setCollapsed(!panel.hidden);
   localStorage.setItem(key,panel.hidden?'collapsed':'expanded');
  });
- handle.setAttribute('aria-valuemin',String(minWidth));
- handle.setAttribute('aria-valuemax',String(maxWidth));
- new ResizeObserver(describeWidth).observe(panel);
+ const canResize=()=>!panel.hidden&&(name==='library'||window.innerWidth>850);
  handle.addEventListener('pointerdown',event=>{
-  if(event.button!==0||resize)return;
+  suppressClick=false;
+  if(event.button!==0||resize||!canResize())return;
   resize={pointer:event.pointerId,x:event.clientX,width:panel.getBoundingClientRect().width,preferred:preferredWidth};
   handle.setPointerCapture(event.pointerId);
-  handle.classList.add('resizing');
  });
  handle.addEventListener('pointermove',event=>{
-  if(resize?.pointer!==event.pointerId||event.clientX===resize.x&&preferredWidth===resize.preferred)return;
+  if(resize?.pointer!==event.pointerId)return;
+  if(!resize.moved&&Math.abs(event.clientX-resize.x)<4)return;
+  resize.moved=true;
+  handle.classList.add('resizing');
   setWidth(limitWidth(resize.width+(event.clientX-resize.x)*direction));
  });
  function endResize(event){
   if(resize?.pointer!==event.pointerId)return;
-  if(event.type==='pointerup'&&preferredWidth!==null)localStorage.setItem(widthKey,String(preferredWidth));
-  else setWidth(resize.preferred);
+  if(event.type==='pointerup'){
+   suppressClick=Boolean(resize.moved);
+   if(resize.moved)localStorage.setItem(widthKey,String(preferredWidth));
+  }else if(resize.moved)setWidth(resize.preferred);
   resize=null;
   handle.classList.remove('resizing');
  }
  for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(type,endResize);
  handle.addEventListener('keydown',event=>{
   const delta=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0;
-  if(!delta)return;
+  if(!delta||!canResize())return;
   event.preventDefault();event.stopPropagation();
   setWidth(limitWidth(panel.getBoundingClientRect().width+delta*direction*(event.shiftKey?40:10)));
   localStorage.setItem(widthKey,String(preferredWidth));
@@ -1498,7 +1498,7 @@ function readProjectFile(text){
 }
 $('#project-file').addEventListener('change',async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>100e6)throw Error('Choose a project file under 100 MB.');const text=await file.text(),isSVG=text.trimStart().startsWith('<');if(!isSVG&&file.size>projectFileLimit)throw Error('Choose a JSON file under 10 MB or an SVG under 100 MB.');const loaded=validateProject(readProjectFile(text),library);if(await confirmAction('Open this project and replace the current layout? You can undo this.')){snapshot();project=loaded;selected=null;setTool('select');update();fitView();toast('Project opened.');}}catch(error){toast(error.message);}event.target.value='';});
 document.addEventListener('keydown',event=>{if(event.target.closest('input,select,textarea,dialog'))return;const key=event.key.toLowerCase();if((event.metaKey||event.ctrlKey)&&key==='z'){event.preventDefault();event.shiftKey?redo():undo();return;}if(key===' '){
- if(event.target.closest('button')&&!pointerOnCanvas)return;
+ if(event.target.dataset?.togglePanel||event.target.closest('button')&&!pointerOnCanvas)return;
  event.preventDefault();
  if(!spaceHeld){spaceHeld=true;spacePanned=false;svg.style.cursor='grab';}
  return;
