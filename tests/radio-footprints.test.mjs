@@ -47,3 +47,19 @@ test('older PDP has separate CAN pairs and three auxiliary power pairs at actual
  assert.equal(power[2].maxCurrent,10);
  assert.ok(d.ports.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)));
 });
+
+test('hardware-specific art aligns protection and jacks with the footprint', async()=>{
+ const {library}=await import('../dist/library.js');
+ const pdh=renderComponentArt(library.pdh,'pdh',90);
+ assert.equal((pdh.match(/data-protection-slot="breaker"/g)||[]).length,20);
+ assert.equal((pdh.match(/data-protection-slot="fuse"/g)||[]).length,4);
+ assert.match(pdh,/data-art-port="ch0" transform="translate\(19\.375 0\) rotate\(0\)"/);
+ assert.match(pdh,/data-art-port="ch19"[^>]*rotate\(180\)/);
+ assert.match(pdh,/data-art-feature="voltage-display".*rotate\(-90 /);
+ for(const type of ['limelight4','limelight3','limelight3g','limelight3a','swyft-cannect-inject-v2','swyft-cannect-direct-v2']){
+  const svg=renderComponentArt(library[type],type);
+  assert.equal((svg.match(/data-art-port=/g)||[]).length,library[type].ports.length);
+  assert.equal(svg.includes('heatsink-fins'),type==='limelight4');
+  assert.doesNotMatch(svg,/<image|https?:/);
+ }
+});
