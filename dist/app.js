@@ -214,7 +214,7 @@ function renderWire(w,bendMarkers,joiningId,surfaces){
   if(layer!=='both'&&layer!==run.side)continue;
   for(const v of run.violations){
    const p=v.point||(run.laneControls||run.controlPoints)[v.controlIndex??v.index];
-   if(p)bendMarkers.push({p,id:w.id,name:checkCircuitName(w),actual:v.radius,required:v.required});
+   if(p)bendMarkers.push({p,id:w.id,section:run.section,name:checkCircuitName(w),actual:v.radius,required:v.required});
   }
  }
  return out+'</g>';
@@ -437,7 +437,7 @@ function renderCanvas(alignment=null){
  }
  for(const {p,warnings} of visibleBends){
   const title=warnings.map(w=>`${w.name}: ${fmt(w.actual)} bend vs ${fmt(w.required)} required`).join(' · ');
-  out+=`<circle class="bend-warning" data-bend-warning="${esc(warnings[0].id)}" cx="${p[0]}" cy="${p[1]}" r="4"><title>${esc(title)}. Move the adjacent corners farther apart.</title></circle>`;
+  out+=`<circle class="bend-warning" data-bend-warning="${esc(warnings[0].id)}" data-bend-section="${esc(warnings[0].section||'from')}" cx="${p[0]}" cy="${p[1]}" r="4"><title>${esc(title)}. Move the adjacent corners farther apart.</title></circle>`;
  }
  for(const b of wireBundles){
   const active=selected?.id===b.id||alignment?.placement?.bundle.id===b.id;
@@ -788,7 +788,8 @@ svg.addEventListener('pointerdown',event=>{
  if(placing){const {board,x,y}=placementAt(pos);if(!board){toast('Add a board to the project before placing components.');return;}snapshot();const p={id:id(),type:placing,name:library[placing].name,board:board.id,x,y,angle:0,side:layer==='back'?'back':'front'};project.parts.push(p);selected={kind:'part',id:p.id};setTool('select');update();status(p.name+' placed.');return;}
 
  if(viaMode){addVia(pos);return;}if(external&&!draft){moduleUI.reviewExternal(undefined,external.dataset.external);return;}
- if(!port&&!draft&&!reconnecting){
+ const warning=event.target.closest('[data-bend-warning]');
+ if(!port&&!warning&&!draft&&!reconnecting){
   const bank=nearestTrunkBank(pos,project.parts.filter(p=>p.type==='connector-bank'&&bankTrunk(p.id)&&
    (layer==='both'||layer===(p.side||'front'))));
   if(bank){beginBankDrag(partBy(bank),pos,event,{part:bank,port:'trunk'});return;}
@@ -832,8 +833,31 @@ svg.addEventListener('pointerdown',event=>{
   drag=partMoveGesture(selected.ids||[],selected.corners,pos);
   svg.setPointerCapture(event.pointerId);return;
  }
- const warning=event.target.closest('[data-bend-warning]');
- if(warning&&!draft&&!reconnecting){choose('wire',warning.dataset.bendWarning);return;}
+ let warningHandle;
+ if(event.button===0&&warning&&!draft&&!reconnecting){
+  const w=wireBy(warning.dataset.bendWarning);
+  if(!w)return;
+  selected={kind:'wire',id:w.id};
+  wireSection=warning.dataset.bendSection;
+  const edit=routeEditor(w);
+  let nearest=Infinity;
+  for(const [routeRun,run] of editableWireRuns(w).entries()){
+   const controls=run.controls||[];
+   for(let i=1;i<controls.length-1;i++){
+    const control=controls[i],index=control.sourceIndex-1;
+    if(edit.points[index]?.bundlePoint||edit.points[index]?.locked||edit.points[index]?.generated)continue;
+    if(control.generated&&control.endpoint){
+     const [dx,dy]=portDirection(edit[control.endpoint]);
+     if(Math.abs(dx*dy)>1e-6)continue;
+    }
+    const distance=length([control.point,pos]);
+    if(distance>=nearest)continue;
+    nearest=distance;
+    warningHandle={dataset:{handle:control.sourceIndex===null?'':index,routeRun,routeControl:i}};
+   }
+  }
+  if(!warningHandle){render();return;}
+ }
  const sharedHandle=event.target.closest('[data-shared-corner]');
  if(event.button===0&&sharedHandle&&!draft&&!reconnecting){
   const bundle=wireBundles.find(b=>b.id===selected?.id);
@@ -853,7 +877,7 @@ svg.addEventListener('pointerdown',event=>{
    event.preventDefault();render();return;
   }
  }
- if(event.button===0&&!part&&!draft&&!reconnecting&&
+ if(event.button===0&&!warningHandle&&!part&&!draft&&!reconnecting&&
   !event.target.closest('[data-handle], [data-trunk-handle], [data-trunk-midpoint], [data-rotate-handle]')){
   const lead=hitConnectorLead(pos);
   if(lead){
@@ -880,7 +904,7 @@ svg.addEventListener('pointerdown',event=>{
  }
  if(draft){commitDraftCorner(pos);renderCanvas();return;}
  const trunkHandle=event.target.closest('[data-trunk-handle]'),trunkMid=event.target.closest('[data-trunk-midpoint]');
- const handle=event.target.closest('[data-handle]'),midpoint=event.target.closest('[data-midpoint]'),rot=event.target.closest('[data-rotate-handle]');
+ const handle=warningHandle||event.target.closest('[data-handle]'),midpoint=event.target.closest('[data-midpoint]'),rot=event.target.closest('[data-rotate-handle]');
  if(rot){const p=chosen(),d=definition(p),g=globalPart(p);snapshot();drag={kind:'rotate',id:p.id,center:transform([d.w/2,d.h/2],g.x,g.y,p.angle),radius:rotationRingRadius(d.w,d.h),step:45};svg.setPointerCapture(event.pointerId);return;}
  if(event.button===0&&(handle||midpoint||trunkHandle||trunkMid)){
   const trunk=!!(trunkHandle||trunkMid),owner=chosen(),target=trunk?(trunkHandle||trunkMid):(handle||midpoint);
@@ -898,7 +922,7 @@ svg.addEventListener('pointerdown',event=>{
   lastRoutePointTap=corner?{wire:owner.id,index:key,section:trunk?null:wireSection,time:now,x:event.clientX,y:event.clientY}:null;
   drag={kind:trunk?'trunk-handle':'handle',id:owner.id,index,run,controlIndex,start:pos,client:[event.clientX,event.clientY],
    insertion:corner?null:[Number(target.dataset.x),Number(target.dataset.y)]};
-  svg.setPointerCapture(event.pointerId);return;
+  svg.setPointerCapture(event.pointerId);if(warningHandle)render();return;
  }
  if(part&&selected?.kind==='parts'&&selected.ids.includes(part.dataset.part)){
   drag=partMoveGesture(selected.ids,selected.corners||[],pos);
