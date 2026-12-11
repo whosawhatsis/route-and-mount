@@ -1342,6 +1342,21 @@ function commitField(event){
 }
 $('#inspector').addEventListener('change',commitField);
 $('#inspector').addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.matches('input')){event.preventDefault();commitField(event);}});
+for(const button of document.querySelectorAll('[data-toggle-panel]')){
+ const name=button.dataset.togglePanel,panel=$('#'+button.getAttribute('aria-controls'));
+ const key='fw-panel-'+name;
+ const setCollapsed=collapsed=>{
+  panel.hidden=collapsed;
+  $('.workspace').classList.toggle(name+'-collapsed',collapsed);
+  button.setAttribute('aria-expanded',String(!collapsed));
+  button.title=(collapsed?'Show ':'Hide ')+button.textContent;
+ };
+ setCollapsed(localStorage.getItem(key)==='collapsed');
+ button.addEventListener('click',()=>{
+  setCollapsed(!panel.hidden);
+  localStorage.setItem(key,panel.hidden?'collapsed':'expanded');
+ });
+}
 document.addEventListener('click',event=>{
  const button=event.target.closest('button');if(!button)return;const d=button.dataset;
  if(d.layoutIssue!==undefined){focusIssue(Number(d.layoutIssue));return;}

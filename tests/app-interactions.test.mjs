@@ -6,11 +6,29 @@ class Element{
 }
 test('app renders, highlights valid terminations, picks up occupied ports and selects fuse gauges',async()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
- globalThis.document={getElementById:()=>null,createElement:()=>new Element(),body:{append(){},appendChild(){}},querySelector:s=>get(s),querySelectorAll:()=>[],addEventListener:(e,f)=>get('document').addEventListener(e,f)};
+ const panelButtons=['library','inspector'].map(name=>{
+  const button=new Element();button.dataset.togglePanel=name;
+  button.textContent=name;
+  button.setAttribute('aria-controls',name+'-sidebar');
+  return button;
+ });
+ globalThis.document={getElementById:()=>null,createElement:()=>new Element(),body:{append(){},appendChild(){}},querySelector:s=>get(s),querySelectorAll:s=>s==='[data-toggle-panel]'?panelButtons:[],addEventListener:(e,f)=>get('document').addEventListener(e,f)};
  let pointerScale=1;
  globalThis.window={innerWidth:1400,innerHeight:900};globalThis.localStorage={getItem:()=>null,setItem(){}};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>{};globalThis.DOMPoint=class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return{x:this.x*pointerScale,y:this.y*pointerScale};}};
  get('#grid').value='10';get('#appearance').value='boxes';get('#catalog-scope').value='named';
  await import('../dist/app.js');
+ for(const button of panelButtons){
+  const panel=get('#'+button.getAttribute('aria-controls'));
+  assert.equal(button.getAttribute('aria-expanded'),'true');
+  button.listeners.click[0]();
+  assert.equal(panel.hidden,true);
+  assert.equal(button.getAttribute('aria-expanded'),'false');
+ }
+ assert.equal(get('#library-sidebar').hidden,true);
+ assert.equal(get('#inspector-sidebar').hidden,true);
+ for(const button of panelButtons)button.listeners.click[0]();
+ assert.equal(get('#library-sidebar').hidden,false);
+ assert.equal(get('#inspector-sidebar').hidden,false);
  assert.match(get('#canvas').innerHTML,/data-port/);
  assert.match(get('#library').innerHTML,/data-add="battery-sb50"/);
  assert.match(get('#library').innerHTML,/data-add="battery-sb120"/);
