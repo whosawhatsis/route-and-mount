@@ -52,13 +52,13 @@
 .workspace.library-collapsed{--library-track:0px}
 .workspace.inspector-collapsed{--inspector-track:0px}
 .workspace>aside[hidden]{display:none}
-.toolbar .panel-toggles button{border-color:var(--line);white-space:nowrap}
-.toolbar .panel-toggles button[aria-expanded="true"]{background:#253c39;color:var(--accent)}
 .workspace>main{grid-column:2;grid-row:1}
 
-.panel-resize{grid-column:2;grid-row:1;justify-self:start;align-self:stretch;width:10px;z-index:2;transform:translateX(-50%);cursor:col-resize;touch-action:none;position:relative}
+.panel-resize{grid-column:2;grid-row:1;justify-self:start;align-self:center;width:24px;height:52px;padding:0;z-index:2;transform:translateX(-50%);cursor:col-resize;touch-action:none;background:var(--panel);color:var(--muted);font-size:20px;line-height:1}
 .panel-resize.inspector-resize{justify-self:end;transform:translateX(50%)}
-.panel-resize::before{content:"";position:absolute;inset:0 4px;background:transparent}
-.panel-resize:hover::before,.panel-resize:focus-visible::before,.panel-resize.resizing::before{background:var(--accent)}
-.workspace.library-collapsed .library-resize,.workspace.inspector-collapsed .inspector-resize{display:none}
-@media(max-width:850px){.panel-resize.inspector-resize{display:none}}
+.panel-resize:hover,.panel-resize:focus-visible,.panel-resize.resizing{color:var(--accent);border-color:var(--accent)}
+.workspace .panel-resize[aria-expanded="false"]{transform:none;cursor:pointer}
+@media(max-width:850px){
+ .workspace .panel-resize.inspector-resize{grid-column:2;align-self:end;justify-self:center;width:52px;height:24px;transform:none;cursor:pointer}
+ .panel-resize.inspector-resize span{display:inline-block;transform:rotate(-90deg)}
+}
