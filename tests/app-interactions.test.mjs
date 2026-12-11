@@ -14,7 +14,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  });
  globalThis.document={getElementById:()=>null,createElement:()=>new Element(),body:{append(){},appendChild(){}},querySelector:s=>get(s),querySelectorAll:s=>s==='[data-toggle-panel]'?panelButtons:[],addEventListener:(e,f)=>get('document').addEventListener(e,f)};
  let pointerScale=1;
- globalThis.window={innerWidth:1400,innerHeight:900};globalThis.localStorage={getItem:()=>null,setItem(){}};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>{};globalThis.DOMPoint=class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return{x:this.x*pointerScale,y:this.y*pointerScale};}};
+ globalThis.window={innerWidth:1400,innerHeight:900};const prefs=new Map();globalThis.localStorage={getItem:key=>prefs.get(key)??null,setItem:(key,value)=>prefs.set(key,value)};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>{};globalThis.DOMPoint=class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return{x:this.x*pointerScale,y:this.y*pointerScale};}};
  get('#grid').value='10';get('#appearance').value='boxes';get('#catalog-scope').value='named';
  await import('../dist/app.js');
  for(const button of panelButtons){
@@ -29,6 +29,27 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  for(const button of panelButtons)button.listeners.click[0]();
  assert.equal(get('#library-sidebar').hidden,false);
  assert.equal(get('#inspector-sidebar').hidden,false);
+ const panelWidths=new Map();
+ get('.workspace').style={setProperty:(key,value)=>panelWidths.set(key,value),removeProperty:key=>panelWidths.delete(key)};
+ for(const [index,name] of ['library','inspector'].entries()){
+  const panel=get('#'+name+'-sidebar'),handle=get('#'+name+'-resize'),toggle=panelButtons[index];
+  const property='--'+name+'-width',key='fw-panel-'+name+'-width',sign=index===0?1:-1;
+  panel.getBoundingClientRect=()=>({width:parseInt(panelWidths.get(property)||'260',10)});
+  const pointer={pointerId:2,clientX:300,button:0};
+  handle.listeners.pointerdown[0](pointer);
+  handle.listeners.pointermove[0]({...pointer,clientX:300+sign*45});
+  handle.listeners.pointerup[0]({...pointer,type:'pointerup'});
+  assert.equal(panelWidths.get(property),'305px');
+  assert.equal(prefs.get(key),'305');
+  toggle.listeners.click[0]();toggle.listeners.click[0]();
+  assert.equal(panelWidths.get(property),'305px');
+  assert.equal(handle.getAttribute('aria-valuenow'),'305');
+  handle.listeners.pointerdown[0](pointer);
+  handle.listeners.pointermove[0]({...pointer,clientX:300+sign*20});
+  handle.listeners.pointercancel[0]({...pointer,type:'pointercancel'});
+  assert.equal(panelWidths.get(property),'305px');
+  assert.equal(prefs.get(key),'305');
+ }
  assert.match(get('#canvas').innerHTML,/data-port/);
  assert.match(get('#library').innerHTML,/data-add="battery-sb50"/);
  assert.match(get('#library').innerHTML,/data-add="battery-sb120"/);

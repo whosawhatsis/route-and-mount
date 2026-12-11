@@ -1344,17 +1344,67 @@ $('#inspector').addEventListener('change',commitField);
 $('#inspector').addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.matches('input')){event.preventDefault();commitField(event);}});
 for(const button of document.querySelectorAll('[data-toggle-panel]')){
  const name=button.dataset.togglePanel,panel=$('#'+button.getAttribute('aria-controls'));
- const key='fw-panel-'+name;
+ const workspace=$('.workspace'),handle=$('#'+name+'-resize'),key='fw-panel-'+name,widthKey=key+'-width';
+ const direction=name==='library'?1:-1,widthProperty='--'+name+'-width';
+ const minWidth=140,maxWidth=640;
+ let preferredWidth=Number(localStorage.getItem(widthKey))||null,resize=null;
+ const setWidth=width=>{
+  preferredWidth=width;
+  if(width===null)workspace.style.removeProperty(widthProperty);
+  else workspace.style.setProperty(widthProperty,width+'px');
+ };
+ const limitWidth=width=>{
+  const canvasWidth=$('main').getBoundingClientRect().width;
+  const reserve=workspace.getBoundingClientRect().width<=560?210:320;
+  const available=panel.getBoundingClientRect().width+canvasWidth-reserve;
+  return Math.round(Math.max(minWidth,Math.min(width,maxWidth,available)));
+ };
+ const describeWidth=()=>{
+  if(panel.hidden)return;
+  const width=Math.round(panel.getBoundingClientRect().width);
+  handle.setAttribute('aria-valuenow',String(width));
+  handle.setAttribute('aria-valuetext',width+' pixels');
+ };
  const setCollapsed=collapsed=>{
   panel.hidden=collapsed;
-  $('.workspace').classList.toggle(name+'-collapsed',collapsed);
+  workspace.classList.toggle(name+'-collapsed',collapsed);
   button.setAttribute('aria-expanded',String(!collapsed));
   button.title=(collapsed?'Show ':'Hide ')+button.textContent;
+  describeWidth();
  };
+ if(preferredWidth!==null)setWidth(Math.max(minWidth,Math.min(maxWidth,preferredWidth)));
  setCollapsed(localStorage.getItem(key)==='collapsed');
  button.addEventListener('click',()=>{
   setCollapsed(!panel.hidden);
   localStorage.setItem(key,panel.hidden?'collapsed':'expanded');
+ });
+ handle.setAttribute('aria-valuemin',String(minWidth));
+ handle.setAttribute('aria-valuemax',String(maxWidth));
+ new ResizeObserver(describeWidth).observe(panel);
+ handle.addEventListener('pointerdown',event=>{
+  if(event.button!==0||resize)return;
+  resize={pointer:event.pointerId,x:event.clientX,width:panel.getBoundingClientRect().width,preferred:preferredWidth};
+  handle.setPointerCapture(event.pointerId);
+  handle.classList.add('resizing');
+ });
+ handle.addEventListener('pointermove',event=>{
+  if(resize?.pointer!==event.pointerId||event.clientX===resize.x&&preferredWidth===resize.preferred)return;
+  setWidth(limitWidth(resize.width+(event.clientX-resize.x)*direction));
+ });
+ function endResize(event){
+  if(resize?.pointer!==event.pointerId)return;
+  if(event.type==='pointerup'&&preferredWidth!==null)localStorage.setItem(widthKey,String(preferredWidth));
+  else setWidth(resize.preferred);
+  resize=null;
+  handle.classList.remove('resizing');
+ }
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(type,endResize);
+ handle.addEventListener('keydown',event=>{
+  const delta=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0;
+  if(!delta)return;
+  event.preventDefault();event.stopPropagation();
+  setWidth(limitWidth(panel.getBoundingClientRect().width+delta*direction*(event.shiftKey?40:10)));
+  localStorage.setItem(widthKey,String(preferredWidth));
  });
 }
 document.addEventListener('click',event=>{
