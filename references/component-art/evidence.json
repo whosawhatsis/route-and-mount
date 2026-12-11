@@ -1,6 +1,20 @@
 {
   "date": "2026-12-04",
   "illustrations": "Original simplified SVG illustrations, using footprint connector coordinates. Housing details are illustrative; geometry data is authoritative. Photographs are vendor reference material, not runtime assets. Copyright remains with respective vendors.",
+  "2026-12-11IllustrationRefresh": {
+    "pdh": {
+      "source": "https://docs.revrobotics.com/ion-control/pdh/overview",
+      "basis": "REV product hero and existing vendor STEP footprint. Socket and lever banks follow the channel anchors; service hardware is illustrative."
+    },
+    "limelight": {
+      "source": "https://docs.limelightvision.io/docs/docs-limelight/getting-started/limelight-4",
+      "basis": "LL4 front photo for fin and lens placement; LL3, LL3G and LL3A use the manufacturer drawings in references/current-footprints."
+    },
+    "cannect": {
+      "source": "https://shop.swyftrobotics.com/products/swyft-cannect-v2",
+      "basis": "V2 product photos for the blue board, light tray, gray and orange levers, black modular jacks and on-board indicators."
+    }
+  },
   "robotSignalLights": {
     "view": "Upright side elevation for wiring layouts. Lens and stem silhouettes are simplified. Terminal-group exit is schematic.",
     "illustrationReference": "https://docs.wpilib.org/en/stable/_images/frc-control-system-layout-rev.svg",
