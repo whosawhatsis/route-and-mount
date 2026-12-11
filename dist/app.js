@@ -31,7 +31,7 @@ import {library,kinds,demo,definition} from './library.js?v=54';
 import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=53';
 import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=44';
 import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogonal.js?v=54';
-import {renderComponentArt,renderFixedJumper} from './component-art.js?v=41';
+import {renderComponentArt,renderFixedJumper,distributionProtectionArt} from './component-art.js?v=42';
 import {makeExample} from './examples.js?v=13';
 import {reassignClassOutputs,portsCompatible} from './connections.js?v=54';
 import {registerAgentTools} from './agent-control.js?v=54';
@@ -2135,6 +2135,12 @@ function portFuseLabels(part,def){
  for(const port of def.ports){
   if(!outputIds.has(port.id))continue;
   const type=protectionType(part.type,port.id),breaker=type==='breaker';
+  const wire=project.wires.find(w=>w.from.part===part.id&&w.from.port===port.id&&w.breakerAmps);
+  const badge=wire?fuseAppearance(wire.breakerAmps,type):null;
+  if((part.type==='pdh'||part.type==='rev-mini-power-module')&&$('#appearance').value==='illustrated'){
+   labels.set(port.id,distributionProtectionArt(port,part.angle,badge,wire?.breakerAmps,wire?.name,part.type!=='pdh'));
+   continue;
+  }
   const width=breaker?13:9,height=breaker?8:6,[dx,dy]=nearestEdgeDirection(port,def);
   const [c,s]=transform([1,0],0,0,part.angle).map(Math.abs);
   const across=width*c+height*s,along=width*s+height*c;
@@ -2148,9 +2154,7 @@ function portFuseLabels(part,def){
    x=nextX;y=nextY;
   }
   placed.push({x,y,width,height});
-  const wire=project.wires.find(w=>w.from.part===part.id&&w.from.port===port.id&&w.breakerAmps);
- const badge=wire?fuseAppearance(wire.breakerAmps,type):null;
- labels.set(port.id,`<g class="port-fuse" transform="rotate(${-part.angle} ${x} ${y})" pointer-events="none"><rect x="${x-width/2}" y="${y-height/2}" width="${width}" height="${height}" rx="1.3" fill="${badge?.color||'#263545'}" stroke="${badge?'none':'#8495a5'}" stroke-width=".6"/>${badge?`<text x="${x}" y="${y}" dominant-baseline="central" text-anchor="middle" fill="#15202b" font-size="${breaker?5:4}" font-weight="bold">${wire.breakerAmps}A</text>`:''}<title>${badge?`${badge.label} · ${badge.name} · ${esc(wire.name)}`:`Empty ${type} slot`}</title></g>`);
+  labels.set(port.id,`<g class="port-fuse" transform="rotate(${-part.angle} ${x} ${y})" pointer-events="none"><rect x="${x-width/2}" y="${y-height/2}" width="${width}" height="${height}" rx="1.3" fill="${badge?.color||'#263545'}" stroke="${badge?'none':'#8495a5'}" stroke-width=".6"/>${badge?`<text x="${x}" y="${y}" dominant-baseline="central" text-anchor="middle" fill="#15202b" font-size="${breaker?5:4}" font-weight="bold">${wire.breakerAmps}A</text>`:''}<title>${badge?`${badge.label} · ${badge.name} · ${esc(wire.name)}`:`Empty ${type} slot`}</title></g>`);
  }
  return labels;
 }

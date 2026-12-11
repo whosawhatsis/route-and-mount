@@ -128,3 +128,8 @@ The first hand-route click sets a corner any distance along the connector's outw
 Compatible end ports highlight while drawing or carrying an endpoint. Click an occupied connector to pick up its wire end; click another occupied connector to connect and carry the displaced end. Circuit-owned fuse ratings, gauges and corners remain with their wires. New-wire pickup chains wait to autosave until the loose end reaches a free port; Esc restores the layout before that new connection. Existing-wire exchanges commit as valid swaps.
 
 Selecting branch protection automatically selects the generic conductor size from published 2026 R622 Table 8-4. Physically smaller conductors (larger AWG numbers) are disabled; larger conductors remain available. Fuse and breaker sizing differ. 2027 rules are pending; device-specific feeds and manufacturer wire exceptions still require review. Distribution ports show circuit ratings with REV breaker colors or MINI fuse colors; unknown breaker colors remain neutral. Sources are stored in references/fuse-rules/evidence.json.
+
+
+### Component artwork
+
+The [illustration gallery](dist/gallery.html) uses the same renderer and catalog as the Workbench and includes legacy import entries. When adding a named component, add a model-specific vector illustration backed by the vendor's drawing, CAD, or product photo and record the source in [component art evidence](references/component-art/evidence.json). Derive connector placement from the footprint definition so the illustration stays aligned with the wiring targets. Use the family illustration for generic allowances or when model-specific evidence is unavailable.

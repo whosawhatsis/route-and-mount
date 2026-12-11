@@ -63,3 +63,12 @@ test('hardware-specific art aligns protection and jacks with the footprint', asy
   assert.doesNotMatch(svg,/<image|https?:/);
  }
 });
+
+test('every catalog device has artwork available to the gallery',async()=>{
+ const {library}=await import('../dist/library.js');
+ for(const [type,part] of Object.entries(library)){
+  const svg=renderComponentArt(part,type);
+  assert.match(svg,/class="component-art"/,type);
+  assert.doesNotMatch(svg,/NaN|Infinity|<image/,type);
+ }
+});
