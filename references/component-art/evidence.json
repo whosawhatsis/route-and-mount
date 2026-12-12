@@ -15,6 +15,11 @@
       "basis": "V2 product photos for the blue board, light tray, gray and orange levers, black modular jacks and on-board indicators."
     }
   },
+  "krakenRear": {
+    "reference": "https://store.ctr-electronics.com/products/kraken-x60",
+    "rearPhoto": "https://store.ctr-electronics.com/cdn/shop/files/Kraken-X60-brushless-motor-powered-by-Talon-FX-front-robotics.png",
+    "basis": "Original vector reconstruction from the X60 rear photo. The X44 uses the same visual layout scaled to its documented housing size. Existing schematic wire exits remain in place."
+  },
   "galleryArtwork": {
     "miniPowerModule": "https://docs.revrobotics.com/ion-control/mpm/overview",
     "cancoder": "../cancoder/evidence.json",
