@@ -582,3 +582,10 @@ export const revFootprints = {
     "provenance": "Isolated REV-11-2159 SHAPE_REPRESENTATION#257745 from official NEO Vortex+SPARK Flex STEP. Applied all ITEM_DEFINED_TRANSFORMATION parent/child AXIS2_PLACEMENT matrices recursively. Source inches; plan=(X,Z)\u00d725.4 with origin(-30,-25.4)mm. Circular housing edge radius30mm corrects vertex-only bounding underestimation; full rigid grommet reachesX35.91mm. Rigid conservative clearance envelope65.91\u00d750.8 excludes motor and long flexible wires. Power wire-axis CYLINDRICAL_SURFACE originsX28.3417,Y8.85,Z\u00b14.5mm; CAN grommet solid139142 exitX35.91 with two pair centersZ\u00b11.625mm. USB solid128835 matingface projected through instance matrix; data TFM-105 matingface transformed with outward projection(.819152,.573576). Six source case cylinders radius2.0193mm on50.8mm bolt circle are #10-32 threaded mounting holes, not plate clearance drill sizes. Docking ports normal to board plane are not external wire tails. Official wire lengths45cm are routing stock, not footprint geometry."
   }
 };
+
+// Normalize the CAD view to the installed top face, keeping the battery end on the right.
+const pdh=revFootprints.pdh;
+const flipY=y=>Number((pdh.h-y).toFixed(7));
+pdh.ports=pdh.ports.map(port=>({...port,y:flipY(port.y),dy:port.dy?-port.dy:0,
+ ...(port.pins?{pins:port.pins.map(pin=>({...pin,y:flipY(pin.y)}))}:{})}));
+pdh.holes=pdh.holes.map(hole=>({...hole,y:flipY(hole.y)}));

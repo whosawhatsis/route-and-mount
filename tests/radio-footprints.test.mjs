@@ -53,8 +53,8 @@ test('hardware-specific art aligns protection and jacks with the footprint', asy
  const pdh=renderComponentArt(library.pdh,'pdh',90);
  assert.equal((pdh.match(/data-protection-slot="breaker"/g)||[]).length,20);
  assert.equal((pdh.match(/data-protection-slot="fuse"/g)||[]).length,4);
- assert.match(pdh,/data-art-port="ch0" transform="translate\(19\.375 0\) rotate\(0\)"/);
- assert.match(pdh,/data-art-port="ch19"[^>]*rotate\(180\)/);
+ assert.match(pdh,/data-art-port="ch0" transform="translate\(19\.375 112\.7252\) rotate\(180\)"/);
+ assert.match(pdh,/data-art-port="ch19"[^>]*rotate\(0\)/);
  assert.match(pdh,/data-art-feature="voltage-display".*rotate\(-90 /);
  for(const type of ['limelight4','limelight3','limelight3g','limelight3a','swyft-cannect-inject-v2','swyft-cannect-direct-v2']){
   const svg=renderComponentArt(library[type],type);
@@ -70,5 +70,16 @@ test('every catalog device has artwork available to the gallery',async()=>{
   const svg=renderComponentArt(part,type);
   assert.match(svg,/class="component-art"/,type);
   assert.doesNotMatch(svg,/NaN|Infinity|<image/,type);
+ }
+});
+
+
+test('motor artwork uses a circular wire-end view',async()=>{
+ const {library}=await import('../dist/library.js');
+ for(const id of ['catalog-cim','catalog-falcon-500','catalog-kraken-x60','catalog-talon-fx-integral-controller-']){
+  const svg=renderComponentArt(library[id],id);
+  assert.match(svg,/data-art-model="motor-rear"/);
+  assert.match(svg,/<circle cx=/);
+  assert.equal((svg.match(/data-art-port=/g)||[]).length,library[id].ports.length);
  }
 });

@@ -41,7 +41,7 @@ for(const item of officialInventory){
  library[key]={...model,...item,geometrySource:model.source,short:known?.short,name:item.name,catalog:true,verifiedEnvelope:['pdh','sparkmax'].includes(key),accuracy:['pdh','sparkmax'].includes(key)?model.accuracy:/^Systemcore [24] GB$/.test(item.name)?'Provisional envelope · schematic ports':'Placeholder envelope · schematic ports'};
 }
 import {vendorFootprints} from './vendor-footprints.js?v=12';
-import {revFootprints} from './rev-footprints.js?v=12';
+import {revFootprints} from './rev-footprints.js?v=13';
 import {radioFootprints,portCorrections} from './radio-footprints.js?v=12';
 for(const[key,fp]of Object.entries({...vendorFootprints,...revFootprints,...radioFootprints})){
  if(!library[key])continue;const prior=library[key],retiredPorts=prior.ports.filter(p=>!fp.ports.some(n=>n.id===p.id)).map(p=>({...p,x:p.x*fp.w/prior.w,y:p.y*fp.h/prior.h,label:'Obsolete schematic anchor: '+p.label,unresolved:true}));library[key]={...prior,...fp,retiredPorts,source:prior.source,geometrySource:fp.cadSource,provenance:fp.provenance||fp.geometryNote};
@@ -172,7 +172,7 @@ export function demo(){
  for(const b of d.boards)b.thickness=3.2;
  for(const p of d.parts){p.side='front';if(p.type==='breaker')p.type='catalog-120a-main-breaker-153120';}
  for(const w of d.wires){w.points=w.points.map(([x,y])=>({type:'waypoint',x,y}));w.breaks=[];}
- const power=d.wires[0];power.from.port='ch20';power.breakerAmps=10;power.to.port='bridge';power.points=[[278,45],[420,45],[420,200],[615,200],[615,40],[581,40]].map(([x,y])=>({type:'waypoint',x,y}));power.breaks=[3];
+ const power=d.wires[0];power.from.port='ch20';power.breakerAmps=10;power.to.port='bridge';power.points=[[280,230],[420,230],[420,200],[615,200],[615,40],[581,40]].map(([x,y])=>({type:'waypoint',x,y}));power.breaks=[3];
  const can=d.wires[1];can.points[0]={type:'via',board:'board-control',x:75,y:45,diameter:12};can.points[2]={type:'via',board:'board-main',x:390,y:240,diameter:12};can.breaks=[1];
  const network=d.wires[2];network.points[1]={type:'via',board:'board-control',x:210,y:190,diameter:14};d.parts.find(p=>p.id==='radio-1').side='back';
  return d;

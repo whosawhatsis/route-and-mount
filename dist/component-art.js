@@ -45,8 +45,9 @@ export function distributionProtectionArt(port,angle,badge,amps,wireName,mini=fa
 }
 function pdhArt(def,angle){
  const {w,h}=def;
+ const service=(x,y,width,height,color,rx)=>r(x,h-y-height,width,height,color,rx);
  let svg=r(0,0,w,h,'#202226',3)+r(2,2,w-4,h-4,'#383c40',3);
- svg+=r(165,20,w-167,h-36,'#272a2d',3)+r(167,23,w-172,46,'#43474b',3);
+ svg+=service(165,20,w-167,h-36,'#272a2d',3)+service(167,23,w-172,46,'#43474b',3);
  for(const p of def.ports){
   const slotInfo=protectionSlot(p);
   if(slotInfo){
@@ -62,10 +63,10 @@ function pdhArt(def,angle){
    svg+=portArt(p,leverPair(20,19,'#d44b33')+r(-1,1,2,18,'#303034',.3));
   }
  }
- svg+=`<g data-art-feature="voltage-display">${r(176,47,33,17,'#111619',1.6)}${label(192.5,55.5,'8.8.8',9,angle,'#a9ac87')}</g>`;
- svg+=label(193,42,'BATTERY VOLTAGE',3,angle)+label(190,72,'REV',6,angle)+label(77,h/2,'POWER DISTRIBUTION HUB',5,angle);
+ svg+=`<g data-art-feature="voltage-display">${service(176,47,33,17,'#111619',1.6)}${label(192.5,h-55.5,'8.8.8',9,angle,'#a9ac87')}</g>`;
+ svg+=label(193,h-42,'BATTERY VOLTAGE',3,angle)+label(190,h-72,'REV',6,angle)+label(77,h/2,'POWER DISTRIBUTION HUB',5,angle);
  // Service hardware has no routing targets.
- svg+=`<g data-art-feature="service-controls">${r(w-9,16,5,9,'#121619',1)}${r(w-8.4,17,3.8,7,'#8b9297',1)}${r(w-13,44,9,5,'#161819',.6)}${r(w-11,45,3,3,'#bcc4c3',.4)}${circle(w-7,53,1.2,'#93ad75')}</g>`;
+ svg+=`<g data-art-feature="service-controls">${service(w-9,16,5,9,'#121619',1)}${service(w-8.4,17,3.8,7,'#8b9297',1)}${service(w-13,44,9,5,'#161819',.6)}${service(w-11,45,3,3,'#bcc4c3',.4)}${circle(w-7,h-53,1.2,'#93ad75')}</g>`;
  return art('pdh',svg);
 }
 function miniPowerArt(def,angle){
@@ -192,6 +193,28 @@ function cannectArt(def,type,angle){
  return art(type,svg);
 }
 // Family drawings describe the device type when a manufacturer-specific drawing is unavailable.
+function motorRearArt(def,type,angle){
+ const {w,h}=def,x=w/2,y=h/2,radius=Math.min(w,h)*.49;
+ const name=def.short||def.name,integrated=/kraken|falcon|venom|talon-fx/.test(type);
+ let svg='';
+ for(const p of def.ports){
+  const offset=Math.hypot(p.x-x,p.y-y);
+  if(offset>radius){
+   const toX=x+(p.x-x)*radius/offset,toY=y+(p.y-y)*radius/offset;
+   svg+=`<path d="M${toX} ${toY} L${p.x} ${p.y}" stroke="${p.kind==='can'?'#86875d':'#573d3b'}" stroke-width="2.2"/>`;
+  }
+ }
+ svg+=circle(x,y,radius,'#202529')+circle(x,y,radius*.94,'#6a7278')+circle(x,y,radius*.83,integrated?'#30353a':'#4b5359');
+ for(let i=0;i<4;i++){
+  const a=Math.PI*(.25+i*.5),sx=x+radius*.73*Math.cos(a),sy=y+radius*.73*Math.sin(a);
+  svg+=circle(sx,sy,radius*.074,'#212529')+stripe(sx-radius*.045,sy-.25,radius*.09,'#85878a');
+ }
+ svg+=circle(x,y,radius*.29,'#262b2f')+circle(x,y,radius*.2,'#40474c');
+ if(integrated)svg+=circle(x+radius*.49,y,radius*.046,'#8cc48f');
+ for(const p of def.ports)svg+=portArt(p,circle(0,0,1.35,p.kind==='can'?'#b4a75d':'#a08273'));
+ svg+=label(x,y+radius*.45,name,Math.min(radius*.21,2.4*radius/Math.max(11,name.length)),angle);
+ return art('motor-rear',svg);
+}
 function familyArt(def,type,angle){
  const {w,h}=def,x=w/2,y=h/2,m=Math.min(w,h),name=def.short||def.name;
  const category=def.category||'';
@@ -273,6 +296,7 @@ export function renderComponentArt(def,type='',angle=0){
  if(type==='catalog-120a-main-breaker-153120')return optifuse153Art(def,angle);
  if(['breaker','catalog-120a-main-breaker-253120'].includes(type))return mainBreakerArt(def,type,angle);
  if(type==='pdh')return pdhArt(def,angle);
+ if((def.category==='Motors'&&!/linear-actuator/.test(type))||/kraken|talon-fx-integral-controller|venom-integral-controller/.test(type))return motorRearArt(def,type,angle);
  if(type==='rev-mini-power-module')return miniPowerArt(def,angle);
  if(type==='cancoder')return cancoderArt(def,angle);
  if(type==='radio'||type.includes('vh-109'))return radioArt(def,angle);
