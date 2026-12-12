@@ -129,7 +129,7 @@ function optifuse153Art(def,angle){
    r(-5.1,-5.05,10.2,10.1,'#80878a',.9)+
    '<path d="M-4.1 0 -2.05 -3.55 2.05 -3.55 4.1 0 2.05 3.55 -2.05 3.55Z" fill="#cbc8be"/>'+
    circle(0,0,2.2,'#868a88')+circle(-.35,-.35,1.48,'#bfc0ba'));
-  svg+=label(p.x,p.y+(p.id==='in'?-10:10),p.id==='in'?'BAT':'AUX',2.7,angle,'#d7d6c4');
+  svg+=label(p.x,p.y+(p.y<h/2?10:-10),p.id==='in'?'BAT':'AUX',2.7,angle,'#d7d6c4');
  }
  svg+=label(x+w*.163,y-2.6,'120 A',3.7,angle,'#e6dfbd');
  svg+=label(x+w*.163,y+3.1,'BREAKER',2.1,angle,'#b8b29a');
