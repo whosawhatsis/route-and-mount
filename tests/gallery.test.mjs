@@ -14,9 +14,12 @@ test('gallery lists every catalog device and filters by search and category', as
  globalThis.localStorage={getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)};
  await import('../dist/gallery.js');
  const gallery=elements['#gallery'],search=elements['#query'],category=elements['#category'];
- assert.equal((gallery.innerHTML.match(/<article /g)||[]).length,Object.keys(library).length);
+ assert.equal((gallery.innerHTML.match(/<article /g)||[]).length,Object.values(library).filter(part=>!part.retiredFromCatalog).length);
  assert.match(gallery.innerHTML,/Family illustration/);
  assert.match(gallery.innerHTML,/Legacy import only/);
+ assert.doesNotMatch(gallery.innerHTML,/id="catalog-atm-blade-fuse"/);
+ assert.ok(library['catalog-atm-blade-fuse'].legacyOnly);
+ assert.match(gallery.innerHTML,/id="breaker"/);
  search.value='vh-109';
  search.listeners.input();
  assert.match(gallery.innerHTML,/id="radio"/);

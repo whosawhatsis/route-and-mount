@@ -93,6 +93,34 @@ function cancoderArt(def,angle){
  svg+=label(x,h*.84,'CANcoder',2.5,angle,'#303d43');
  return art('cancoder',svg);
 }
+function batteryConnectorArt(def,type,angle){
+ const {w,h}=def,large=type==='battery-sb120',radius=large?3.7:2.9;
+ let svg=r(0,0,w,h,'#34383b',radius)+r(2,1.7,w-4,h-3.4,'#62686c',radius*.75);
+ svg+=r(0,h*.08,w*.22,h*.84,'#40464a',1.3)+r(w*.20,h*.09,w*.075,h*.82,'#787e82',.65);
+ svg+=r(w*.30,h*.10,w*.025,h*.80,'#464c50',.5);
+ for(const p of def.ports){
+  const tone=p.polarity==='+'?'#ba4c46':'#181b1d';
+  svg+=portArt(p,r(-h*.14,0,h*.28,w*.26,'#2c3134',1.2)+r(-h*.085,0,h*.17,w*.14,tone,.7),[1,0]);
+  svg+=label(w*.58,p.y,p.polarity,large?6:5,angle,'#dee2e3');
+ }
+ svg+=label(w*.49,h*.5,large?'SB120':'SB50',large?5.8:4.8,angle);
+ return art(type,svg);
+}
+function mainBreakerArt(def,type,angle){
+ const {w,h}=def,ctr=type==='breaker',wide=type.endsWith('253120');
+ const panelW=w*(wide?.57:.48),panelH=h*.67,x=(w-panelW)/2,y=(h-panelH)/2;
+ let svg=r(0,0,w,h,'#222528',3)+r(2,2,w-4,h-4,'#31363a',2);
+ svg+=r(x,y,panelW,panelH,'#181b1e',2)+r(x+1,y+1,panelW-2,panelH-2,'#3c4144',1.6);
+ for(const [a,b] of [[x+3,y+3],[x+panelW-3,y+3],[x+3,y+panelH-3],[x+panelW-3,y+panelH-3]])svg+=circle(a,b,1.35,'#262a2d');
+ svg+=r(x+panelW*.21,y+panelH*.48,panelW*.6,panelH*.17,'#1b1d20',1);
+ svg+=r(x+panelW*.66,y+panelH*.42,panelW*.16,panelH*.25,ctr?'#b83732':'#bb443d',1);
+ for(const p of def.ports){
+  svg+=portArt(p,circle(0,0,h*.127,'#202325')+circle(0,0,h*.095,'#afa593')+circle(0,0,h*.048,'#6b665b'));
+  svg+=label(p.x,p.y+(p.y<h/2?1:-1)*h*.19,p.id==='in'?'BAT':'AUX',3,angle);
+ }
+ svg+=label(w/2,h*.34,'120 A',5,angle,'#dcd9b5');
+ return art(type,svg);
+}
 function radioArt(def,angle){
  const {w,h}=def,body=w-2.2,v2=body>118;
  let svg=r(0,0,body,h,'#25272a',3)+r(2,2,body-4,h-4,'#34383b',2)+r(0,9,12,h-18,'#171a1e',1)+r(body-12,5,12,h-10,'#171a1e',1)+stripe(4,h-3,body-8,'#535759');
@@ -223,6 +251,8 @@ export function renderComponentArt(def,type='',angle=0){
    <circle cx="${w*.59}" cy="${h*.93}" r="${w*.035}" fill="#d4ad59"/>${def.fixedJumper?`<circle cx="${w/2}" cy="${h*.93}" r="${w*.035}" fill="#d4ad59"/>`:''}</g>`;
  }
  const key=`${type} ${def.name||''} ${def.label||''}`.toLowerCase();
+ if(type==='battery-sb50'||type==='battery-sb120')return batteryConnectorArt(def,type,angle);
+ if(['breaker','catalog-120a-main-breaker-153120','catalog-120a-main-breaker-253120'].includes(type))return mainBreakerArt(def,type,angle);
  if(type==='pdh')return pdhArt(def,angle);
  if(type==='rev-mini-power-module')return miniPowerArt(def,angle);
  if(type==='cancoder')return cancoderArt(def,angle);

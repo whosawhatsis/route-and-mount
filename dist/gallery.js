@@ -1,5 +1,5 @@
-import {library} from './library.js?v=54';
-import {renderComponentArt,renderFixedJumper} from './component-art.js?v=42';
+import {library} from './library.js?v=55';
+import {renderComponentArt,renderFixedJumper} from './component-art.js?v=43';
 
 const entries=Object.entries(library).sort(([,a],[,b])=>a.category.localeCompare(b.category)||a.name.localeCompare(b.name));
 const categories=[...new Set(entries.map(([,part])=>part.category))];
@@ -38,7 +38,7 @@ function card(type,part){
    <p>${esc(part.accuracy)}</p>${source}${reviewControl(type,part)}
   </div></article>`;
 }
-const cards=entries.map(([type,part])=>({type,part,category:part.category,search:[type,part.name,part.short,part.maker,part.partNumbers].join(' ').toLowerCase()}));
+const cards=entries.filter(([,part])=>!part.retiredFromCatalog).map(([type,part])=>({type,part,category:part.category,search:[type,part.name,part.short,part.maker,part.partNumbers].join(' ').toLowerCase()}));
 category.insertAdjacentHTML('beforeend',categories.map(name=>`<option>${esc(name)}</option>`).join(''));
 function render(){
  const query=search.value.toLowerCase().trim(),shown=cards.filter(card=>
@@ -51,7 +51,7 @@ function render(){
  }).join('')||'<p>No devices match these filters.</p>';
 }
 function updateCount(shown){
- $('#count').textContent=`${shown} of ${cards.length} devices · ${review.size} reviewed`;
+ $('#count').textContent=`${shown} of ${cards.length} devices · ${cards.filter(card=>review.has(card.type)).length} reviewed`;
 }
 search.addEventListener('input',render);
 category.addEventListener('change',render);
