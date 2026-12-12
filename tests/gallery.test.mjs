@@ -19,7 +19,11 @@ test('gallery lists every catalog device and filters by search and category', as
  assert.match(gallery.innerHTML,/Legacy import only/);
  assert.doesNotMatch(gallery.innerHTML,/id="catalog-atm-blade-fuse"/);
  assert.ok(library['catalog-atm-blade-fuse'].legacyOnly);
- assert.match(gallery.innerHTML,/id="breaker"/);
+ assert.doesNotMatch(gallery.innerHTML,/id="breaker"/);
+ assert.equal((gallery.innerHTML.match(/<article id="catalog-120a-main-breaker-/g)||[]).length,1);
+ assert.match(gallery.innerHTML,/id="catalog-120a-main-breaker-153120"/);
+ assert.match(gallery.innerHTML,/data-art-model="optifuse-153-main-breaker"/);
+ assert.equal(library['catalog-120a-main-breaker-253120'].w,86);
  search.value='vh-109';
  search.listeners.input();
  assert.match(gallery.innerHTML,/id="radio"/);

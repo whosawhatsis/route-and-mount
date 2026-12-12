@@ -152,6 +152,16 @@ for(const id of [
  'catalog-sb50-sb120-adapter', 'catalog-systemcore-power-input-cable', 'catalog-om5p-ac-radio',
  'catalog-om5p-an-radio', 'catalog-spike-h-bridge-relay', 'exit',
 ])Object.assign(library[id],{legacyOnly:true,retiredFromCatalog:true});
+// Offer one placement model while retaining the original variant IDs for existing layouts.
+const mainBreakerType='catalog-120a-main-breaker-153120';
+const mainBreakerVariants=Object.entries(library).filter(([id])=>id==='breaker'||id.startsWith('catalog-120a-main-breaker-'));
+const mainBreaker=library[mainBreakerType];
+mainBreaker.short='120 A Main Breaker';
+mainBreaker.partNumbers=mainBreakerVariants.map(([,variant])=>variant.partNumbers).join(', ');
+mainBreaker.geometryNote+=' This catalog entry uses the OptiFuse 153120 footprint; verify mounting and studs against the breaker you own.';
+for(const [id,variant] of mainBreakerVariants){
+ if(id!==mainBreakerType)Object.assign(variant,{legacyOnly:true,retiredFromCatalog:true});
+}
 export function definition(p){
  const d=p.type==='connector-bank'?{...library[p.type],...bankDefinition(p)}:rawDefinition(p,library),w=p.w??d.w,h=p.h??d.h,custom=w!==d.w||h!==d.h,back=p.side==='back',fx=x=>back?w-x*w/d.w:x*w/d.w;
  return{...d,w,h,verifiedEnvelope:d.verifiedEnvelope&&!custom,verifiedPorts:d.verifiedPorts&&!custom,accuracy:custom?'Custom scaled envelope · connector positions scaled':d.accuracy,outline:d.outline?.map(([x,y])=>[fx(x),y*h/d.h]),bodyOutline:d.bodyOutline?.map(([x,y])=>[fx(x),y*h/d.h]),holes:d.holes?.map(t=>({...t,x:fx(t.x),y:t.y*h/d.h})),ports:[...d.ports,...(d.retiredPorts||[]).filter(t=>p.legacyPortIds?.includes(t.id))].map(t=>{if(p.type==='breaker'&&['in-is-line','out-is-line'].includes(p.breakerTerminals)&&['in','out'].includes(t.id)){const input=(t.id==='in')===(p.breakerTerminals==='in-is-line');t={...t,role:input?'input':'output',label:input?'BAT / LINE · battery input (user assigned)':'AUX / LOAD · distribution output (user assigned)'};}return({...t,x:fx(t.x),y:t.y*h/d.h,dx:back?-(t.dx||0):t.dx||0,dy:t.dy||0,pins:t.pins?.map(pin=>({...pin,x:fx(pin.x),y:pin.y*h/d.h}))});})};

@@ -106,6 +106,24 @@ function batteryConnectorArt(def,type,angle){
  svg+=label(w*.49,h*.5,large?'SB120':'SB50',large?5.8:4.8,angle);
  return art(type,svg);
 }
+function optifuse153Art(def,angle){
+ const {w,h}=def,x=w/2,y=h/2;
+ let svg=r(0,0,w,h,'#24282a',4)+r(1.1,1.1,w-2.2,h-2.2,'#383c3f',3);
+ svg+=r(w*.23,0,w*.54,h,'#171a1c',3)+r(w*.24,1,w*.52,h-2,'#303437',2.5);
+ for(const dx of [-w*.21,w*.21])for(const dy of [-h*.42,h*.42]){
+  svg+=circle(x+dx,y+dy,1.7,'#24272a')+circle(x+dx,y+dy,.65,'#5b5d5e');
+ }
+ svg+=r(x-w*.095,h*.055,w*.19,h*.89,'#111416',5);
+ svg+=r(x-w*.075,h*.075,w*.15,h*.85,'#45494b',4);
+ svg+=r(x-w*.042,h*.115,w*.084,h*.17,'#9e302d',2);
+ for(const p of def.ports){
+  svg+=portArt(p,circle(0,0,h*.16,'#222628')+circle(0,0,h*.125,'#65696a')+
+   '<path d="M-3.8 0 -1.9 -3.3 1.9 -3.3 3.8 0 1.9 3.3 -1.9 3.3Z" fill="#b4afa1"/>'+circle(0,0,1.3,'#58544c'));
+  svg+=label(p.x,p.y+(p.id==='in'?10:-10),p.id==='in'?'BAT':'AUX',2.7,angle);
+ }
+ svg+=label(x+w*.158,y,'120 A',3.5,angle,'#e6dfbd');
+ return art('optifuse-153-main-breaker',svg);
+}
 function mainBreakerArt(def,type,angle){
  const {w,h}=def,ctr=type==='breaker',wide=type.endsWith('253120');
  const panelW=w*(wide?.57:.48),panelH=h*.67,x=(w-panelW)/2,y=(h-panelH)/2;
@@ -252,7 +270,8 @@ export function renderComponentArt(def,type='',angle=0){
  }
  const key=`${type} ${def.name||''} ${def.label||''}`.toLowerCase();
  if(type==='battery-sb50'||type==='battery-sb120')return batteryConnectorArt(def,type,angle);
- if(['breaker','catalog-120a-main-breaker-153120','catalog-120a-main-breaker-253120'].includes(type))return mainBreakerArt(def,type,angle);
+ if(type==='catalog-120a-main-breaker-153120')return optifuse153Art(def,angle);
+ if(['breaker','catalog-120a-main-breaker-253120'].includes(type))return mainBreakerArt(def,type,angle);
  if(type==='pdh')return pdhArt(def,angle);
  if(type==='rev-mini-power-module')return miniPowerArt(def,angle);
  if(type==='cancoder')return cancoderArt(def,angle);
