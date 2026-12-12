@@ -150,6 +150,26 @@ function mainBreakerArt(def,type,angle){
  svg+=label(w/2,h*.34,'120 A',5,angle,'#dcd9b5');
  return art(type,svg);
 }
+function brainboxesSwitchArt(def,angle){
+ const {w,h}=def,x=w*.117,y=h*.097,bw=w-2*x,bh=h-y;
+ let svg=r(0,h*.326,w,h*.424,'#23282a',6)+r(x,y,bw,bh,'#24292b',3);
+ svg+=r(x+2,y+2,bw-4,bh-4,'#161b1d',2);
+ svg+=`<path d="M${w*.59} ${y+2} H${w-x-2} V${h-2} H${w*.50} V${h*.76} L${w*.60} ${h*.67} L${w*.60} ${h*.62} L${w*.54} ${h*.57} V${h*.49} L${w*.59} ${h*.44} Z" fill="#247943"/>`;
+ for(const hole of def.holes)svg+=circle(hole.x,hole.y,hole.d/2+1,'#41484a')+circle(hole.x,hole.y,hole.d/2,'#10171e');
+ for(const hole of def.holes.filter(hole=>hole.y<h/2)){
+  svg+=r(hole.x-2,h*.513,4,h*.058,'#10171e',2)+circle(hole.x,h*.567,4,'#10171e');
+ }
+ for(const p of def.ports.filter(p=>p.kind==='ethernet')){
+  svg+=portArt(p,jack(true))+label(p.x,p.y-p.dy*13,p.label,2.6,angle);
+ }
+ const power=def.ports.find(p=>p.id==='power');
+ svg+=portArt(power,r(-10.16,0,15.24,10.7,'#479353',.8)+
+  [-7.62,-2.54,2.54].map(cx=>r(cx-1.55,.8,3.1,2.8,'#223c2a',.4)+circle(cx,6.3,1.65,'#a7b0ad')).join(''));
+ for(const [dx,text] of [[-7.62,'FE'],[-2.54,'−V'],[2.54,'+V']])svg+=label(power.x+dx,14.2,text,2.3,angle);
+ svg+=label(w*.335,h*.40,'brainboxes',5.1,angle)+label(w*.332,h*.52,'ETHERNET',4.8,angle)+label(w*.332,h*.58,'SWITCH',4.8,angle);
+ svg+=label(w*.70,h*.51,'SW-005',5.7,angle)+label(w*.70,h*.58,'5 PORT · 10/100',3.1,angle)+label(w*.75,h*.19,'5–30 V DC',2.8,angle);
+ return art('brainboxes-sw-005',svg);
+}
 function radioArt(def,angle){
  const {w,h}=def,body=w-2.2,v2=body>118;
  let svg=r(0,0,body,h,'#25272a',3)+r(2,2,body-4,h-4,'#34383b',2)+r(0,9,12,h-18,'#171a1e',1)+r(body-12,5,12,h-10,'#171a1e',1)+stripe(4,h-3,body-8,'#535759');
@@ -341,6 +361,7 @@ export function renderComponentArt(def,type='',angle=0){
  if(type==='battery-sb50'||type==='battery-sb120')return batteryConnectorArt(def,type,angle);
  if(type==='catalog-120a-main-breaker-153120')return optifuse153Art(def,angle);
  if(['breaker','catalog-120a-main-breaker-253120'].includes(type))return mainBreakerArt(def,type,angle);
+ if(type==='brainboxes-sw-005')return brainboxesSwitchArt(def,angle);
  if(type==='pdh')return pdhArt(def,angle);
  if(krakenModel(type))return krakenRearArt(def,type,angle);
  if((def.category==='Motors'&&!/linear-actuator/.test(type))||/kraken|talon-fx-integral-controller|venom-integral-controller/.test(type))return motorRearArt(def,type,angle);

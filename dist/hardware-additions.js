@@ -20,7 +20,32 @@ const beacon=(model,w,h,stem,source,geometrySource,connector,label)=>{
   ports:[port('signal',label,w/2,jumper?terminalY:h,'signal',0,1,{role:'input',marking:'RSL',conductors:2,construction:'pair',connector,colors:['#ed625e','#18212b'],pins})],
   retiredPorts:[port('power','Legacy RSL power anchor · use RSL input',w/2,h,'power',0,1,{unresolved:true})]};
 };
+const sw005Jacks=[
+ ['eth1',26.921,10.107,-1],['eth2',44.171,10.107,-1],
+ ['eth3',33.211,107.173,1],['eth4',50.461,107.173,1],['eth5',67.711,107.173,1]
+].map(([id,x,y,dy],i)=>port(id,'Ethernet '+(i+1),x,y,'ethernet',0,dy,{
+ connector:'RJ45',protocol:'ethernet',role:'bidirectional',equivalenceGroup:'lan',conductors:8
+}));
+const sw005Holes=[6,95].flatMap(x=>[44.172,73.572].map(y=>({x,y,d:4})));
+const sw005={
+ name:'Brainboxes SW-005 Ethernet Switch',short:'SW-005',maker:'Brainboxes',partNumbers:'SW-005',
+ category:'Networking',color:'#64ab76',w:101,h:107.29,height:26.9,
+ outline:[[11.782,10.454],[68.319,10.454],[68.319,0],[83.559,0],[83.559,10.454],
+  [89.218,10.454],[89.218,35],[101,35],[101,80.4],[89.218,80.4],[89.218,107.29],
+  [11.782,107.29],[11.782,80.4],[0,80.4],[0,35],[11.782,35]],
+ holes:sw005Holes,ports:[...sw005Jacks,port('power','5–30 V DC input · +V / −V',78.479,0,'power',0,-1,{
+  role:'input',connector:'Removable screw terminal',conductors:2,construction:'pair',
+  pins:[{x:81.019,y:0,label:'+V'},{x:75.939,y:0,label:'−V'}]
+ })],
+ connectionClasses:[{id:'lan',label:'Equivalent LAN ports',kind:'ethernet',exclusive:true,ports:sw005Jacks.map(p=>p.id)}],
+ electrical:{voltageMin:5,voltageMax:30},verifiedEnvelope:true,verifiedPorts:true,supplemental:true,
+ accuracy:'Vendor STEP envelope, round mounting holes and connector centers',
+ source:'https://www.brainboxes.com/product/industrial-ethernet-switches/fast-ethernet/sw-005',
+ cadSource:'https://www.brainboxes.com/files/pages/support/faqs/3D_Models/SW/SW-005%20Cased%20PCB%203D%20Step.zip',
+ geometryNote:'Two RJ45s at the power end and three opposite; CAD and the labeled product photo agree. Functional earth is illustrated on the plug. The routing outline simplifies case fillets.'
+};
 export const hardwareAdditions={
+ 'brainboxes-sw-005':sw005,
  'catalog-robot-signal-light-855pb-b12me522':beacon('855PB-B12ME522',45,72,22,
   'https://www.rockwellautomation.com/en-us/products/details.855PB-B12ME522.html',
   'https://literature.rockwellautomation.com/idc/groups/literature/documents/td/855-td001_-en-p.pdf#page=98',

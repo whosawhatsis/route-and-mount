@@ -101,7 +101,7 @@ for(const key of ['systemcore','catalog-systemcore-2-gb']){
  }
 }
 import {customParts,rawDefinition} from './custom-parts.js?v=12';
-import {hardwareAdditions} from './hardware-additions.js?v=16';
+import {hardwareAdditions} from './hardware-additions.js?v=17';
 Object.assign(library,customParts);
 for(const [key,value] of Object.entries(hardwareAdditions))library[key]={...library[key],...value,geometrySource:value.geometrySource||value.source||library[key]?.geometrySource,source:library[key]?.catalog?library[key].source:value.source||library[key]?.source,name:library[key]?.catalog?library[key].name:value.name||library[key]?.name};
 for(const [model,width] of [[44,47.4],[60,63.5]]){
