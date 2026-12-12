@@ -1,4 +1,4 @@
-import {nearestEdgeDirection} from './orthogonal.js?v=54';
+import {nearestEdgeDirection} from './orthogonal.js?v=55';
 
 // Original schematic illustrations; no copied Fritzing assets or runtime photographs.
 // Device geometry and functional connectors come exclusively from the footprint.
@@ -206,26 +206,28 @@ export function krakenRearOutline(def,type){
 function krakenRearArt(def,type,angle){
  const x=def.w/2,y=def.h/2,radius=krakenRadius(def,type),s=radius/30;
  const outline=krakenRearOutline(def,type);
- let leads='';
- for(const p of def.ports){
-  const isPower=p.kind==='power',attachX=x+(isPower?-13:6)*s;
-  leads+=`<path d="M ${attachX} ${y+radius*.81} Q ${attachX} ${p.y-4*s} ${p.x} ${p.y}" fill="none" stroke="${isPower?'#956461':'#9e9950'}" stroke-width="${s*(isPower?2.4:1.7)}"/>`;
-  leads+=portArt(p,circle(0,0,1.35*s,isPower?'#bd746e':'#b4a651'));
- }
  let face='';
  const vents=[[-13,-26,26],[-18,-22.7,36],[-21,-19.2,42],[-16,-15,32],[-17,-11.6,34]];
  for(const [left,top,width] of vents)face+=`<path d="M${left} ${top} h${width} l1.8 1.8 h${-width-3.6} Z" fill="#0e1011"/>`;
  for(const sx of [-21,21])face+=circle(sx,-14,3.5,'#101213')+circle(sx,-14,1.7,'#303438');
  face+='<path d="M-28.85 -8 H28.85 A30 30 0 0 1 29.15 7 H-29.15 A30 30 0 0 1 -28.85 -8Z" fill="#131719"/>';
  face+=r(-28.5,5.5,5.8,1.8,'#6bd56a',.2)+r(22.7,5.5,5.8,1.8,'#6bd56a',.2);
- for(const tx of [-13.7,13.7])face+=circle(tx,12,3.7,'#51524c')+circle(tx,12,2.3,'#c4c8cb')+circle(tx,11.45,1.8,'#3b4044');
- for(const tx of [-6.2,6.2])face+=circle(tx,17,2.8,'#5b5c4e')+circle(tx,17,1.22,'#181b1b');
  face+=circle(0,16,3.05,'#111316')+circle(0,16,1.35,'#3e4245');
- face+=label(-17.2,17.5,'−',4.4,angle)+label(17.2,17.5,'+',4.4,angle,'#ed645a');
- face+=label(-6.2,22,'H',3.8,angle,'#bfd742')+label(6.2,22,'L',3.8,angle,'#bfd742');
  face+=`<text transform="rotate(${-angle})" y="0" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-size="8" font-weight="800" font-style="italic" textLength="49" lengthAdjust="spacingAndGlyphs"><tspan fill="#b0d531">TALON</tspan><tspan fill="#e4e7e9"> FX</tspan></text>`;
  face+=label(0,28.1,type.endsWith('44')?'KRAKEN X44':'KRAKEN X60',3.7,angle,'#86a9bd');
- return art('motor-rear',leads+`<path data-art-feature="kraken-terminal-flat" d="${outline}" fill="#24282b" stroke="#484d52" stroke-width=".6"/><g transform="translate(${x} ${y}) scale(${s})">${face}</g>`);
+ const terminals=def.ports.map(p=>{
+  const power=p.kind==='power';
+  const pins=p.pins.map(pin=>{
+   const tx=pin.x-p.x,ty=pin.y-p.y;
+   const screw=circle(tx,ty,(power?3.7:2.8)*s,power?'#51524c':'#5b5c4e')+
+    circle(tx,ty,(power?2.3:1.22)*s,power?'#c4c8cb':'#181b1b')+
+    (power?circle(tx,ty-.55*s,1.8*s,'#3b4044'):'');
+   const side=Math.sign(tx),color=power?(pin.label==='+'?'#ed645a':'#e3e8eb'):'#bfd742';
+   return screw+label(tx+(power?side*3.5*s:0),ty+(power?5.5:5)*s,pin.label,(power?4.4:3.8)*s,angle,color);
+  }).join('');
+  return portArt(p,pins);
+ }).join('');
+ return art('motor-rear',`<path data-art-feature="kraken-terminal-flat" d="${outline}" fill="#24282b" stroke="#484d52" stroke-width=".6"/><g transform="translate(${x} ${y}) scale(${s})">${face}</g>`+terminals);
 }
 function motorRearArt(def,type,angle){
  const {w,h}=def,x=w/2,y=h/2,radius=Math.min(w,h)*.49;
