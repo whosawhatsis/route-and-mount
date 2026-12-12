@@ -193,6 +193,40 @@ function cannectArt(def,type,angle){
  return art(type,svg);
 }
 // Family drawings describe the device type when a manufacturer-specific drawing is unavailable.
+const krakenModel=type=>/^catalog-kraken-x(?:44|60)$/.test(type);
+function krakenRadius(def,type){
+ return Math.min(def.w*(type.endsWith('44')?44/47.4:60/63.5),def.h*.86)/2;
+}
+export function krakenRearOutline(def,type){
+ const x=def.w/2,y=def.h/2,radius=krakenRadius(def,type);
+ return `M ${x-radius*.57} ${y+radius*.82}
+ A ${radius} ${radius} 0 1 1 ${x+radius*.57} ${y+radius*.82}
+ L ${x+radius*.25} ${y+radius*1.115} H ${x-radius*.25} Z`;
+}
+function krakenRearArt(def,type,angle){
+ const x=def.w/2,y=def.h/2,radius=krakenRadius(def,type),s=radius/30;
+ const outline=krakenRearOutline(def,type);
+ let leads='';
+ for(const p of def.ports){
+  const isPower=p.kind==='power',attachX=x+(isPower?-13:6)*s;
+  leads+=`<path d="M ${attachX} ${y+radius*.81} Q ${attachX} ${p.y-4*s} ${p.x} ${p.y}" fill="none" stroke="${isPower?'#956461':'#9e9950'}" stroke-width="${s*(isPower?2.4:1.7)}"/>`;
+  leads+=portArt(p,circle(0,0,1.35*s,isPower?'#bd746e':'#b4a651'));
+ }
+ let face='';
+ const vents=[[-13,-26,26],[-18,-22.7,36],[-21,-19.2,42],[-16,-15,32],[-17,-11.6,34]];
+ for(const [left,top,width] of vents)face+=`<path d="M${left} ${top} h${width} l1.8 1.8 h${-width-3.6} Z" fill="#0e1011"/>`;
+ for(const sx of [-21,21])face+=circle(sx,-14,3.5,'#101213')+circle(sx,-14,1.7,'#303438');
+ face+='<path d="M-28.85 -8 H28.85 A30 30 0 0 1 29.15 7 H-29.15 A30 30 0 0 1 -28.85 -8Z" fill="#131719"/>';
+ face+=r(-28.5,5.5,5.8,1.8,'#6bd56a',.2)+r(22.7,5.5,5.8,1.8,'#6bd56a',.2);
+ for(const tx of [-13.7,13.7])face+=circle(tx,12,3.7,'#51524c')+circle(tx,12,2.3,'#c4c8cb')+circle(tx,11.45,1.8,'#3b4044');
+ for(const tx of [-6.2,6.2])face+=circle(tx,17,2.8,'#5b5c4e')+circle(tx,17,1.22,'#181b1b');
+ face+=circle(0,16,3.05,'#111316')+circle(0,16,1.35,'#3e4245');
+ face+=label(-17.2,17.5,'−',4.4,angle)+label(17.2,17.5,'+',4.4,angle,'#ed645a');
+ face+=label(-6.2,22,'H',3.8,angle,'#bfd742')+label(6.2,22,'L',3.8,angle,'#bfd742');
+ face+=`<text transform="rotate(${-angle})" y="0" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-size="8" font-weight="800" font-style="italic" textLength="49" lengthAdjust="spacingAndGlyphs"><tspan fill="#b0d531">TALON</tspan><tspan fill="#e4e7e9"> FX</tspan></text>`;
+ face+=label(0,28.1,type.endsWith('44')?'KRAKEN X44':'KRAKEN X60',3.7,angle,'#86a9bd');
+ return art('motor-rear',leads+`<path data-art-feature="kraken-terminal-flat" d="${outline}" fill="#24282b" stroke="#484d52" stroke-width=".6"/><g transform="translate(${x} ${y}) scale(${s})">${face}</g>`);
+}
 function motorRearArt(def,type,angle){
  const {w,h}=def,x=w/2,y=h/2,radius=Math.min(w,h)*.49;
  const name=def.short||def.name,integrated=/kraken|falcon|venom|talon-fx/.test(type);
@@ -296,6 +330,7 @@ export function renderComponentArt(def,type='',angle=0){
  if(type==='catalog-120a-main-breaker-153120')return optifuse153Art(def,angle);
  if(['breaker','catalog-120a-main-breaker-253120'].includes(type))return mainBreakerArt(def,type,angle);
  if(type==='pdh')return pdhArt(def,angle);
+ if(krakenModel(type))return krakenRearArt(def,type,angle);
  if((def.category==='Motors'&&!/linear-actuator/.test(type))||/kraken|talon-fx-integral-controller|venom-integral-controller/.test(type))return motorRearArt(def,type,angle);
  if(type==='rev-mini-power-module')return miniPowerArt(def,angle);
  if(type==='cancoder')return cancoderArt(def,angle);

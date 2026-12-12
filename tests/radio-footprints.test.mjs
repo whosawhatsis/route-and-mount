@@ -83,3 +83,15 @@ test('motor artwork uses a circular wire-end view',async()=>{
   assert.equal((svg.match(/data-art-port=/g)||[]).length,library[id].ports.length);
  }
 });
+
+
+test('Kraken rear cap has Talon FX branding, a flat terminal extension and both route anchors',async()=>{
+ const {library}=await import('../dist/library.js');
+ for(const model of ['44','60']){
+  const id='catalog-kraken-x'+model,svg=renderComponentArt(library[id],id);
+  assert.match(svg,/data-art-feature="kraken-terminal-flat"/);
+  assert.match(svg,/TALON<\/tspan><tspan[^>]*> FX/);
+  assert.ok(svg.includes('KRAKEN X'+model));
+  for(const port of library[id].ports)assert.ok(svg.includes(`data-art-port="${port.id}" transform="translate(${port.x} ${port.y})`));
+ }
+});
