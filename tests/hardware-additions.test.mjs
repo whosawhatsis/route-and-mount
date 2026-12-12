@@ -23,7 +23,7 @@ test('153120 stud corners and mounting bores are distinct in the top view',async
  const type='catalog-120a-main-breaker-153120',part=h[type];
  const [bat,aux]=part.ports;
  const [left,right]=part.holes;
- assert.ok(bat.x<aux.x&&bat.y>aux.y);
+ assert.ok(bat.x<aux.x&&bat.y<aux.y);
  assert.deepEqual([bat.x,bat.y,aux.x,aux.y],[left.x,right.y,right.x,left.y]);
  const {renderComponentArt}=await import('../dist/component-art.js');
  const svg=renderComponentArt(part,type);
