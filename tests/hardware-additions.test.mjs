@@ -30,3 +30,21 @@ test('153120 stud corners and mounting bores are distinct in the top view',async
  for(const feature of ['trip-button','reset-lever','terminal-cover'])assert.ok(svg.includes('data-art-feature="'+feature+'"'));
  for(const port of part.ports)assert.ok(svg.includes(`data-art-port="${port.id}" transform="translate(${port.x} ${port.y})`));
 });
+
+test('SW-005 exposes the CAD jack layout and the paired DC supply',async()=>{
+ const {library}=await import('../dist/library.js');
+ const {renderComponentArt}=await import('../dist/component-art.js');
+ const type='brainboxes-sw-005',part=library[type];
+ const ethernet=part.ports.filter(p=>p.kind==='ethernet');
+ assert.deepEqual(ethernet.map(p=>[p.id,p.dy]),[
+  ['eth1',-1],['eth2',-1],['eth3',1],['eth4',1],['eth5',1]
+ ]);
+ assert.deepEqual(part.connectionClasses[0].ports,ethernet.map(p=>p.id));
+ const power=part.ports.find(p=>p.kind==='power');
+ assert.deepEqual(part.electrical,{voltageMin:5,voltageMax:30});
+ assert.equal(power.conductors,2);
+ assert.deepEqual(power.pins.map(p=>p.label),['+V','−V']);
+ assert.equal(part.holes.length,4);
+ const svg=renderComponentArt(part,type);
+ for(const port of part.ports)assert.ok(svg.includes(`data-art-port="${port.id}"`));
+});
