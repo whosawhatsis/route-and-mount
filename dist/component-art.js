@@ -118,9 +118,9 @@ function optifuse153Art(def,angle){
   svg+=circle(hole.x,hole.y,hole.d/2+1.35,'#191d20')+circle(hole.x,hole.y,hole.d/2,'#10161c');
  }
  svg+=r(x-6.5,3,13,h-6,'#16191b',5.5)+r(x-5.1,5.2,10.2,h-10.4,'#4a4e50',4.5);
- svg+=`<g data-art-feature="reset-lever" transform="translate(${x+6.7} ${h*.92}) rotate(-135)">${r(-3.2,-3.8,6.4,16,'#97721d',1.8)}
+ svg+=`<g data-art-feature="reset-lever" transform="translate(${x-3} ${h*.235}) rotate(-42)">${r(-3.2,-3.8,6.4,16,'#97721d',1.8)}
  ${r(-2.7,-3.4,5.4,14.5,'#e2b941',1.5)}${r(-1.75,1,3.5,7,'#9e7925',.7)}</g>`;
- svg+=`<g data-art-feature="trip-button" transform="translate(${x} ${h*.235})">${r(-4.1,-4.15,8.2,8.3,'#17191b',3)}
+ svg+=`<g data-art-feature="trip-button" transform="translate(${x} ${h*.765})">${r(-4.1,-4.15,8.2,8.3,'#17191b',3)}
  ${r(-3.3,-3.75,6.6,7.5,'#a62823',2.8)}${r(-2.6,-3.2,5.2,5.8,'#d85249',2.2)}</g>`;
  for(const p of def.ports){
   const bootX=p.id==='in'?5.2:-5.2;
