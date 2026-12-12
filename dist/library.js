@@ -41,7 +41,7 @@ for(const item of officialInventory){
  library[key]={...model,...item,geometrySource:model.source,short:known?.short,name:item.name,catalog:true,verifiedEnvelope:['pdh','sparkmax'].includes(key),accuracy:['pdh','sparkmax'].includes(key)?model.accuracy:/^Systemcore [24] GB$/.test(item.name)?'Provisional envelope · schematic ports':'Placeholder envelope · schematic ports'};
 }
 import {vendorFootprints} from './vendor-footprints.js?v=12';
-import {revFootprints} from './rev-footprints.js?v=12';
+import {revFootprints} from './rev-footprints.js?v=13';
 import {radioFootprints,portCorrections} from './radio-footprints.js?v=12';
 for(const[key,fp]of Object.entries({...vendorFootprints,...revFootprints,...radioFootprints})){
  if(!library[key])continue;const prior=library[key],retiredPorts=prior.ports.filter(p=>!fp.ports.some(n=>n.id===p.id)).map(p=>({...p,x:p.x*fp.w/prior.w,y:p.y*fp.h/prior.h,label:'Obsolete schematic anchor: '+p.label,unresolved:true}));library[key]={...prior,...fp,retiredPorts,source:prior.source,geometrySource:fp.cadSource,provenance:fp.provenance||fp.geometryNote};
@@ -152,6 +152,16 @@ for(const id of [
  'catalog-sb50-sb120-adapter', 'catalog-systemcore-power-input-cable', 'catalog-om5p-ac-radio',
  'catalog-om5p-an-radio', 'catalog-spike-h-bridge-relay', 'exit',
 ])Object.assign(library[id],{legacyOnly:true,retiredFromCatalog:true});
+// Offer one placement model while retaining the original variant IDs for existing layouts.
+const mainBreakerType='catalog-120a-main-breaker-153120';
+const mainBreakerVariants=Object.entries(library).filter(([id])=>id==='breaker'||id.startsWith('catalog-120a-main-breaker-'));
+const mainBreaker=library[mainBreakerType];
+mainBreaker.short='120 A Main Breaker';
+mainBreaker.partNumbers=mainBreakerVariants.map(([,variant])=>variant.partNumbers).join(', ');
+mainBreaker.geometryNote+=' This catalog entry uses the OptiFuse 153120 footprint; verify mounting and studs against the breaker you own.';
+for(const [id,variant] of mainBreakerVariants){
+ if(id!==mainBreakerType)Object.assign(variant,{legacyOnly:true,retiredFromCatalog:true});
+}
 export function definition(p){
  const d=p.type==='connector-bank'?{...library[p.type],...bankDefinition(p)}:rawDefinition(p,library),w=p.w??d.w,h=p.h??d.h,custom=w!==d.w||h!==d.h,back=p.side==='back',fx=x=>back?w-x*w/d.w:x*w/d.w;
  return{...d,w,h,verifiedEnvelope:d.verifiedEnvelope&&!custom,verifiedPorts:d.verifiedPorts&&!custom,accuracy:custom?'Custom scaled envelope · connector positions scaled':d.accuracy,outline:d.outline?.map(([x,y])=>[fx(x),y*h/d.h]),bodyOutline:d.bodyOutline?.map(([x,y])=>[fx(x),y*h/d.h]),holes:d.holes?.map(t=>({...t,x:fx(t.x),y:t.y*h/d.h})),ports:[...d.ports,...(d.retiredPorts||[]).filter(t=>p.legacyPortIds?.includes(t.id))].map(t=>{if(p.type==='breaker'&&['in-is-line','out-is-line'].includes(p.breakerTerminals)&&['in','out'].includes(t.id)){const input=(t.id==='in')===(p.breakerTerminals==='in-is-line');t={...t,role:input?'input':'output',label:input?'BAT / LINE · battery input (user assigned)':'AUX / LOAD · distribution output (user assigned)'};}return({...t,x:fx(t.x),y:t.y*h/d.h,dx:back?-(t.dx||0):t.dx||0,dy:t.dy||0,pins:t.pins?.map(pin=>({...pin,x:fx(pin.x),y:pin.y*h/d.h}))});})};
@@ -162,7 +172,7 @@ export function demo(){
  for(const b of d.boards)b.thickness=3.2;
  for(const p of d.parts){p.side='front';if(p.type==='breaker')p.type='catalog-120a-main-breaker-153120';}
  for(const w of d.wires){w.points=w.points.map(([x,y])=>({type:'waypoint',x,y}));w.breaks=[];}
- const power=d.wires[0];power.from.port='ch20';power.breakerAmps=10;power.to.port='bridge';power.points=[[278,45],[420,45],[420,200],[615,200],[615,40],[581,40]].map(([x,y])=>({type:'waypoint',x,y}));power.breaks=[3];
+ const power=d.wires[0];power.from.port='ch20';power.breakerAmps=10;power.to.port='bridge';power.points=[[280,230],[420,230],[420,200],[615,200],[615,40],[581,40]].map(([x,y])=>({type:'waypoint',x,y}));power.breaks=[3];
  const can=d.wires[1];can.points[0]={type:'via',board:'board-control',x:75,y:45,diameter:12};can.points[2]={type:'via',board:'board-main',x:390,y:240,diameter:12};can.breaks=[1];
  const network=d.wires[2];network.points[1]={type:'via',board:'board-control',x:210,y:190,diameter:14};d.parts.find(p=>p.id==='radio-1').side='back';
  return d;

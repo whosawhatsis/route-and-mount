@@ -8,7 +8,9 @@ test('REV CAD envelopes include modeled terminal and wire protrusions',()=>{
  near(revFootprints['catalog-spark-lite'].w,68.125);near(revFootprints['catalog-spark-lite'].h,38.1);
 });
 test('PDH mounting grid and actual distinct channel positions are retained',()=>{
- const d=revFootprints.pdh;assert.equal(d.holes.length,4);near(d.holes[2].x-d.holes[0].x,215.9);near(d.holes[1].y-d.holes[0].y,101.6);
+ const d=revFootprints.pdh;assert.equal(d.holes.length,4);near(d.holes[2].x-d.holes[0].x,215.9);near(Math.abs(d.holes[1].y-d.holes[0].y),101.6);
+ assert.equal(d.ports.find(p=>p.id==='ch0').y,d.h);
+ assert.equal(d.ports.find(p=>p.id==='ch19').y,0);
  for(let i=0;i<24;i++)assert.ok(d.ports.some(p=>p.id==='ch'+i));
  assert.equal(d.ports.filter(p=>p.id.startsWith('can')).length,2);
  assert.equal(new Set(d.ports.map(p=>`${p.x},${p.y}`)).size,d.ports.length);

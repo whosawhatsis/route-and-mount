@@ -35,3 +35,7 @@ Instance matrices and transformed solid bounds: [rev-flex-placement-summary.json
 
 - Isolated REV-11-2159 SHAPE_REPRESENTATION#257745 from official NEO Vortex+SPARK Flex STEP. Applied all ITEM_DEFINED_TRANSFORMATION parent/child AXIS2_PLACEMENT matrices recursively. Source inches; plan=(X,Z)×25.4 with origin(-30,-25.4)mm. Circular housing edge radius30mm corrects vertex-only bounding underestimation; full rigid grommet reachesX35.91mm. Rigid conservative clearance envelope65.91×50.8 excludes motor and long flexible wires. Power wire-axis CYLINDRICAL_SURFACE originsX28.3417,Y8.85,Z±4.5mm; CAN grommet solid139142 exitX35.91 with two pair centersZ±1.625mm. USB solid128835 matingface projected through instance matrix; data TFM-105 matingface transformed with outward projection(.819152,.573576). Six source case cylinders radius2.0193mm on50.8mm bolt circle are #10-32 threaded mounting holes, not plate clearance drill sizes. Docking ports normal to board plane are not external wire tails. Official wire lengths45cm are routing stock, not footprint geometry.
 - SHA256: `f8a9c317ab5ecb0e807af9b0e4f5066063baf8b05ff7381e07260f9429aa180b`
+
+## PDH installed top-face orientation
+
+The application reflects the original PDH CAD plotting datum across the long centerline, with the battery end still on the right. The port IDs stay fixed, and connector centers, entry normals, pin coordinates, and mounting holes follow that orientation. The artwork service panel follows the same top-face orientation.

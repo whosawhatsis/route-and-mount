@@ -101,7 +101,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const input=new Element();input.type='number';input.dataset.field='breakerAmps';input.value='30';for(const fn of get('#inspector').listeners.change||[])fn({target:input});
  const changed=await window.FIRSTWiring.execute('wiring_get_project'),wire=(changed.project||changed).wires.find(w=>w.id===created.id);assert.equal(wire.awg,'14');assert.equal(wire.breakerAmps,30);
  assert.match(get('#inspector').innerHTML,/value="16"[^>]*disabled/);assert.match(get('#canvas').innerHTML,/30A/);
- assert.match(get('#canvas').innerHTML,/data-port="ch0"[^]*?translate\(19\.375 31\)[^]*?30A/);
+ assert.match(get('#canvas').innerHTML,/data-port="ch0"[^]*?translate\(19\.375 81\.7252\)[^]*?30A/);
  get('#appearance').value='boxes';
  for(const fn of get('#appearance').listeners.change||[])fn();
  const fuseBoxes=['ch20','ch21','ch22','ch23'].map(port=>{
@@ -271,13 +271,14 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
 
  // A generated elbow and its neighboring saved corner must move the same vertical run.
  const fixture=await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[
-  {op:'add_part',id:'corner-switch',type:'ethernet-switch',board:source.board,x:40,y:150,angle:270},
-  {op:'add_part',id:'corner-motor',type:'sparkmax',board:source.board,x:400,y:282.75},
+  {op:'add_board',id:'isolated-corner-board',x:5000,y:0,width:500,height:400},
+  {op:'add_part',id:'corner-switch',type:'ethernet-switch',board:'isolated-corner-board',x:40,y:150,angle:270},
+  {op:'add_part',id:'corner-motor',type:'sparkmax',board:'isolated-corner-board',x:400,y:282.75},
   {op:'connect',connection:{name:'Corner grab fixture',from:{part:'corner-switch',port:'power'},to:{part:'corner-motor',port:'power'},kind:'power'}}
  ]});
  const cornerWire=(fixture.project||fixture).wires.find(w=>w.name==='Corner grab fixture');
  await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[
-  {op:'update_wire',id:cornerWire.id,points:[{type:'waypoint',x:200,y:300}]}
+  {op:'update_wire',id:cornerWire.id,points:[{type:'waypoint',x:5200,y:300}]}
  ]});
  selectWire.dataset.chooseWire=cornerWire.id;
  for(const fn of get('document').listeners.click||[])await fn({target:selectWire});
