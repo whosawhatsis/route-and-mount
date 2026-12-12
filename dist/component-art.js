@@ -109,20 +109,30 @@ function batteryConnectorArt(def,type,angle){
 }
 function optifuse153Art(def,angle){
  const {w,h}=def,x=w/2,y=h/2;
- let svg=r(0,0,w,h,'#24282a',4)+r(1.1,1.1,w-2.2,h-2.2,'#383c3f',3);
- svg+=r(w*.23,0,w*.54,h,'#171a1c',3)+r(w*.24,1,w*.52,h-2,'#303437',2.5);
- for(const dx of [-w*.21,w*.21])for(const dy of [-h*.42,h*.42]){
-  svg+=circle(x+dx,y+dy,1.7,'#24272a')+circle(x+dx,y+dy,.65,'#5b5d5e');
+ let svg=r(0,0,w,h,'#1d2022',4.5)+r(1.1,1.1,w-2.2,h-2.2,'#34383a',3.7);
+ svg+=r(w*.245,0,w*.51,h,'#15181a',4)+r(w*.258,1,w*.484,h-2,'#3b3e40',3.3);
+ for(const dx of [-w*.207,w*.207])for(const dy of [-h*.412,h*.412]){
+  svg+=circle(x+dx,y+dy,2.6,'#1c1f21')+circle(x+dx,y+dy,1.85,'#505457')+circle(x+dx-.54,y+dy-.54,.68,'#666a6b');
  }
- svg+=r(x-w*.095,h*.055,w*.19,h*.89,'#111416',5);
- svg+=r(x-w*.075,h*.075,w*.15,h*.85,'#45494b',4);
- svg+=r(x-w*.042,h*.115,w*.084,h*.17,'#9e302d',2);
+ for(const hole of def.holes||[]){
+  svg+=circle(hole.x,hole.y,hole.d/2+1.35,'#191d20')+circle(hole.x,hole.y,hole.d/2,'#10161c');
+ }
+ svg+=r(x-6.5,3,13,h-6,'#16191b',5.5)+r(x-5.1,5.2,10.2,h-10.4,'#4a4e50',4.5);
+ svg+=`<g data-art-feature="reset-lever" transform="translate(${x-1.5} ${h*.29}) rotate(-42)">${r(-3.2,-3.8,6.4,16,'#97721d',1.8)}
+ ${r(-2.7,-3.4,5.4,14.5,'#e2b941',1.5)}${r(-1.75,1,3.5,7,'#9e7925',.7)}</g>`;
+ svg+=`<g data-art-feature="trip-button">${r(x-4.1,h*.67,8.2,8.3,'#17191b',3)}
+ ${r(x-3.3,h*.681,6.6,7.5,'#a62823',2.8)}${r(x-2.6,h*.691,5.2,5.8,'#d85249',2.2)}</g>`;
  for(const p of def.ports){
-  svg+=portArt(p,circle(0,0,h*.16,'#222628')+circle(0,0,h*.125,'#65696a')+
-   '<path d="M-3.8 0 -1.9 -3.3 1.9 -3.3 3.8 0 1.9 3.3 -1.9 3.3Z" fill="#b4afa1"/>'+circle(0,0,1.3,'#58544c'));
-  svg+=label(p.x,p.y+(p.id==='in'?10:-10),p.id==='in'?'BAT':'AUX',2.7,angle);
+  const bootX=p.id==='in'?5.2:-5.2;
+  svg+=portArt(p,`<g data-art-feature="terminal-cover">${r(-7,-8.1,14,16.2,'#1d2022',2)}
+   ${circle(bootX,5.8,3.4,'#181b1d')}${circle(bootX,5.8,2.65,'#313639')}</g>`+
+   r(-5.1,-5.05,10.2,10.1,'#80878a',.9)+
+   '<path d="M-4.1 0 -2.05 -3.55 2.05 -3.55 4.1 0 2.05 3.55 -2.05 3.55Z" fill="#cbc8be"/>'+
+   circle(0,0,2.2,'#868a88')+circle(-.35,-.35,1.48,'#bfc0ba'));
+  svg+=label(p.x,p.y+(p.id==='in'?-10:10),p.id==='in'?'BAT':'AUX',2.7,angle,'#d7d6c4');
  }
- svg+=label(x+w*.158,y,'120 A',3.5,angle,'#e6dfbd');
+ svg+=label(x+w*.163,y-2.6,'120 A',3.7,angle,'#e6dfbd');
+ svg+=label(x+w*.163,y+3.1,'BREAKER',2.1,angle,'#b8b29a');
  return art('optifuse-153-main-breaker',svg);
 }
 function mainBreakerArt(def,type,angle){
