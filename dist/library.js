@@ -41,7 +41,7 @@ for(const item of officialInventory){
  library[key]={...model,...item,geometrySource:model.source,short:known?.short,name:item.name,catalog:true,verifiedEnvelope:['pdh','sparkmax'].includes(key),accuracy:['pdh','sparkmax'].includes(key)?model.accuracy:/^Systemcore [24] GB$/.test(item.name)?'Provisional envelope · schematic ports':'Placeholder envelope · schematic ports'};
 }
 import {vendorFootprints} from './vendor-footprints.js?v=12';
-import {revFootprints} from './rev-footprints.js?v=13';
+import {revFootprints} from './rev-footprints.js?v=14';
 import {radioFootprints,portCorrections} from './radio-footprints.js?v=12';
 for(const[key,fp]of Object.entries({...vendorFootprints,...revFootprints,...radioFootprints})){
  if(!library[key])continue;const prior=library[key],retiredPorts=prior.ports.filter(p=>!fp.ports.some(n=>n.id===p.id)).map(p=>({...p,x:p.x*fp.w/prior.w,y:p.y*fp.h/prior.h,label:'Obsolete schematic anchor: '+p.label,unresolved:true}));library[key]={...prior,...fp,retiredPorts,source:prior.source,geometrySource:fp.cadSource,provenance:fp.provenance||fp.geometryNote};

@@ -53,8 +53,8 @@ test('hardware-specific art aligns protection and jacks with the footprint', asy
  const pdh=renderComponentArt(library.pdh,'pdh',90);
  assert.equal((pdh.match(/data-protection-slot="breaker"/g)||[]).length,20);
  assert.equal((pdh.match(/data-protection-slot="fuse"/g)||[]).length,4);
- assert.match(pdh,/data-art-port="ch0" transform="translate\(19\.375 112\.7252\) rotate\(180\)"/);
- assert.match(pdh,/data-art-port="ch19"[^>]*rotate\(0\)/);
+ assert.match(pdh,/data-art-port="ch10" transform="translate\(19\.375 112\.7252\) rotate\(180\)"/);
+ assert.match(pdh,/data-art-port="ch9"[^>]*rotate\(0\)/);
  assert.match(pdh,/data-art-feature="voltage-display".*rotate\(-90 /);
  for(const type of ['limelight4','limelight3','limelight3g','limelight3a','swyft-cannect-inject-v2','swyft-cannect-direct-v2']){
   const svg=renderComponentArt(library[type],type);
