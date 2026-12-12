@@ -58,7 +58,7 @@ export function applyProjectActions(input,library,actions){
 
 export function describeLibrary(library,query=''){
  if(typeof query!=='string'||query.length>200)throw Error('query must be a string of at most 200 characters.');
- return Object.entries(library).filter(([id,d])=>`${id} ${d.name} ${d.maker} ${d.category}`.toLowerCase().includes(query.toLowerCase())).map(([id,d])=>({id,name:d.name,maker:d.maker,width:d.w,height:d.h,accuracy:d.accuracy,can:canCapabilities(d,id),source:d.source,powerGuidance:d.powerGuidance,ports:d.ports.map(t=>({id:t.id,label:t.label,kind:t.kind,x:t.x,y:t.y,connector:t.connector,protocol:t.protocol,carries:t.carries})),classes:connectionClasses(d)}));
+ return Object.entries(library).filter(([id,d])=>!d.legacyOnly&&`${id} ${d.name} ${d.maker} ${d.category}`.toLowerCase().includes(query.toLowerCase())).map(([id,d])=>({id,name:d.name,maker:d.maker,width:d.w,height:d.h,accuracy:d.accuracy,can:canCapabilities(d,id),source:d.source,powerGuidance:d.powerGuidance,ports:d.ports.map(t=>({id:t.id,label:t.label,kind:t.kind,x:t.x,y:t.y,connector:t.connector,protocol:t.protocol,carries:t.carries})),classes:connectionClasses(d)}));
 }
 
 export function registerAgentTools(api){

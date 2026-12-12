@@ -27,14 +27,14 @@ import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=51';
 import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts,matingPose,renderTrunkLabelSVG,trunkLabelAnchor,trunkLabelPlacement} from './harness-ui.js?v=57';
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
 import {prepopulatePower} from './power-policies.js?v=12';
-import {library,kinds,demo,definition} from './library.js?v=54';
+import {library,kinds,demo,definition} from './library.js?v=55';
 import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=53';
 import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=44';
 import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogonal.js?v=54';
-import {renderComponentArt,renderFixedJumper,distributionProtectionArt} from './component-art.js?v=42';
+import {renderComponentArt,renderFixedJumper,distributionProtectionArt} from './component-art.js?v=43';
 import {makeExample} from './examples.js?v=13';
 import {reassignClassOutputs,portsCompatible} from './connections.js?v=54';
-import {registerAgentTools} from './agent-control.js?v=54';
+import {registerAgentTools} from './agent-control.js?v=55';
 import {parseSVG} from './import-svg.js?v=12';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),id=()=>crypto.randomUUID();
 let project=validateProject(demo(),library),selected=null,tool='select',placing=null,draft=null,drag=null,view=[-65,-65,892,587],history=[],future=[],tab='parts',units=localStorage.getItem('fw-units')||'in',layer='both',viaMode=false,reconnecting=null,pickupRollback=null,saveTimer,wireSection='from',wireBundles=[],routingBundles=[],routingReferences=[],sharedBendRadii=new Map(),lastRoutePointTap=null,lastBundleTap=null,lastWireTap=null;
@@ -768,7 +768,7 @@ function openReplacePart(part){
  const oldDef=definition(part),dialog=$('#replace-dialog'),list=$('#replace-options');
  $('#replace-title').textContent='Replace '+part.name;
  list.replaceChildren();
- const candidates=Object.entries(library).filter(([type])=>type!==part.type&&type!=='connector-bank')
+ const candidates=Object.entries(library).filter(([type,def])=>type!==part.type&&!def.legacyOnly&&type!=='connector-bank')
   .map(([type,def])=>({type,def,ports:replacementPorts(project,part,oldDef,def)})).filter(c=>c.ports)
   .sort((a,b)=>Number(b.def.category===oldDef.category)-Number(a.def.category===oldDef.category)||a.def.name.localeCompare(b.def.name));
  for(const {type,def,ports} of candidates){
