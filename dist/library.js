@@ -117,6 +117,21 @@ for(const [model,width] of [[44,47.4],[60,63.5]]){
   ports:[rearPort('power','12 V power input','power',12,[13.7,-13.7],['+','−'],'input'),
    rearPort('can','CAN H/L','can',17,[-6.2,6.2],['H','L'],'bidirectional')]});
 }
+for(const [id,part] of Object.entries(library)){
+ const kraken=/^catalog-kraken-x(?:44|60)$/.test(id);
+ const round=(part.category==='Motors'&&!/linear-actuator/.test(id))||/talon-fx-integral-controller|venom-integral-controller/.test(id);
+ if(!kraken&&!round)continue;
+ const {w,h}=part,x=w/2,y=h/2;
+ const radius=kraken?Math.min(w*(id.endsWith('44')?44/47.4:60/63.5),h*.86)/2:Math.min(w,h)*.49;
+ const angle=kraken?Math.atan2(.82,-.57):0;
+ const arc=2*Math.PI-(kraken?2*(angle-Math.PI/2):0);
+ part.outline=Array.from({length:64},(_,i)=>{
+  const a=angle+arc*i/(kraken?63:64);
+  return [x+radius*Math.cos(a),y+radius*Math.sin(a)];
+ });
+ if(kraken)part.outline.push([x+radius*.25,y+radius*1.115],[x-radius*.25,y+radius*1.115]);
+ part.motorRear=kraken?'kraken':'round';
+}
 for(const [model,awg,w,h,pitch,source] of [
  ['SB50','6',48,36.6,19.05,'https://www.connex-electronics.com/html/products/anderson/pdfs/992.pdf'],
  ['SB120','4',63.5,46.4,25.4,'https://www.andersonpower.com/content/dam/ideal-anderson-power-dotcom/product-assets/default/data-sheets/ds-sb120.pdf']

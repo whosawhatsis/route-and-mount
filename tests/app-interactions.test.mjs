@@ -134,6 +134,25 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  get('#appearance').value='illustrated';
  for(const fn of get('#appearance').listeners.change||[])fn();
 
+ const krakens=['outline-a','outline-b'];
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:krakens.map((id,i)=>({
+  op:'add_part',id,type:'catalog-kraken-x44',board:source.board,x:800,y:100+55*i
+ }))});
+ const motorPath=()=>get('#canvas').innerHTML.split('data-part="outline-a"')[1].match(/class="part-body" d="([^"]+)"/)[1];
+ const motorOverlap=async()=>(await window.FIRSTWiring.execute('wiring_get_project')).issues
+  .some(issue=>krakens.every(id=>issue.ids.includes(id))&&issue.message.includes('overlaps'));
+ const illustratedPath=motorPath();
+ get('#appearance').value='boxes';
+ for(const fn of get('#appearance').listeners.change||[])fn();
+ assert.equal(motorPath(),illustratedPath);
+ assert.equal(await motorOverlap(),false,'the old rectangular envelopes overlap, but the rear outlines clear');
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[{op:'move_part',id:'outline-b',y:125}]});
+ assert.equal(await motorOverlap(),true,'intersecting rear outlines still trigger a warning');
+ pressKey('z',{metaKey:true});
+ pressKey('z',{metaKey:true});
+ get('#appearance').value='illustrated';
+ for(const fn of get('#appearance').listeners.change||[])fn();
+
  const current=(changed.project||changed),network=current.wires.find(w=>w.kind==='ethernet'),radio=current.parts.find(p=>p.type==='radio'),{definition}=await import('../dist/library.js?v=12'),spare=definition(radio).ports.find(p=>p.kind==='ethernet'&&!current.wires.some(w=>[w.from,w.to].some(e=>e.part===radio.id&&e.port===p.id)));
  assert.ok(spare);const start=new Element();start.dataset={part:radio.id,port:spare.id};for(const fn of get('#canvas').listeners.pointerdown||[])fn({...event,target:start});
  const target=new Element();target.dataset={part:network.from.part,port:network.from.port};for(const fn of get('#canvas').listeners.pointerdown||[])fn({...event,target});

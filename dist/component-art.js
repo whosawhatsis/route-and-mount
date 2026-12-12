@@ -223,19 +223,10 @@ function cannectArt(def,type,angle){
  return art(type,svg);
 }
 // Family drawings describe the device type when a manufacturer-specific drawing is unavailable.
-const krakenModel=type=>/^catalog-kraken-x(?:44|60)$/.test(type);
-function krakenRadius(def,type){
- return Math.min(def.w*(type.endsWith('44')?44/47.4:60/63.5),def.h*.86)/2;
-}
-export function krakenRearOutline(def,type){
- const x=def.w/2,y=def.h/2,radius=krakenRadius(def,type);
- return `M ${x-radius*.57} ${y+radius*.82}
- A ${radius} ${radius} 0 1 1 ${x+radius*.57} ${y+radius*.82}
- L ${x+radius*.25} ${y+radius*1.115} H ${x-radius*.25} Z`;
-}
+const motorOutline=def=>'M'+def.outline.map(point=>point.join(',')).join('L')+'Z';
 function krakenRearArt(def,type,angle){
- const x=def.w/2,y=def.h/2,radius=krakenRadius(def,type),s=radius/30;
- const outline=krakenRearOutline(def,type);
+ const x=def.w/2,y=def.h/2,radius=Math.min(def.w*(type.endsWith('44')?44/47.4:60/63.5),def.h*.86)/2,s=radius/30;
+ const outline=motorOutline(def);
  let face='';
  const vents=[[-13,-26,26],[-18,-22.7,36],[-21,-19.2,42],[-16,-15,32],[-17,-11.6,34]];
  for(const [left,top,width] of vents)face+=`<path d="M${left} ${top} h${width} l1.8 1.8 h${-width-3.6} Z" fill="#0e1011"/>`;
@@ -270,7 +261,7 @@ function motorRearArt(def,type,angle){
    svg+=`<path d="M${toX} ${toY} L${p.x} ${p.y}" stroke="${p.kind==='can'?'#86875d':'#573d3b'}" stroke-width="2.2"/>`;
   }
  }
- svg+=circle(x,y,radius,'#202529')+circle(x,y,radius*.94,'#6a7278')+circle(x,y,radius*.83,integrated?'#30353a':'#4b5359');
+ svg+=`<path data-art-feature="motor-outline" d="${motorOutline(def)}" fill="#202529"/>`+circle(x,y,radius*.94,'#6a7278')+circle(x,y,radius*.83,integrated?'#30353a':'#4b5359');
  for(let i=0;i<4;i++){
   const a=Math.PI*(.25+i*.5),sx=x+radius*.73*Math.cos(a),sy=y+radius*.73*Math.sin(a);
   svg+=circle(sx,sy,radius*.074,'#212529')+stripe(sx-radius*.045,sy-.25,radius*.09,'#85878a');
@@ -363,8 +354,8 @@ export function renderComponentArt(def,type='',angle=0){
  if(['breaker','catalog-120a-main-breaker-253120'].includes(type))return mainBreakerArt(def,type,angle);
  if(type==='brainboxes-sw-005')return brainboxesSwitchArt(def,angle);
  if(type==='pdh')return pdhArt(def,angle);
- if(krakenModel(type))return krakenRearArt(def,type,angle);
- if((def.category==='Motors'&&!/linear-actuator/.test(type))||/kraken|talon-fx-integral-controller|venom-integral-controller/.test(type))return motorRearArt(def,type,angle);
+ if(def.motorRear==='kraken')return krakenRearArt(def,type,angle);
+ if(def.motorRear==='round')return motorRearArt(def,type,angle);
  if(type==='rev-mini-power-module')return miniPowerArt(def,angle);
  if(type==='cancoder')return cancoderArt(def,angle);
  if(type==='radio'||type.includes('vh-109'))return radioArt(def,angle);
