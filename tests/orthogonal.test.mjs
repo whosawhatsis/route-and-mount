@@ -106,3 +106,32 @@ test('facing ports with a sub-grid offset get two stored corners and a full-radi
  assert.equal(plan.runs[0].controlPoints.length,4);
  assert.equal((plan.runs[0].path.match(/ A/g)||[]).length,2);
 });
+
+test('a 4 AWG breaker circuit can leave the same corner through either adjacent edge',async()=>{
+ const {library}=await import('../dist/library.js');
+ const p=project(),wire=p.wires[0];
+ p.parts[0]={...p.parts[0],type:'catalog-120a-main-breaker-153120',x:120,y:110};
+ p.parts[2].side='back';
+ Object.assign(wire,{awg:'4',construction:'single',from:{part:'a',port:'in'}});
+ const options={direct:true,bundle:false,grid:10,clearance:2};
+ const start=endpoint(p,library,wire.from).position;
+ const parts={...library,...lib};
+ for(const {x,y,direction} of [{x:20,y:90,direction:[-1,0]},{x:125,y:10,direction:[0,-1]}]){
+  Object.assign(p.parts[1],{x,y});
+  wire.to.port='right';
+  const {project:r,report}=autorouteProject(p,parts,options);
+  assert.deepEqual(report.failed,[]);
+  const w=r.wires[0],first=[w.points[0].x,w.points[0].y];
+  const a=endpoint(r,parts,w.from,first),b=endpoint(r,parts,w.to);
+  assert.deepEqual(a.direction,direction);
+  assert.ok(first.some((n,i)=>(n-start[i])*direction[i]>0));
+  assert.equal(routePlan(w,a.position,b.position,r.boards,'front','front',{
+   fromDirection:a.direction,toDirection:b.direction,grid:10
+  }).violations.length,0);
+ }
+ Object.assign(p.parts[2],{x:115,y:82,side:'front'});
+ const result=autorouteProject(p,parts,options);
+ assert.deepEqual(result.report.failed,[]);
+ const first=result.project.wires[0].points[0];
+ assert.deepEqual(endpoint(p,parts,wire.from,[first.x,first.y]).direction,[-1,0]);
+});

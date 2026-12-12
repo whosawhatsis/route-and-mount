@@ -5,7 +5,7 @@ import {replacementPorts,replacePart} from './replace-part.js?v=39';
 import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector,reshapeInlineConnector,changeBundlePointType,syncBundlePoints} from './inline-bundles.js?v=52';
 import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=51';
 import {minimumGauge,gaugeAllowed,selectFuse,protectionType,fuseAppearance} from './fuse-rules.js?v=12';
-import {moveWireEnd,relocateWireEnd,terminationError,endpointOccupants} from './endpoint-editing.js?v=54';
+import {moveWireEnd,relocateWireEnd,terminationError,endpointOccupants} from './endpoint-editing.js?v=55';
 import {conductorTrace,fanThroughInlineBank} from './conductor-geometry.js?v=50';
 import {moveCorner} from './corner-editing.js?v=35';
 import {buildCornerRoute,connectorLeadPreview,endpointEscape,nextCornerPath} from './corner-routing.js?v=37';
@@ -16,25 +16,25 @@ import {rotationRingRadius,rotationAtPointer,nextRotationSnap} from './rotation.
 import {attachPartToBoard} from './board-placement.js?v=23';
 import {collapseRouteLoops,materializeRouteRun,moveRouteWithParts,simplifyRoutePoints} from './route-editing.js?v=52';
 import {eraseRouteLoops,snapRouteCorner} from './route-loops.js';
-import {completeCopiedTrunks} from './board-duplication.js?v=26';
+import {completeCopiedTrunks} from './board-duplication.js?v=27';
 import {moveBoardWithRoutes,rotateBoardWithRoutes} from './board-routing.js?v=24';
 import {findWireBundles} from './wire-bundles.js?v=25';
 import {installModuleUI,renderExternalList} from './module-ui.js?v=25';
 import {canCapabilities,validateCANSettings,canIdIssues} from './can-devices.js?v=12';
 import {makeHarnessExample} from './harness-example.js?v=12';
 import {canUsePowerpole,circuitBreakouts,createTrunk,reorderTrunk,updateTrunkCircuits,detachTrunk,validateHarnesses} from './harness.js?v=51';
-import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=52';
+import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=53';
 import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts,matingPose,renderTrunkLabelSVG,trunkLabelAnchor,trunkLabelPlacement} from './harness-ui.js?v=57';
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
 import {prepopulatePower} from './power-policies.js?v=12';
-import {library,kinds,demo,definition} from './library.js?v=61';
+import {library,kinds,demo,definition} from './library.js?v=62';
 import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject as validateLayout} from './geometry.js?v=53';
 import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=44';
-import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogonal.js?v=55';
-import {renderComponentArt,renderFixedJumper,distributionProtectionArt,krakenRearOutline} from './component-art.js?v=50';
-import {makeExample} from './examples.js?v=14';
+import {nearestEdgeDirection,portExitDirections,autorouteProject,handRouteConflict} from './orthogonal.js?v=56';
+import {renderComponentArt,renderFixedJumper,distributionProtectionArt,krakenRearOutline} from './component-art.js?v=51';
+import {makeExample} from './examples.js?v=15';
 import {reassignClassOutputs,portsCompatible} from './connections.js?v=54';
-import {registerAgentTools} from './agent-control.js?v=56';
+import {registerAgentTools} from './agent-control.js?v=57';
 import {parseSVG} from './import-svg.js?v=12';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),id=()=>crypto.randomUUID();
 import {migratePdhChannelNumbering} from './rev-footprints.js?v=14';
@@ -68,7 +68,14 @@ function routeEditor(w,section=wireSection){
 }
 function clearRoute(w){w=w._owner||w;delete w.routing;delete w.routeFailed;delete w.routeDiagnostic;if(w.bankBreakout)delete w.bankBreakout.routing;if(w.harness){delete w.harness.fromRouting;delete w.harness.toRouting;}}
 function wirePoints(w,section=wireSection){w=routeEditor(w,section);return[portPosition(w.from),...w.points.map(n=>resolveNode(n,project.boards)),portPosition(w.to)];}
-function portDirection(end){const p=partBy(end.part),d=definition(p),t=d.ports.find(t=>t.id===end.port);return t?transform(nearestEdgeDirection(t,d),0,0,p.angle):[0,0];}
+function portDirection(end,toward){
+ const p=partBy(end.part),d=definition(p),t=d.ports.find(t=>t.id===end.port);
+ return t?transform(portExitDirections(t,d,p.angle,portPosition(end),toward)[0],0,0,p.angle):[0,0];
+}
+function wireDirection(w,end){
+ const from=end==='from',node=from?w.points[0]:w.points.at(-1);
+ return portDirection(w[end],node?resolveNode(node,project.boards):portPosition(w[from?'to':'from']));
+}
 function pending(w){return !portPosition(w.from)||!portPosition(w.to);}
 function inlineStations(w){
  const stations=new Map();
@@ -81,7 +88,7 @@ function inlineStations(w){
  }
  return stations;
 }
-function rawPlan(w,cornerRadii){if(w.routeFailed&&!w.points?.length&&!w.harness&&!w.bankBreakout)return{runs:[],segments:[],violations:[],spec:wireSpec(w),unknown:true,knownLength:0,unrouted:true};if(w.bankBreakout){const e=routeEditor(w);if(portPosition(e.from)&&portPosition(e.to)){const p=routePlan(e,portPosition(e.from),portPosition(e.to),project.boards,partBy(e.from.part).side||'front',partBy(e.to.part).side||'front',{fromDirection:portDirection(e.from),toDirection:portDirection(e.to),grid:Number($('#grid').value),cornerRadii});p.unknown=true;p.runs.forEach(r=>{r.fromEndpoint=e.from;r.toEndpoint=e.to;r.pointCount=e.points.length;});return p;}}if(w.harness&&!pending(w))return harnessRoutePlan(project,w,library,{cornerRadii,grid:Number($('#grid').value)});if(pending(w))return{runs:[],segments:[],violations:[],spec:wireSpec(w),unknown:true,knownLength:0,pending:true};return routePlan(w,portPosition(w.from),portPosition(w.to),project.boards,partBy(w.from.part).side||'front',partBy(w.to.part).side||'front',{fromDirection:portDirection(w.from),toDirection:portDirection(w.to),grid:Number($('#grid').value),cornerRadii,stations:inlineStations(w)});}
+function rawPlan(w,cornerRadii){if(w.routeFailed&&!w.points?.length&&!w.harness&&!w.bankBreakout)return{runs:[],segments:[],violations:[],spec:wireSpec(w),unknown:true,knownLength:0,unrouted:true};if(w.bankBreakout){const e=routeEditor(w);if(portPosition(e.from)&&portPosition(e.to)){const p=routePlan(e,portPosition(e.from),portPosition(e.to),project.boards,partBy(e.from.part).side||'front',partBy(e.to.part).side||'front',{fromDirection:wireDirection(e,'from'),toDirection:wireDirection(e,'to'),grid:Number($('#grid').value),cornerRadii});p.unknown=true;p.runs.forEach(r=>{r.fromEndpoint=e.from;r.toEndpoint=e.to;r.pointCount=e.points.length;});return p;}}if(w.harness&&!pending(w))return harnessRoutePlan(project,w,library,{cornerRadii,grid:Number($('#grid').value)});if(pending(w))return{runs:[],segments:[],violations:[],spec:wireSpec(w),unknown:true,knownLength:0,pending:true};return routePlan(w,portPosition(w.from),portPosition(w.to),project.boards,partBy(w.from.part).side||'front',partBy(w.to.part).side||'front',{fromDirection:wireDirection(w,'from'),toDirection:wireDirection(w,'to'),grid:Number($('#grid').value),cornerRadii,stations:inlineStations(w)});}
 function unbundledPlan(w){return rawPlan(w);}
 function plan(w){const original=unbundledPlan(w);if(!routingBundles.length||!original.runs.length)return original;let delta=0;const p={...original,runs:original.runs.map(run=>{const laneRadii=new Map(),controls=rectilinearLanes(w.id,run.controlPoints||run.points,routingBundles,{side:run.side,referenceRoutes:routingReferences,sharedRadii:sharedBendRadii.get(w.id),laneRadii,minimumRadius:original.spec.centerRadius});if(controls.length>1008)return run;const lane=run.controls?.some(c=>c.bankStation)?controls:eraseRouteLoops(controls.map(point=>({point})),{preserveStart:true,preserveEnd:true}).entries.map(e=>e.point);const curve=roundedRoute(lane,original.spec.centerRadius,{cornerRadii:laneRadii,side:run.side});delta+=curve.length-run.length;return{...run,...curve,laneControls:lane,controls:run.controls,controlPoints:run.controlPoints,sourceIndices:run.sourceIndices,routingWarnings:[...(run.routingWarnings||[]),...curve.violations.map(()=> 'Bundle needs more room for its minimum-radius rectilinear lane corners.')]};})};p.knownLength+=delta;p.violations=p.runs.flatMap(run=>run.violations);return p;}
 function lengthLabel(w){if(w.routeFailed&&!w.points?.length&&!w.harness&&!w.bankBreakout)return 'Unrouted · hand routing required';if(w.bankBreakout)return 'Copied breakout · new trunk required';if(pending(w))return 'Unassigned output · autoroute to assign';const p=plan(w);return (p.unknown?'Known runs: ':'Plan: ')+fmt(p.knownLength)+(p.unknown?' + unknown':'');}
@@ -391,7 +398,7 @@ function moveSharedCorner(gesture,pos){
   gesture.edits=gesture.entries.map(({w,run,controlIndex})=>{
    const edit=routeEditor(w,run.section||wireSection),index=materializeRouteRun(edit,run,controlIndex);
    const context={fromAnchor:portPosition(edit.from),toAnchor:portPosition(edit.to),
-    fromDirection:portDirection(edit.from),toDirection:portDirection(edit.to),minLead:wireSpec(w).centerRadius,grid:Number($('#grid').value)};
+    fromDirection:wireDirection(edit,'from'),toDirection:wireDirection(edit,'to'),minLead:wireSpec(w).centerRadius,grid:Number($('#grid').value)};
    return {w,edit,index,points:structuredClone(edit.points),breaks:[...edit.breaks],context};
   });
  }
@@ -430,8 +437,8 @@ function partMoveGesture(ids,corners,start){
   const plan=unbundledPlan(w);
   for(const [index,run] of plan.runs.entries()){
    const edit=routeEditor(w,run.section||wireSection);
-   const from=ids.includes(edit.from.part)&&run.startIndex===0?portDirection(edit.from):null;
-   const to=ids.includes(edit.to.part)&&run.endIndex===edit.points.length+1?portDirection(edit.to):null;
+   const from=ids.includes(edit.from.part)&&run.startIndex===0?wireDirection(edit,'from'):null;
+   const to=ids.includes(edit.to.part)&&run.endIndex===edit.points.length+1?wireDirection(edit,'to'):null;
    const selected=members.filter(c=>c.run===index).map(c=>c.index);
    if((from||to||selected.length)&&run.controls.length>2)
     routes.push({id:w.id,run,from,to,selected,radius:plan.spec.centerRadius});
@@ -568,7 +575,7 @@ function renderCanvas(alignment=null,exporting=false){
     const control=controls[i],point=control.point,index=control.sourceIndex===null?'':control.sourceIndex-1;
     if(edit.points[index]?.bundlePoint)continue;
     if(control.generated&&control.endpoint){
-     const dir=portDirection(edit[control.endpoint]);
+     const dir=wireDirection(edit,control.endpoint);
      if(Math.abs(dir[0]*dir[1])>1e-6){
       out+=`<rect class="escape-control" x="${point[0]-2.5}" y="${point[1]-2.5}" width="5" height="5"><title>Rotated connector adapter</title></rect>`;
       continue;
@@ -709,13 +716,14 @@ function startPort(part,port){placing=null;const p=partBy(part),t=definition(p).
   else status(retry?'Wire routed. Drag corners to adjust it.':'Wire end moved; fuse and route corners retained.');
  }catch(error){toast(error.message);}
  return;
-}if(!draft){draft={from:{part,port},kind:t.kind,construction:t.construction??(t.conductors===1?'single':t.conductors===3?'triple':undefined),awg:batteryConnectorGauges[p.type]||kinds[t.kind].awg,...(t.protocol==='cannect'?{cable:{protocol:'cannect'}}:{}),side:p.side||'front',posture:Math.abs(portDirection({part,port})[0])>.5?'vertical-first':'horizontal-first',points:[]};status(`Routing ${kinds[t.kind].label}: choose a destination port.`);}else{
+}if(!draft){draft={from:{part,port},kind:t.kind,construction:t.construction??(t.conductors===1?'single':t.conductors===3?'triple':undefined),awg:batteryConnectorGauges[p.type]||(t.cornerExit?'4':kinds[t.kind].awg),...(t.protocol==='cannect'?{cable:{protocol:'cannect'}}:{}),side:p.side||'front',posture:Math.abs(portDirection({part,port})[0])>.5?'vertical-first':'horizontal-first',points:[]};status(`Routing ${kinds[t.kind].label}: choose a destination port.`);}else{
  if(draft.from.part===part&&draft.from.port===port)return;
  const sourcePort=definition(partBy(draft.from.part)).ports.find(p=>p.id===draft.from.port);const error=terminationError(project,library,draft,'to',{part,port});if(error){toast(error);return;}
  const protectionError=manualFeedOutputError(draft.from,{part,port});if(protectionError){toast(protectionError);return;}
  const points=[...draft.points],auto=!points.length;
  if(!auto){
-  const destination={part,port},target=endpointEscape(portPosition(destination),portDirection(destination),Number($('#grid').value),{minRadius:wireSpec(draft).centerRadius}).gridJoin;
+  const destination={part,port},feed=batteryFeed(project,{from:draft.from,to:destination});
+  const target=endpointEscape(portPosition(destination),portDirection(destination,draftLastCorner()),Number($('#grid').value),{minRadius:wireSpec(feed?{...draft,awg:feed.awg}:draft).centerRadius}).gridJoin;
   const finish=nextCornerPath(draftLastCorner(),target,draft.posture,Number($('#grid').value));
   for(const [x,y] of [...finish.points.slice(1,-1),target])points.push({type:'waypoint',x,y});
  }
@@ -943,7 +951,7 @@ svg.addEventListener('pointerdown',event=>{
     const control=controls[i],index=control.sourceIndex-1;
     if(edit.points[index]?.bundlePoint||edit.points[index]?.locked||edit.points[index]?.generated)continue;
     if(control.generated&&control.endpoint){
-     const [dx,dy]=portDirection(edit[control.endpoint]);
+     const [dx,dy]=wireDirection(edit,control.endpoint);
      if(Math.abs(dx*dy)>1e-6)continue;
     }
     const distance=length([control.point,pos]);
@@ -1729,7 +1737,7 @@ function manualFeedOutputError(a,b){
 function finishManualWire(w,auto){
  applyBatteryFeed(project,w);
  if(!auto)collapseRouteLoops(w,portPosition(w.from),portPosition(w.to),project.boards);
- if(!auto&&!w.points.some(p=>p.type==='via')&&!w.breaks?.length){const r=buildCornerRoute(portPosition(w.from),portPosition(w.to),w.points.map(p=>[p.x,p.y]),{fromDirection:portDirection(w.from),toDirection:portDirection(w.to),grid:Number($('#grid').value),minRadius:wireSpec(w).centerRadius,pruneLoops:true});w.points=r.points.slice(1,-1).map(([x,y])=>({type:'waypoint',x,y}));}
+ if(!auto&&!w.points.some(p=>p.type==='via')&&!w.breaks?.length){const r=buildCornerRoute(portPosition(w.from),portPosition(w.to),w.points.map(p=>[p.x,p.y]),{fromDirection:wireDirection(w,'from'),toDirection:wireDirection(w,'to'),grid:Number($('#grid').value),minRadius:wireSpec(w).centerRadius,pruneLoops:true});w.points=r.points.slice(1,-1).map(([x,y])=>({type:'waypoint',x,y}));}
  const definitionAt=end=>definition(partBy(end.part));
  const branch=end=>connectionModel.connectionClasses(definitionAt(end)).some(c=>c.kind==='power'&&c.ports.includes(end.port));
  const role=end=>definitionAt(end).ports.find(p=>p.id===end.port)?.role;
@@ -2103,8 +2111,12 @@ function bundleInspector(bundle){
 function switchSettingsForm(part,def){if(part.type!=='ethernet-switch')return'';const c=def.switch;return`<h2>Switch configuration</h2><label class="field">Ethernet port count<input data-switch-field="portCount" type="number" min="2" max="32" step="1" value="${c.portCount}"></label><label class="field">Ethernet port edge<select data-switch-field="portEdge">${['top','bottom','left','right'].map(edge=>`<option ${edge===c.portEdge?'selected':''}>${edge}</option>`).join('')}</select></label><label class="field">Supply label<input data-switch-field="voltageLabel" maxlength="80" value="${esc(c.voltageLabel)}"></label><label class="field">Power connector type<input data-switch-field="powerConnector" maxlength="80" value="${esc(c.powerConnector)}"></label><p class="note">Set the body width and height above to match your switch. This is a configurable planning footprint; verify connector positions and supply specifications against your hardware.</p>`;}
 function equivalentPortFields(w){return['from','to'].map(end=>{const e=w[end];if(!e.port)return'';let options;try{options=equivalentPorts(project,library,e.part,e.port);}catch{return'';}if(options.length<2)return'';return`<label class="field">${end==='from'?'Source':'Destination'} equivalent port<select data-swap-end="${end}">${options.map(p=>`<option value="${esc(p.id)}" ${p.id===e.port?'selected':''}>${esc(p.label||p.id)}</option>`).join('')}</select></label>`;}).join('')+`<p class="note">Switching equivalent ports preserves all route corners. An occupied equivalent port exchanges the two connections.</p>`;}
 
-function draftPose(){return draft.trunk?matingPose(project,draft.from.part):{xy:portPosition(draft.from),dir:portDirection(draft.from)};}
-function draftFirstCorner(pos){const {xy:origin,dir:d}=draftPose(),radius=wireSpec(draft).centerRadius,lead=Math.max(radius,(pos[0]-origin[0])*d[0]+(pos[1]-origin[1])*d[1]);return endpointEscape(origin,d,Number($('#grid').value),{lead,minRadius:radius}).escape;}
+function draftPose(toward=draft.cursor){
+ if(draft.trunk)return matingPose(project,draft.from.part);
+ const point=draft.points[0];
+ return{xy:portPosition(draft.from),dir:portDirection(draft.from,point?resolveNode(point,project.boards):toward)};
+}
+function draftFirstCorner(pos){const {xy:origin,dir:d}=draftPose(pos),radius=wireSpec(draft).centerRadius,lead=Math.max(radius,(pos[0]-origin[0])*d[0]+(pos[1]-origin[1])*d[1]);return endpointEscape(origin,d,Number($('#grid').value),{lead,minRadius:radius}).escape;}
 function draftLastCorner(){if(draft.points.length)return resolveNode(draft.points.at(-1),project.boards);const {xy,dir}=draftPose();return endpointEscape(xy,dir,Number($('#grid').value),{minRadius:wireSpec(draft).centerRadius}).gridJoin;}
 function commitDraftCorner(pos){if(!draft.points.length){const p=draftFirstCorner(pos);draft.points.push({type:'waypoint',x:p[0],y:p[1]});return;}const path=nextCornerPath(draftLastCorner(),pos,draft.posture,Number($('#grid').value));if(draft.points.length+path.points.length>1000){toast('This route has reached its corner limit.');return;}for(const point of path.points.slice(1))draft.points.push({type:'waypoint',x:point[0],y:point[1]});}
 
@@ -2126,7 +2138,7 @@ function cornerSnapSegments({nodes,index,breaks,context}){
  }
  return segments;
 }
-function cornerContext(w){const e=routeEditor(w);return{fromAnchor:portPosition(e.from),toAnchor:portPosition(e.to),fromDirection:portDirection(e.from),toDirection:portDirection(e.to),minLead:wireSpec(w).centerRadius,grid:Number($('#grid').value),lockedIndices:[]};}
+function cornerContext(w){const e=routeEditor(w);return{fromAnchor:portPosition(e.from),toAnchor:portPosition(e.to),fromDirection:wireDirection(e,'from'),toDirection:wireDirection(e,'to'),minLead:wireSpec(w).centerRadius,grid:Number($('#grid').value),lockedIndices:[]};}
 function trunkCornerContext(t){const c=trunkRoute(project,t,{grid:Number($('#grid').value)}).controls;return{fromAnchor:c.filter(x=>x.endpoint==='from').at(-1)?.point,toAnchor:c.find(x=>x.endpoint==='to')?.point};}
 
 function breakerSettingsForm(part,def){return part.type==='breaker'?`<h2>Breaker terminal roles</h2>${selectField('Battery / LINE terminal','breakerTerminals',part.breakerTerminals||'unverified',[['unverified','Unverified — match the terminal markings'],['in-is-line','Terminal A is BAT / LINE'],['out-is-line','Terminal B is BAT / LINE']])}<p class="note">The exact CB185 case dimensions are modeled. Match BAT/LINE and AUX/LOAD markings on the physical breaker before assigning roles; the CAD orientation does not establish their identity.</p>`:'';}
