@@ -105,12 +105,17 @@ import {hardwareAdditions} from './hardware-additions.js?v=13';
 Object.assign(library,customParts);
 for(const [key,value] of Object.entries(hardwareAdditions))library[key]={...library[key],...value,geometrySource:value.geometrySource||value.source||library[key]?.geometrySource,source:library[key]?.catalog?library[key].source:value.source||library[key]?.source,name:library[key]?.catalog?library[key].name:value.name||library[key]?.name};
 for(const [model,width] of [[44,47.4],[60,63.5]]){
- const part=library['catalog-kraken-x'+model];
+ const part=library['catalog-kraken-x'+model],height=75,scale=model/60;
  const source=`https://docs.wcproducts.com/welcome/electronics/kraken-x${model}/kraken-x${model}-motor/overview-and-features/physical-specifications`;
- Object.assign(part,{category:'Motor control',w:width,h:75,color:'#d1a050',geometrySource:source,cadSource:source,
-  verifiedEnvelope:true,accuracy:'Vendor side envelope · schematic lead positions',
-  ports:[{...port('power','12 V power input',width*.3,75,'power'),role:'input',conductors:2},
-   {...port('can','CAN H/L',width*.7,75,'can'),role:'bidirectional',conductors:2}]});
+ const rearPort=(id,label,kind,offsetY,offsetX,labels,role)=>{
+  const x=width/2,y=height/2+offsetY*scale;
+  return {...port(id,label,x,y,kind),dx:0,dy:1,fixedExit:true,entryZ:1,hitRadius:1.6,role,conductors:2,connector:'ring terminal',
+   pins:labels.map((label,i)=>({label,x:x+offsetX[i]*scale,y}))};
+ };
+ Object.assign(part,{category:'Motor control',w:width,h:height,color:'#d1a050',geometrySource:source,cadSource:source,
+  verifiedEnvelope:true,accuracy:'Vendor envelope · rear terminal positions estimated from illustration',
+  ports:[rearPort('power','12 V power input','power',12,[13.7,-13.7],['+','−'],'input'),
+   rearPort('can','CAN H/L','can',17,[-6.2,6.2],['H','L'],'bidirectional')]});
 }
 for(const [model,awg,w,h,pitch,source] of [
  ['SB50','6',48,36.6,19.05,'https://www.connex-electronics.com/html/products/anderson/pdfs/992.pdf'],

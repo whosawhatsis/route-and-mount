@@ -95,3 +95,20 @@ test('Kraken rear cap has Talon FX branding, a flat terminal extension and both 
   for(const port of library[id].ports)assert.ok(svg.includes(`data-art-port="${port.id}" transform="translate(${port.x} ${port.y})`));
  }
 });
+
+test('Kraken routing starts at the rear terminal pair center and exits toward the flat',async()=>{
+ const {library}=await import('../dist/library.js');
+ const {endpoint}=await import('../dist/orthogonal.js');
+ for(const model of [44,60]){
+  const type='catalog-kraken-x'+model,def=library[type];
+  const project={boards:[{id:'board',x:10,y:20}],parts:[{id:'motor',type,board:'board',x:5,y:6,angle:0}]};
+  for(const p of def.ports){
+   const pose=endpoint(project,library,{part:'motor',port:p.id});
+   assert.deepEqual(pose.position,[p.x+15,p.y+26]);
+   assert.deepEqual(pose.direction,[0,1]);
+   assert.ok(p.y<def.h);
+   assert.ok(Math.abs((p.pins[0].x+p.pins[1].x)/2-p.x)<1e-9);
+   assert.ok(p.pins.every(pin=>pin.y===p.y));
+  }
+ }
+});

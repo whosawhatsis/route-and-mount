@@ -3,7 +3,7 @@ import {eraseRouteLoops} from './route-loops.js';
 import {directConnectorCorner,directConnectorStraight,endpointEscape} from './corner-routing.js?v=36';
 import {rawDefinition} from './custom-parts.js?v=12';
 import {bankDefinition} from './harness.js?v=49';
-import {harnessWirePieces} from './harness-routing.js?v=50';
+import {harnessWirePieces} from './harness-routing.js?v=52';
 import {bounds,contains,rectangle,transform} from './geometry.js?v=12';
 import {routePlan,roundedRoute,wireSpec} from './routing.js?v=42';
 const EPS=1e-7;
@@ -13,6 +13,7 @@ const add=(p,d,n)=>[p[0]+d[0]*n,p[1]+d[1]*n];
 const dist=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1]);
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
 export function nearestEdgeDirection(port,definition){
+ if(port.fixedExit)return norm([port.dx||0,port.dy||0]);
  const edges=[{d:[-1,0],n:Math.abs(port.x)},{d:[1,0],n:Math.abs(definition.w-port.x)},{d:[0,-1],n:Math.abs(port.y)},{d:[0,1],n:Math.abs(definition.h-port.y)}];
  const closest=Math.min(...edges.map(e=>e.n)),prior=norm([port.dx||0,port.dy||0]);
  return[...(edges.find(e=>Math.abs(e.n-closest)<EPS&&dot(e.d,prior)>1-EPS)||edges.find(e=>Math.abs(e.n-closest)<EPS)).d];
