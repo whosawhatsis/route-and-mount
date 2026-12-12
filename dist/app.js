@@ -27,18 +27,24 @@ import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=52';
 import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts,matingPose,renderTrunkLabelSVG,trunkLabelAnchor,trunkLabelPlacement} from './harness-ui.js?v=57';
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
 import {prepopulatePower} from './power-policies.js?v=12';
-import {library,kinds,demo,definition} from './library.js?v=58';
-import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject} from './geometry.js?v=53';
+import {library,kinds,demo,definition} from './library.js?v=59';
+import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject as validateLayout} from './geometry.js?v=53';
 import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=44';
 import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogonal.js?v=55';
-import {renderComponentArt,renderFixedJumper,distributionProtectionArt,krakenRearOutline} from './component-art.js?v=47';
+import {renderComponentArt,renderFixedJumper,distributionProtectionArt,krakenRearOutline} from './component-art.js?v=48';
 import {makeExample} from './examples.js?v=14';
 import {reassignClassOutputs,portsCompatible} from './connections.js?v=54';
 import {registerAgentTools} from './agent-control.js?v=56';
 import {parseSVG} from './import-svg.js?v=12';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),id=()=>crypto.randomUUID();
+import {migratePdhChannelNumbering} from './rev-footprints.js?v=14';
+function validateProject(data,parts){
+ const validated=validateLayout(data,parts);
+ validated.pdhChannelNumbering=1;
+ return validated;
+}
 let project=validateProject(demo(),library),selected=null,tool='select',placing=null,draft=null,drag=null,view=[-65,-65,892,587],history=[],future=[],tab='parts',units=localStorage.getItem('fw-units')||'in',layer='both',viaMode=false,reconnecting=null,pickupRollback=null,saveTimer,wireSection='from',wireBundles=[],routingBundles=[],routingReferences=[],sharedBendRadii=new Map(),lastRoutePointTap=null,lastBundleTap=null,lastWireTap=null;
-try{const saved=localStorage.getItem('fw-project');if(saved)project=validateProject(JSON.parse(saved),library);}catch{toast('Could not restore saved layout. Opening the example.');}
+try{const saved=localStorage.getItem('fw-project');if(saved)project=validateProject(migratePdhChannelNumbering(JSON.parse(saved)),library);}catch{toast('Could not restore saved layout. Opening the example.');}
 $('#units').value=units;
 const svg=$('#canvas'),factor=()=>units==='in'?25.4:1,fmt=n=>`${(n/factor()).toFixed(units==='in'?2:1)} ${units}`,inputNum=n=>(n/factor()).toFixed(3).replace(/\.?0+$/,''),snap=n=>$('#snap').checked?Math.round(n/Number($('#grid').value))*Number($('#grid').value):n;
 const boardBy=id=>project.boards.find(b=>b.id===id),partBy=id=>project.parts.find(p=>p.id===id),wireBy=id=>project.wires.find(w=>w.id===id);
@@ -1496,7 +1502,7 @@ function readProjectFile(text){
  if(new Blob([node.textContent]).size>projectFileLimit)throw Error('The embedded project exceeds 10 MB.');
  return JSON.parse(node.textContent);
 }
-$('#project-file').addEventListener('change',async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>100e6)throw Error('Choose a project file under 100 MB.');const text=await file.text(),isSVG=text.trimStart().startsWith('<');if(!isSVG&&file.size>projectFileLimit)throw Error('Choose a JSON file under 10 MB or an SVG under 100 MB.');const loaded=validateProject(readProjectFile(text),library);if(await confirmAction('Open this project and replace the current layout? You can undo this.')){snapshot();project=loaded;selected=null;setTool('select');update();fitView();toast('Project opened.');}}catch(error){toast(error.message);}event.target.value='';});
+$('#project-file').addEventListener('change',async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>100e6)throw Error('Choose a project file under 100 MB.');const text=await file.text(),isSVG=text.trimStart().startsWith('<');if(!isSVG&&file.size>projectFileLimit)throw Error('Choose a JSON file under 10 MB or an SVG under 100 MB.');const loaded=validateProject(migratePdhChannelNumbering(readProjectFile(text)),library);if(await confirmAction('Open this project and replace the current layout? You can undo this.')){snapshot();project=loaded;selected=null;setTool('select');update();fitView();toast('Project opened.');}}catch(error){toast(error.message);}event.target.value='';});
 document.addEventListener('keydown',event=>{if(event.target.closest('input,select,textarea,dialog'))return;const key=event.key.toLowerCase();if((event.metaKey||event.ctrlKey)&&key==='z'){event.preventDefault();event.shiftKey?redo():undo();return;}if(key===' '){
  if(event.target.dataset?.togglePanel||event.target.closest('button')&&!pointerOnCanvas)return;
  event.preventDefault();

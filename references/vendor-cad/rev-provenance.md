@@ -39,3 +39,5 @@ Instance matrices and transformed solid bounds: [rev-flex-placement-summary.json
 ## PDH installed top-face orientation
 
 The application reflects the original PDH CAD plotting datum across the long centerline, with the battery end still on the right. The port IDs stay fixed, and connector centers, entry normals, pin coordinates, and mounting holes follow that orientation. The artwork service panel follows the same top-face orientation.
+
+The numbering follows [REV’s top-view channel map](https://docs.revrobotics.com/ion-control/pdh/troubleshooting). With the battery end on the right, the upper high-current row reads 9 through 0 from left to right and the lower row reads 10 through 19. BAT+ is below BAT− in this orientation. Saved layouts migrate high-current endpoint IDs by physical position and keep their waypoints.

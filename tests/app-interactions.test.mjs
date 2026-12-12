@@ -95,13 +95,13 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.deepEqual((await getWire()).points,w.points);
 
  const source=project.parts.find(p=>p.type==='pdh'),motor=project.parts.find(p=>p.type==='sparkmax');
- await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[{op:'connect',connection:{id:'gauge-test',name:'Gauge test',from:{part:source.id,port:'ch0'},to:{part:motor.id,port:'power'},kind:'power',breakerAmps:40,awg:'12'}}]});
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[{op:'connect',connection:{id:'gauge-test',name:'Gauge test',from:{part:source.id,port:'ch10'},to:{part:motor.id,port:'power'},kind:'power',breakerAmps:40,awg:'12'}}]});
  const after=await window.FIRSTWiring.execute('wiring_get_project'),created=(after.project||after).wires.find(w=>w.name==='Gauge test');
  const button=new Element();button.button=true;button.dataset.chooseWire=created.id;for(const fn of get('document').listeners.click||[])await fn({target:button});
  const input=new Element();input.type='number';input.dataset.field='breakerAmps';input.value='30';for(const fn of get('#inspector').listeners.change||[])fn({target:input});
  const changed=await window.FIRSTWiring.execute('wiring_get_project'),wire=(changed.project||changed).wires.find(w=>w.id===created.id);assert.equal(wire.awg,'14');assert.equal(wire.breakerAmps,30);
  assert.match(get('#inspector').innerHTML,/value="16"[^>]*disabled/);assert.match(get('#canvas').innerHTML,/30A/);
- assert.match(get('#canvas').innerHTML,/data-port="ch0"[^]*?translate\(19\.375 81\.7252\)[^]*?30A/);
+ assert.match(get('#canvas').innerHTML,/data-port="ch10"[^]*?translate\(19\.375 81\.7252\)[^]*?30A/);
  get('#appearance').value='boxes';
  for(const fn of get('#appearance').listeners.change||[])fn();
  const fuseBoxes=['ch20','ch21','ch22','ch23'].map(port=>{
@@ -473,7 +473,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.match(rotated,/rotate\(90\)/);
  assert.match(rotated,/rotate\(-90 [^)]+\)"><text visibility="visible" class="part-name"/);
  assert.match(rotated,/class="can-id-badge" transform="rotate\(-90 /);
- const rotatedFuse=canvas.innerHTML.split(`data-port="ch0" data-part="${source.id}"`)[1];
+ const rotatedFuse=canvas.innerHTML.split(`data-port="ch10" data-part="${source.id}"`)[1];
  assert.match(rotatedFuse,/class="port-fuse" transform="rotate\(-90 /);
 
  // Drag two off-grid leads from the same connector row together.

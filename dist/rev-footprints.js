@@ -583,9 +583,40 @@ export const revFootprints = {
   }
 };
 
+// REV's top-view channel map, with the battery end pointing right.
+export function renumberPdhChannel(port){
+ const match=/^ch([0-9]|1[0-9])$/.exec(port);
+ return match?'ch'+((Number(match[1])+10)%20):port;
+}
+
 // Normalize the CAD view to the installed top face, keeping the battery end on the right.
 const pdh=revFootprints.pdh;
 const flipY=y=>Number((pdh.h-y).toFixed(7));
-pdh.ports=pdh.ports.map(port=>({...port,y:flipY(port.y),dy:port.dy?-port.dy:0,
- ...(port.pins?{pins:port.pins.map(pin=>({...pin,y:flipY(pin.y)}))}:{})}));
+pdh.ports=pdh.ports.map(port=>{
+ const id=renumberPdhChannel(port.id);
+ return {...port,id,label:id===port.id?port.label:port.label.replace(/^Channel \d+/, 'Channel '+id.slice(2)),
+  y:flipY(port.y),dy:port.dy?-port.dy:0,
+  ...(port.pins?{pins:port.pins.map(pin=>({...pin,y:flipY(pin.y)}))}:{})};
+});
 pdh.holes=pdh.holes.map(hole=>({...hole,y:flipY(hole.y)}));
+
+
+const battery=pdh.ports.find(port=>port.id==='battery');
+// With the battery end on the right, BAT+ is the lower terminal.
+battery.pins=[{x:battery.x,y:battery.y+5,label:'+',polarity:'positive'},
+ {x:battery.x,y:battery.y-5,label:'−',polarity:'negative'}];
+
+// Change channel IDs on persisted endpoints only. Route geometry lives in assembly coordinates.
+export function migratePdhChannelNumbering(data){
+ if(!data||data.pdhChannelNumbering===1||!Array.isArray(data.parts)||!Array.isArray(data.wires))return data;
+ const hubs=new Set(data.parts.filter(part=>part?.type==='pdh').map(part=>part.id));
+ const remap=end=>{
+  if(end&&hubs.has(end.part)&&typeof end.port==='string')end.port=renumberPdhChannel(end.port);
+ };
+ for(const w of data.wires){remap(w?.from);remap(w?.to);}
+ if(Array.isArray(data.externalConnections))for(const stub of data.externalConnections){
+  remap(stub?.local);remap(stub?.originalRemote);
+ }
+ data.pdhChannelNumbering=1;
+ return data;
+}

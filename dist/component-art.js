@@ -20,7 +20,7 @@ function jack(shielded){
 }
 function leverPair(width,depth,color,actuator='#ff9b34'){
  const cell=width/2;
- return [-cell,0].map(x=>r(x+.13,0,cell-.26,depth,color,.55)+
+ return [-cell,0].map((x,i)=>r(x+.13,0,cell-.26,depth,Array.isArray(color)?color[i]:color,.55)+
   r(x+cell*.17,depth*.2,cell*.66,depth*.67,actuator,.5)+
   circle(x+cell*.5,depth*.18,cell*.14,'#17171a')).join('');
 }
@@ -60,7 +60,7 @@ function pdhArt(def,angle){
   }else if(p.kind==='can'){
    svg+=portArt(p,leverPair(6.2,7.6,p.id==='can'?'#c7ad39':'#598052'));
   }else if(p.id==='battery'){
-   svg+=portArt(p,leverPair(20,19,'#d44b33')+r(-1,1,2,18,'#303034',.3));
+   svg+=portArt(p,leverPair(20,19,['#303034','#d44b33'])+r(-1,1,2,18,'#303034',.3));
   }
  }
  svg+=`<g data-art-feature="voltage-display">${service(176,47,33,17,'#111619',1.6)}${label(192.5,h-55.5,'8.8.8',9,angle,'#a9ac87')}</g>`;
