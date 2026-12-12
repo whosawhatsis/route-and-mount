@@ -68,6 +68,23 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  get('#search').value='';
  for(const fn of get('#search').listeners.input||[])fn();
  const state=await window.FIRSTWiring.execute('wiring_get_project'),project=state.project||state;
+ const chooseBoard=new Element();chooseBoard.button=true;chooseBoard.dataset.chooseBoard=project.boards[0].id;
+ for(const fn of get('document').listeners.click||[])await fn({target:chooseBoard});
+ const pressKey=(key,modifiers={})=>{
+  let prevented=false;
+  for(const fn of get('document').listeners.keydown||[])fn({
+   key,target:new Element(),preventDefault(){prevented=true;},...modifiers
+  });
+  return prevented;
+ };
+ const liveProject=async()=>{const state=await window.FIRSTWiring.execute('wiring_get_project');return state.project||state;};
+ assert.equal(pressKey('r',{metaKey:true}),false);
+ assert.equal(pressKey('r',{ctrlKey:true}),false);
+ assert.deepEqual(await liveProject(),project,'browser reload shortcuts leave the layout intact');
+ pressKey('r');
+ assert.notDeepEqual((await liveProject()).boards,project.boards,'plain R still rotates the selected board');
+ assert.equal(pressKey('z',{metaKey:true}),true);
+ assert.deepEqual(await liveProject(),project);
  const w=project.wires.find(w=>w.from.port&&w.to.port);assert.ok(w);
  const port=new Element();port.dataset={part:w.to.part,port:w.to.port};
  const event={button:0,target:port,clientX:100,clientY:100,pointerId:1,preventDefault(){}};

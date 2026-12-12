@@ -18,3 +18,15 @@ test('each RSL model has a distinct vendor-sized beacon and one paired input',()
   assert.ok(d.retiredPorts.some(p=>p.id==='power'));
  }
 });
+
+test('153120 stud corners and mounting bores are distinct in the top view',async()=>{
+ const type='catalog-120a-main-breaker-153120',part=h[type];
+ const [bat,aux]=part.ports;
+ const [left,right]=part.holes;
+ assert.ok(bat.x<aux.x&&bat.y>aux.y);
+ assert.deepEqual([bat.x,bat.y,aux.x,aux.y],[left.x,right.y,right.x,left.y]);
+ const {renderComponentArt}=await import('../dist/component-art.js');
+ const svg=renderComponentArt(part,type);
+ for(const feature of ['trip-button','reset-lever','terminal-cover'])assert.ok(svg.includes('data-art-feature="'+feature+'"'));
+ for(const port of part.ports)assert.ok(svg.includes(`data-art-port="${port.id}" transform="translate(${port.x} ${port.y})`));
+});

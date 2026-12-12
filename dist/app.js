@@ -27,11 +27,11 @@ import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=52';
 import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts,matingPose,renderTrunkLabelSVG,trunkLabelAnchor,trunkLabelPlacement} from './harness-ui.js?v=57';
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
 import {prepopulatePower} from './power-policies.js?v=12';
-import {library,kinds,demo,definition} from './library.js?v=59';
+import {library,kinds,demo,definition} from './library.js?v=60';
 import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject as validateLayout} from './geometry.js?v=53';
 import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=44';
 import {nearestEdgeDirection,autorouteProject,handRouteConflict} from './orthogonal.js?v=55';
-import {renderComponentArt,renderFixedJumper,distributionProtectionArt,krakenRearOutline} from './component-art.js?v=48';
+import {renderComponentArt,renderFixedJumper,distributionProtectionArt,krakenRearOutline} from './component-art.js?v=49';
 import {makeExample} from './examples.js?v=14';
 import {reassignClassOutputs,portsCompatible} from './connections.js?v=54';
 import {registerAgentTools} from './agent-control.js?v=56';
@@ -1503,7 +1503,7 @@ function readProjectFile(text){
  return JSON.parse(node.textContent);
 }
 $('#project-file').addEventListener('change',async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>100e6)throw Error('Choose a project file under 100 MB.');const text=await file.text(),isSVG=text.trimStart().startsWith('<');if(!isSVG&&file.size>projectFileLimit)throw Error('Choose a JSON file under 10 MB or an SVG under 100 MB.');const loaded=validateProject(migratePdhChannelNumbering(readProjectFile(text)),library);if(await confirmAction('Open this project and replace the current layout? You can undo this.')){snapshot();project=loaded;selected=null;setTool('select');update();fitView();toast('Project opened.');}}catch(error){toast(error.message);}event.target.value='';});
-document.addEventListener('keydown',event=>{if(event.target.closest('input,select,textarea,dialog'))return;const key=event.key.toLowerCase();if((event.metaKey||event.ctrlKey)&&key==='z'){event.preventDefault();event.shiftKey?redo():undo();return;}if(key===' '){
+document.addEventListener('keydown',event=>{if(event.target.closest('input,select,textarea,dialog'))return;const key=event.key.toLowerCase();if((event.metaKey||event.ctrlKey)&&key==='z'){event.preventDefault();event.shiftKey?redo():undo();return;}if(event.metaKey||event.ctrlKey||event.altKey)return;if(key===' '){
  if(event.target.dataset?.togglePanel||event.target.closest('button')&&!pointerOnCanvas)return;
  event.preventDefault();
  if(!spaceHeld){spaceHeld=true;spacePanned=false;svg.style.cursor='grab';}
