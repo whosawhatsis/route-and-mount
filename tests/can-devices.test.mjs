@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {canCapabilities,validateCANSettings,canIdIssues} from '../dist/can-devices.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {canCapabilities,validateCANSettings,canIdIssues,canNetworks} from '../dist/can-devices.js';
 const device=(name,maker='REV')=>({name,maker,ports:[{id:'can',kind:'can'}]});
 const library={sparkmax:device('SPARK MAX'),sparkflex:device('SPARK Flex'),talonfx:device('Talon FX','CTRE'),cancoder:device('CANcoder','CTRE'),pdh:device('Power Distribution Hub'),core:device('Systemcore'),cannect:device('SWYFT CANnect Direct V2'),pdp2:device('Power Distribution Panel2.0')};
 test('known device families expose IDs while hosts and passive CAN wiring do not',()=>{for(const type of ['sparkmax','sparkflex','talonfx','cancoder','pdh'])assert.equal(canCapabilities(library[type],type).addressable,true);for(const type of ['core','cannect','pdp2'])assert.equal(canCapabilities(library[type],type).addressable,false);assert.equal(canCapabilities({name:'Connector bank',ports:[{kind:'can'}]}).addressable,false);assert.equal(canCapabilities(device('CANivore')).addressable,false);assert.equal(canCapabilities({name:'SPARK MAX',ports:[]}).addressable,false);});
@@ -6,3 +6,30 @@ test('unknown CAN devices remain editable with unverified capability warning',()
 test('CAN validation rejects invalid IDs and malformed bus names without mutation',()=>{for(const canId of [-1,63,1.5,'2',null,NaN])assert.throws(()=>validateCANSettings({type:'sparkmax',canId},library),/integer/);for(const canBus of ['', '  ',42,'x'.repeat(81),'bad\nname'])assert.throws(()=>validateCANSettings({type:'sparkmax',canBus},library),/bus/);assert.throws(()=>validateCANSettings({type:'core',canId:1},library),/configurable/);const p={type:'sparkmax',canId:62,canBus:'drivetrain'};assert.equal(validateCANSettings(p,library),p);assert.deepEqual(p,{type:'sparkmax',canId:62,canBus:'drivetrain'});});
 test('missing IDs are permitted and duplicates are scoped by bus and advisory device namespace',()=>{const parts=[{id:'a',type:'sparkmax',canId:2},{id:'b',type:'sparkflex',canId:2},{id:'c',type:'sparkmax',canId:2,canBus:'other'},{id:'d',type:'cancoder',canId:2},{id:'e',type:'pdh',canId:2},{id:'f',type:'sparkmax'}];const issues=canIdIssues({parts},library);assert.equal(issues.length,1);assert.equal(issues[0].severity,'warning');assert.deepEqual(issues[0].partIds,['a','b']);assert.match(issues[0].message,/advisory/);});
 test('invalid imported CAN settings become issues rather than hiding diagnostics',()=>{const x=canIdIssues({parts:[{id:'bad',type:'sparkmax',canId:100}]},library);assert.equal(x[0].severity,'error');assert.equal(x[0].code,'invalid-can-settings');});
+
+test('wired CAN networks inherit the host connector through daisy chains and isolate host ports',()=>{
+ const defs={...library,core:{name:'SystemCore',ports:[0,1].map(i=>({id:'can'+i,kind:'can',label:'CAN '+i}))},
+  canivore:device('CANivore','CTRE')};
+ const parts=[{id:'core',type:'core',name:'Robot core'},{id:'ivore',type:'canivore',name:'Drive CANivore'},
+  ...['a','b','c','d'].map((id,i)=>({id,type:'sparkmax',canId:4,canBus:'old name '+i})),
+  {id:'pass',type:'cannect'}];
+ const connect=([a,portA],[b,portB],extra)=>({kind:'can',from:{part:a,port:portA},to:{part:b,port:portB},...extra});
+ const wires=[connect(['core','can0'],['a','can']),connect(['a','can'],['pass','can-in']),
+  connect(['pass','can-out'],['b','can'],{cable:{protocol:'cannect'}}),
+  connect(['core','can1'],['c','can']),connect(['ivore','can'],['d','can'])];
+ const project={parts,wires};
+ const {networks}=canNetworks(project,defs);
+ assert.equal(networks.get('a').label,'Robot core · CAN 0');
+ assert.equal(networks.get('a'),networks.get('b'));
+ assert.equal(networks.get('c').label,'Robot core · CAN 1');
+ assert.equal(networks.get('d').label,'Drive CANivore');
+ assert.deepEqual(canIdIssues(project,defs).map(i=>i.partIds),[['a','b']]);
+
+ wires[0].from={part:'ivore',port:'can'};
+ assert.equal(canNetworks(project,defs).networks.get('b').label,'Drive CANivore');
+ wires.shift();
+ assert.equal(canNetworks(project,defs).networks.get('b').label,'Unassigned CAN bus');
+ wires.push(connect(['core','can1'],['ivore','can']));
+ assert.equal(canNetworks(project,defs).networks.get('d').label,'Multiple CAN host ports');
+ assert.equal(canIdIssues(project,defs)[0].code,'multiple-can-hosts');
+});
