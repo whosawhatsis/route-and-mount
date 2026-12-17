@@ -1,0 +1,32 @@
+name: Publish frontend to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage static frontend
+        run: |
+          mkdir pages
+          cp dist/*.html dist/*.css dist/*.js pages/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: pages
+      - uses: actions/deploy-pages@v4
+        id: deployment
