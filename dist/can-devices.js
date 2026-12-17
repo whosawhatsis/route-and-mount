@@ -38,14 +38,62 @@ export function validateCANSettings(part,library){
  if(hasBus&&(typeof part.canBus!=='string'||!part.canBus.trim()||part.canBus.length>80||/[\u0000-\u001f\u007f]/.test(part.canBus)))throw new Error('CAN bus must be a nonempty name of at most80 characters without control characters.');
  return part;
 }
+// CAN wires retain their logical endpoints through inline connectors and trunks.
+export function canNetworks(project,library){
+ const parts=new Map((project.parts||[]).map(p=>[p.id,p]));
+ const nodes=new Map(),networks=new Map();
+ function node(end){
+  const part=parts.get(end?.part);
+  if(!part||!end.port)return;
+  const def=definition(part,library),name=text(def,part.type);
+  const systemcore=/system\s*core/.test(name),canivore=/canivore/.test(name);
+  const host=systemcore||canivore;
+  const port=def?.ports?.find(port=>port.id===end.port);
+  if(host&&port?.kind!=='can')return;
+  // A bank can carry multiple independent CAN circuits, one per slot.
+  const key=JSON.stringify([part.id,host||part.type==='connector-bank'?end.port:null]);
+  if(!nodes.has(key))nodes.set(key,{part,neighbors:new Set(),
+   label:host?(systemcore?`${part.name||def.name} · ${port.label||port.id}`:part.name||def.name):null});
+  return key;
+ }
+ for(const wire of project.wires||[]){
+  if(wire.kind!=='can'&&wire.cable?.protocol!=='cannect')continue;
+  const a=node(wire.from),b=node(wire.to);
+  if(a&&b){nodes.get(a).neighbors.add(b);nodes.get(b).neighbors.add(a);}
+ }
+ const visited=new Set(),conflicts=[];
+ for(const key of nodes.keys()){
+  if(visited.has(key)||!nodes.get(key).neighbors.size)continue;
+  const group=[],pending=[key];
+  while(pending.length){
+   const current=pending.pop();
+   if(visited.has(current))continue;
+   visited.add(current);group.push(current);
+   pending.push(...nodes.get(current).neighbors);
+  }
+  const hosts=group.filter(id=>nodes.get(id).label);
+  const label=hosts.length===1?nodes.get(hosts[0]).label:hosts.length?'Multiple CAN host ports':'Unassigned CAN bus';
+  const network={key:hosts.length===1?hosts[0]:group.sort()[0],label};
+  for(const id of group){
+   const part=nodes.get(id).part;
+   if(canCapabilities(definition(part,library),part.type).addressable)networks.set(part.id,network);
+  }
+  if(hosts.length>1)conflicts.push({severity:'warning',code:'multiple-can-hosts',
+   partIds:[...new Set(hosts.map(id=>nodes.get(id).part.id))],
+   message:`CAN host ports share a wired network: ${hosts.map(id=>nodes.get(id).label).join(', ')}.`});
+ }
+ return {networks,conflicts};
+}
+
 export function canIdIssues(project,library){
- const issues=[],groups=new Map();
+ const {networks,conflicts:issues}=canNetworks(project,library),groups=new Map();
  for(const part of project.parts||[]){
   try{validateCANSettings(part,library);}catch(error){issues.push({severity:'error',code:'invalid-can-settings',part:part.id,partIds:[part.id],message:error.message});continue;}
   if(part.canId===undefined)continue;
   const cap=canCapabilities(definition(part,library),part.type);
   if(!cap.addressable)continue;
-  const bus=part.canBus?.trim()||cap.defaultBus,key=JSON.stringify([bus,cap.addressNamespace,part.canId]);
+  const network=networks.get(part.id),bus=network?.label||part.canBus?.trim()||cap.defaultBus;
+  const key=JSON.stringify([network?.key||bus,cap.addressNamespace,part.canId]);
   const group=groups.get(key)||{bus,namespace:cap.addressNamespace,canId:part.canId,parts:[]};group.parts.push(part);groups.set(key,group);
  }
  for(const group of groups.values())if(group.parts.length>1)issues.push({severity:'warning',code:'possible-can-id-collision',bus:group.bus,canId:group.canId,addressNamespace:group.namespace,partIds:group.parts.map(p=>p.id),message:`Possible CAN ID conflict: ${group.parts.map(p=>p.name||p.id).join(', ')} use ID${group.canId} on bus ${group.bus}. Verify vendor device-class addressing; this is an advisory grouping.`});
