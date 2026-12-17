@@ -61,7 +61,7 @@ export function replacePart(project,part,type,nextDef,oldDef,ports){
  const next=structuredClone(project),replacement=next.parts.find(p=>p.id===part.id);
  replacement.type=type;
  if(part.name===oldDef.name)replacement.name=nextDef.name;
- for(const field of ['w','h','legacyPortIds','switch','breakerTerminals'])delete replacement[field];
+ for(const field of ['w','h','legacyPortIds','switch','breakerTerminals','mounting'])delete replacement[field];
  const cap=canCapabilities(nextDef,type);
  if(!cap.addressable){delete replacement.canId;delete replacement.canBus;}
  else if(replacement.canId!==undefined&&(replacement.canId<cap.minId||replacement.canId>cap.maxId))delete replacement.canId;
