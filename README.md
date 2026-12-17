@@ -152,4 +152,4 @@ Deploy the auth Worker with `npx wrangler deploy` on a Cloudflare account with a
 
 1. Store the GitHub App client secret as the Worker secret `GITHUB_APP_CLIENT_SECRET` using `npx wrangler secret put GITHUB_APP_CLIENT_SECRET` or Cloudflare **Settings → Variables and Secrets**. The client ID is public and is set in `wrangler.toml`.
 2. Add the deployed Worker origin followed by `/api/github/callback` to the GitHub App callback URLs.
-3. Set the public source repository's Actions variable `GITHUB_WORKER_ORIGIN` to the Worker HTTPS origin with no trailing slash, then rerun the Pages workflow. The editor remains usable with local designs when this variable is empty.
+3. Set the public source repository's Actions variable `AUTH_WORKER_ORIGIN` to the Worker HTTPS origin with no trailing slash, then rerun the Pages workflow. The editor remains usable with local designs when this variable is empty.

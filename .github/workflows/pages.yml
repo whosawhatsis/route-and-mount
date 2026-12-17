@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Stage static frontend
         env:
-          GITHUB_WORKER_ORIGIN: ${{ vars.GITHUB_WORKER_ORIGIN }}
+          AUTH_WORKER_ORIGIN: ${{ vars.AUTH_WORKER_ORIGIN }}
         run: |
           mkdir pages
           cp dist/*.html dist/*.css dist/*.js pages/
@@ -31,10 +31,10 @@ jobs:
           python3 - <<'PYTHON'
           import os, re
           from pathlib import Path
-          origin = os.environ['GITHUB_WORKER_ORIGIN']
+          origin = os.environ['AUTH_WORKER_ORIGIN']
           if origin:
               if not re.fullmatch(r'https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev', origin):
-                  raise SystemExit('GITHUB_WORKER_ORIGIN must be an HTTPS workers.dev origin without a trailing slash.')
+                  raise SystemExit('AUTH_WORKER_ORIGIN must be an HTTPS workers.dev origin without a trailing slash.')
               path = Path('pages/index.html')
               tag = f'<meta name="github-worker-origin" content="{origin}">'
               path.write_text(path.read_text().replace('</head>', tag + '</head>'))
