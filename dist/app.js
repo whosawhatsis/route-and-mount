@@ -1,3 +1,4 @@
+import {installGithubPilot} from './github-pilot.js?v=2';
 import {readLocalProjects,storeLocalProject} from './local-projects.js?v=1';
 import {boardDrillDxf,fasteners,mountingHoles,readMountPattern,validateMounting} from './mounting.js?v=1';
 import {applyBatteryFeed,batteryFeed,batteryConnectorGauges} from './battery-feeds.js?v=3';
@@ -1514,6 +1515,20 @@ function activateLocalProject(nextId,next){
  setTool('select');update();fitView();
  $('#local-projects-dialog').close();
 }
+installGithubPilot({
+ getDesign:()=>({id:projectId,project}),
+ flush:()=>{
+  if(pickupRollback)throw Error('Finish placing the wire endpoint before using GitHub.');
+  flushProjectSave();
+ },
+ openDesign:data=>{
+  flushProjectSave();
+  const nextId=id();
+  activateLocalProject(nextId,validateProject(migratePdhChannelNumbering(data),library));
+  return nextId;
+ },
+ notify:toast
+});
 $('#local-projects-dialog').addEventListener('submit',event=>{
  event.preventDefault();
  try{
