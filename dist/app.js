@@ -28,7 +28,7 @@ import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=53';
 import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts,matingPose,renderTrunkLabelSVG,trunkLabelAnchor,trunkLabelPlacement} from './harness-ui.js?v=57';
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
 import {prepopulatePower} from './power-policies.js?v=12';
-import {library,kinds,demo,definition} from './library.js?v=65';
+import {library,kinds,demo,definition} from './library.js?v=66';
 import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject as validateLayout} from './geometry.js?v=53';
 import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=44';
 import {nearestEdgeDirection,portExitDirections,autorouteProject,handRouteConflict} from './orthogonal.js?v=56';
@@ -1473,7 +1473,7 @@ function mountingControls(part,def){
  const details=holes.length
   ?`<details><summary>${holes.length} catalog mounting holes</summary><ul>${holes.map(h=>`<li>${h.x.toFixed(2)}, ${h.y.toFixed(2)} mm · Ø${h.d} mm${h.thread?' · #'+esc(h.thread):''}</li>`).join('')}</ul></details>`
   :'<p class="note">Catalog screw-hole measurements are unavailable. Enter your measured holes or use a zip-tie or custom pattern.</p>';
- return `<h2>Board mounting</h2>${details}<form id="component-mounting">
+ return `<h2>Board mounting</h2>${details}${def.mountingNote?`<p class="note">${esc(def.mountingNote)}</p>`:''}<form id="component-mounting">
   <label class="field">Mounting method<select name="mode">${modes.map(o=>option(o,mode)).join('')}</select></label>
   <div data-mount-fields="screw" ${['clearance','tap'].includes(mode)?'':'hidden'}>
    <label class="field">Fastener<select name="fastener">${[...Object.keys(fasteners).map(name=>[name,name]),['custom','Custom diameter']].map(o=>option(o,fastener)).join('')}</select></label>
