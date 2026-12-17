@@ -133,3 +133,15 @@ Selecting branch protection automatically selects the generic conductor size fro
 ### Component artwork
 
 The [illustration gallery](dist/gallery.html) uses the same renderer and catalog as the Workbench and includes legacy import entries. When adding a named component, add a model-specific vector illustration backed by the vendor's drawing, CAD, or product photo and record the source in [component art evidence](references/component-art/evidence.json). Derive connector placement from the footprint definition so the illustration stays aligned with the wiring targets. Use the family illustration for generic allowances or when model-specific evidence is unavailable.
+
+## GitHub pilot
+
+The GitHub pilot adds an optional **GitHub** dialog. Browser-local designs and file import/export work on the static editor and on the pilot server without sign-in.
+
+1. Register a GitHub App with **Contents: Read and write** repository permissions and expiring user tokens. Disable webhooks for this pilot. Set its callback to `http://localhost:4173/api/github/callback` for local testing. Install it on the selected team repository. The repository already needs a branch with an initial commit.
+2. Provide the App's client ID and client secret to the server as `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET`. Keep the secret in the hosting environment. Set `WORKBENCH_ORIGIN` to the exact editor URL origin and update the App callback for a hosted pilot.
+3. Run `npm run start:github` and open `http://localhost:4173`. The Node server serves the static editor and the GitHub endpoints from one origin. For a hosted pilot, put it behind HTTPS and set `WORKBENCH_BIND` as needed for the host.
+
+Choose a repository, an existing branch, and a repository-relative JSON path. Opening an existing file creates a new local draft. Opening an empty path links the current local draft, and the first explicit commit creates the repository file. The API uses the signed-in user's GitHub App token and GitHub's branch-head check. If the branch changes, the commit stops and the local draft stays available. Use an existing writable working branch when the repository requires pull requests.
+
+The pilot supports layout JSON files up to 1 MB. Sessions live in server memory, so restarting the server requires signing in again. Browser-local designs survive the restart.

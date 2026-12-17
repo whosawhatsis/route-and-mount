@@ -3,3 +3,7 @@ references/vendor-cad/*.zip
 references/vendor-cad/*.pdf
 references/vendor-cad/*.png
 references/vendor-cad/*.jpg
+
+# GitHub pilot credentials
+.env
+.env.*
