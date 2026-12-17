@@ -45,3 +45,20 @@ test('board DXF includes native drill circles and rejects collisions',()=>{
  assert.throws(()=>boardDrillDxf(board,[hole,{...hole,x:26}]),/touch or overlap/);
  assert.throws(()=>boardDrillDxf({...board,holes:[[[20,45],[30,45],[30,55],[20,55]]]},[hole]),/cutout/);
 });
+
+test('saved-layout catalog patterns match vendor mounting diameters and pitch',()=>{
+ const direct=library['swyft-cannect-direct-v2'].holes;
+ const inject=library['swyft-cannect-inject-v2'].holes;
+ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8);
+ assert.deepEqual([direct.length,inject.length],[4,2]);
+ assert.ok([...direct,...inject].every(h=>h.d===5));
+ near(direct[2].x-direct[0].x,50.8);
+ near(inject[0].y-inject[1].y,25.4);
+ const [p1,p2]=library.pigeon.holes;
+ near(p2.x-p1.x,28.956);near(p1.y-p2.y,28.956);near(p1.d,3.2639);
+ const [c1,c2]=library.cancoder.holes;
+ near(c2.x-c1.x,.5075*25.4);near(c1.d,2.6416);
+ const notches=library['ctre-candle'].holes;
+ assert.ok(notches.every(h=>h.kind==='notch'&&h.d===5.08));
+ near(notches[1].x-notches[0].x,63.5);
+});

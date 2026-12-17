@@ -48,7 +48,7 @@
   },
   "basis": "Six namedBoss-Extrude padbodies inPCB STEP. Wiring photo fromvendor2023guide confirmsfunctionmapping. Housing X/Z plan andPCB X/Y plan mapped withZ=-Y. Housingfullboundsusedconservatively.",
   "limits": [
-    "No mounting holes emitted.",
+    "Mounting bores are now extracted separately. See references/hardware-additions/board-mounting.md.",
     "12in pigtailfreeendpositionsnotfixedandnotincludedinphysicalenvelope.",
     "Pairanchorusesoneactualcontactnotpaircenter, pinslocatebothcontacts.",
     "Vendorcurrentproductlinks2019CAD; itmatches2023manualwiredpadlayout. MolexSLsocketversionnotcovered."

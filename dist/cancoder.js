@@ -7,7 +7,8 @@ const w=.8017662326521762*inch,h=(.655+.3815082652754129)*inch;
 export const cancoderParts={
  cancoder:{
   name:'CANcoder · wired',short:'CANcoder',maker:'CTR Electronics',category:'Sensors',color:'#67bca7',supplemental:true,canAddressable:true,
-  w,h,height:.352*inch,outline:[[0,0],[w,0],[w,h],[0,h]],holes:[],
+  w,h,height:.352*inch,outline:[[0,0],[w,0],[w,h],[0,h]],holes:[[-.25375,-.1465],[.25375,.1465]].map(([x,y])=>({...xy(x,y),d:.104*inch})),
+  mountingNote:'The two housing bores accept the supplied #3-48 screws. Align the sensor with the magnet and shaft as shown in the CTRE guide.',
   ports:[
    wirePort('power','Power · red / black',.19,-.54,'power',[contact(.19,-.54,'V+','positive'),contact(-.19,-.54,'GND','negative')]),
    wirePort('can','CAN pair1 · yellow / green',.06,-.45,'can',[contact(.06,-.45,'H','high'),contact(-.07,-.45,'L','low')]),

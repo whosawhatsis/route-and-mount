@@ -70,7 +70,7 @@ for(const key of ['systemcore','catalog-systemcore-2-gb']){
  d.verifiedPorts=false;d.accuracy='Vendor CAD envelope · alpha connector geometry; production Bridge power requires verification';
  d.portSource='https://www.firstinspires.org/community-blog/control-system-update-first-tech-challenge-edition';
 }
-import {additionalParts} from './additional-parts.js?v=12';
+import {additionalParts} from './additional-parts.js?v=13';
 for(const [key,value] of Object.entries(additionalParts))library[key]={...value,supplemental:true};
 for(const d of Object.values(library))for(const p of d.ports){
  if(/VH-109/.test(d.name)&&p.kind==='ethernet')p.connector='RJ45';
@@ -79,7 +79,7 @@ for(const d of Object.values(library))for(const p of d.ports){
 }
 import {miniPowerModule} from './mini-power-module.js?v=13';
 library['rev-mini-power-module']=miniPowerModule;
-import {cancoderParts} from './cancoder.js?v=12';
+import {cancoderParts} from './cancoder.js?v=13';
 Object.assign(library,cancoderParts);
 import {currentFootprints} from './current-footprints.js?v=12';
 for(const [key,fp] of Object.entries(currentFootprints)){
@@ -101,7 +101,7 @@ for(const key of ['systemcore','catalog-systemcore-2-gb']){
  }
 }
 import {customParts,rawDefinition} from './custom-parts.js?v=12';
-import {hardwareAdditions} from './hardware-additions.js?v=17';
+import {hardwareAdditions} from './hardware-additions.js?v=18';
 Object.assign(library,customParts);
 for(const [key,value] of Object.entries(hardwareAdditions))library[key]={...library[key],...value,geometrySource:value.geometrySource||value.source||library[key]?.geometrySource,source:library[key]?.catalog?library[key].source:value.source||library[key]?.source,name:library[key]?.catalog?library[key].name:value.name||library[key]?.name};
 // Limelight 4 drawing: four through-bores on 72 × 40 mm centers.
@@ -117,6 +117,7 @@ for(const [model,width] of [[44,47.4],[60,63.5]]){
  };
  Object.assign(part,{category:'Motor control',w:width,h:height,color:'#d1a050',geometrySource:source,cadSource:source,
   verifiedEnvelope:true,accuracy:'Vendor envelope · rear terminal positions estimated from illustration',
+  mountingNote:'Factory mounting holes are on the shaft face. This footprint shows the wiring face. Enter a custom pattern for a separate motor mount.',
   ports:[rearPort('power','12 V power input','power',12,[13.7,-13.7],['+','−'],'input'),
    rearPort('can','CAN H/L','can',17,[-6.2,6.2],['H','L'],'bidirectional')]});
 }
