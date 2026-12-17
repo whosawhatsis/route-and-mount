@@ -7,3 +7,6 @@ references/vendor-cad/*.jpg
 # GitHub pilot credentials
 .env
 .env.*
+
+# Generated hosted Worker bundle
+dist/server/

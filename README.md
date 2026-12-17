@@ -144,4 +144,6 @@ The GitHub pilot adds an optional **GitHub** dialog. Browser-local designs and f
 
 Choose a repository, an existing branch, and a repository-relative JSON path. Opening an existing file creates a new local draft. Opening an empty path links the current local draft, and the first explicit commit creates the repository file. The API uses the signed-in user's GitHub App token and GitHub's branch-head check. If the branch changes, the commit stops and the local draft stays available. Use an existing writable working branch when the repository requires pull requests.
 
-The pilot supports layout JSON files up to 1 MB. Sessions live in server memory, so restarting the server requires signing in again. Browser-local designs survive the restart.
+The pilot supports layout JSON files up to 1 MB. GitHub sessions use short-lived encrypted HTTP-only cookies. Browser-local designs persist between visits.
+
+The private Sites deployment runs the same API as a Worker. Its build command is `node server/build-site.mjs`. Set `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, and `WORKBENCH_ORIGIN` in the Site runtime settings. The hosted callback is `https://first-wiring-workbench.whosawhatsis.chatgpt.site/api/github/callback`. The Site access policy supplies the existing private access boundary.
