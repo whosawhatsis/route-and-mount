@@ -1,0 +1,22 @@
+name: Bug report
+description: Report something that went wrong in Route & Mount.
+labels: [bug]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened?
+      description: Include the steps to reproduce it and what happened after the last step.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Browser, layout, and screenshots
+      description: Include your browser and OS and the example layout or parts involved. Attach a screenshot or exported layout if you can share it publicly.

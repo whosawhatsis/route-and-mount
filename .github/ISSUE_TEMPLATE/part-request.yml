@@ -1,0 +1,23 @@
+name: Part request
+description: Request a new part or a correction to an existing library entry.
+labels: [part request]
+body:
+  - type: input
+    id: part
+    attributes:
+      label: Manufacturer and model
+      description: Include the part number and hardware revision if known.
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: Vendor references
+      description: Link to the product page, dimensioned drawing, CAD, or wiring documentation if available.
+  - type: textarea
+    id: change
+    attributes:
+      label: What should be added or corrected?
+      description: Include any relevant connector locations, mounting details, or FRC rule references.
+    validations:
+      required: true
