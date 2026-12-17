@@ -8,5 +8,9 @@ references/vendor-cad/*.jpg
 .env
 .env.*
 
+.dev.vars
+.dev.vars.*
+.wrangler/
+
 # Generated hosted Worker bundle
 dist/server/

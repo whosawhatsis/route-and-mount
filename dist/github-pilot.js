@@ -7,7 +7,7 @@ export function installGithubPilot({getDesign,openDesign,flush,notify}){
  const storageKey='fw-github-links';
  let user=null,busy=false;
  const onPages=window.location?.origin==='https://whosawhatsis.github.io'&&window.location.pathname.startsWith('/route-and-mount/');
- const brokerOrigin='https://first-wiring-workbench.whosawhatsis.chatgpt.site';
+ const brokerOrigin=document.querySelector('meta[name="github-worker-origin"]')?.content;
  let broker=null,brokerSession=null;
  const pending=new Map();
  if(onPages)window.addEventListener('message',event=>{
@@ -23,7 +23,7 @@ export function installGithubPilot({getDesign,openDesign,flush,notify}){
 
  async function api(path,body){
   if(onPages){
-   if(path==='session')return brokerSession||{configured:true,user:null};
+   if(path==='session')return brokerSession||{configured:Boolean(brokerOrigin),user:null};
    if(!broker||broker.closed)throw Error('Reconnect GitHub to continue.');
    const id=crypto.randomUUID();
    return new Promise((resolve,reject)=>{

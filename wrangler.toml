@@ -1,0 +1,12 @@
+name = "route-and-mount-auth"
+main = "dist/server/index.js"
+compatibility_date = "2026-12-17"
+workers_dev = true
+preview_urls = false
+
+[build]
+command = "node server/build-site.mjs --auth-only"
+
+[vars]
+GITHUB_AUTH_ONLY = "1"
+GITHUB_APP_CLIENT_ID = "Iv23liDgZeTDxLY7IDAC"

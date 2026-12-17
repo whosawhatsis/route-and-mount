@@ -5,8 +5,8 @@ export default {
  async fetch(request,env){
   const url=new URL(request.url);
   if(!url.pathname.startsWith('/api/github/')){
-   const asset=assets[url.pathname==='/'?'/index.html':url.pathname];
-   if(!Object.hasOwn(assets,url.pathname==='/'?'/index.html':url.pathname))return new Response('Not found',{status:404});
+   const asset=assets[url.pathname==='/'?(env.GITHUB_AUTH_ONLY==='1'?'/github-bridge.html':'/index.html'):url.pathname];
+   if(!Object.hasOwn(assets,url.pathname==='/'?(env.GITHUB_AUTH_ONLY==='1'?'/github-bridge.html':'/index.html'):url.pathname))return new Response('Not found',{status:404});
    return new Response(asset.body,{headers:{'Content-Type':asset.type,'X-Content-Type-Options':'nosniff'}});
   }
   const headers=new Headers();

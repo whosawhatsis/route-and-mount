@@ -36,9 +36,19 @@ if(window.opener){
   }catch{
    status.textContent='Could not check GitHub sign-in.';
   }
-  if(!window.opener.closed)setTimeout(check,2000);
+
  };
+ window.addEventListener('focus',check);
+ signIn.addEventListener('click',()=>{
+  let remaining=120;
+  const timer=setInterval(async()=>{
+   await check();
+   if(window.opener.closed||signIn.hidden||--remaining===0)clearInterval(timer);
+  },5000);
+ });
  check();
 }else{
- status.textContent='Open this connection from the GitHub panel in Route & Mount.';
+ status.textContent=new URLSearchParams(location.search).get('github')==='connected'?
+  'GitHub authorization complete. Close this tab and return to Route & Mount.':
+  'Open this connection from the GitHub panel in Route & Mount.';
 }

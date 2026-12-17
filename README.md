@@ -146,4 +146,10 @@ Choose a repository, an existing branch, and a repository-relative JSON path. Op
 
 The pilot supports layout JSON files up to 1 MB. GitHub sessions use short-lived encrypted HTTP-only cookies. Browser-local designs persist between visits.
 
-The private Sites deployment runs the same API as a Worker. Its build command is `node server/build-site.mjs`. Set `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, and `WORKBENCH_ORIGIN` in the Site runtime settings. The hosted callback is `https://first-wiring-workbench.whosawhatsis.chatgpt.site/api/github/callback`. The Site access policy supplies the existing private access boundary.
+### Production on Cloudflare Workers and GitHub Pages
+
+Deploy the auth Worker with `npx wrangler deploy` on a Cloudflare account with a `workers.dev` subdomain. The checked-in Wrangler configuration builds only the auth bridge and API. The editor is published separately by the Pages workflow.
+
+1. Store the GitHub App client secret as the Worker secret `GITHUB_APP_CLIENT_SECRET` using `npx wrangler secret put GITHUB_APP_CLIENT_SECRET` or Cloudflare **Settings → Variables and Secrets**. The client ID is public and is set in `wrangler.toml`.
+2. Add the deployed Worker origin followed by `/api/github/callback` to the GitHub App callback URLs.
+3. Set the public source repository's Actions variable `GITHUB_WORKER_ORIGIN` to the Worker HTTPS origin with no trailing slash, then rerun the Pages workflow. The editor remains usable with local designs when this variable is empty.
