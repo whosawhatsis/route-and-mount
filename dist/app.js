@@ -1,3 +1,4 @@
+import {readLocalProjects,storeLocalProject} from './local-projects.js?v=1';
 import {boardDrillDxf,fasteners,mountingHoles,readMountPattern,validateMounting} from './mounting.js?v=1';
 import {applyBatteryFeed,batteryFeed,batteryConnectorGauges} from './battery-feeds.js?v=3';
 import {bundleRadiusOverrides} from './bundle-radius.js?v=51';
@@ -46,13 +47,42 @@ function validateProject(data,parts){
  return validated;
 }
 let project=validateProject(demo(),library),selected=null,tool='select',placing=null,draft=null,drag=null,view=[-65,-65,892,587],history=[],future=[],tab='parts',units=localStorage.getItem('fw-units')||'in',layer='both',viaMode=false,reconnecting=null,pickupRollback=null,saveTimer,wireSection='from',wireBundles=[],routingBundles=[],routingReferences=[],sharedBendRadii=new Map(),lastRoutePointTap=null,lastBundleTap=null,lastWireTap=null;
-try{const saved=localStorage.getItem('fw-project');if(saved)project=validateProject(migratePdhChannelNumbering(JSON.parse(saved)),library);}catch{toast('Could not restore saved layout. Opening the example.');}
+let projectId,projectDirty=false;
+try{
+ const stored=readLocalProjects(localStorage);
+ const entry=stored.projects.find(item=>item.id===stored.active);
+ if(entry)project=validateProject(migratePdhChannelNumbering(entry.project),library);
+ projectId=entry?.id||'first-project';
+ storeLocalProject(localStorage,projectId,project);
+}catch(error){
+ // A failed write still leaves the restored layout available for download.
+ $('#save-state').textContent=projectId?'Local storage unavailable':'Could not restore local design';
+}
 $('#units').value=units;
 const svg=$('#canvas'),factor=()=>units==='in'?25.4:1,fmt=n=>`${(n/factor()).toFixed(units==='in'?2:1)} ${units}`,inputNum=n=>(n/factor()).toFixed(3).replace(/\.?0+$/,''),snap=n=>$('#snap').checked?Math.round(n/Number($('#grid').value))*Number($('#grid').value):n;
 const boardBy=id=>project.boards.find(b=>b.id===id),partBy=id=>project.parts.find(p=>p.id===id),wireBy=id=>project.wires.find(w=>w.id===id);
 function chosen(){return selected?(selected.kind==='wires'?project.wires.filter(w=>selected.wires.includes(w.id)):selected.kind==='parts'?project.parts.filter(p=>selected.ids.includes(p.id)):selected.kind==='part'?partBy(selected.id):selected.kind==='board'?boardBy(selected.id):selected.kind==='bundle'?wireBundles.find(b=>b.id===selected.id):selected.kind==='trunk'?(project.trunks||[]).find(t=>t.id===selected.id):wireBy(selected.id)):null;}
 function snapshot(){history.push(JSON.stringify(project));if(history.length>60)history.shift();future=[];}
-function save(){clearTimeout(saveTimer);if(pickupRollback)return;saveTimer=setTimeout(()=>{if(pickupRollback)return;try{localStorage.setItem('fw-project',JSON.stringify(project));$('#save-state').textContent='Saved on this device';}catch{$('#save-state').textContent='Storage full — save project file';}},150);}
+function flushProjectSave(){
+ if(!projectDirty)return;
+ clearTimeout(saveTimer);saveTimer=undefined;
+ try{
+  if(!projectId)throw Error('Local project storage could not be opened.');
+  storeLocalProject(localStorage,projectId,pickupRollback||project);
+  projectDirty=false;
+  $('#save-state').textContent='Saved on this device';
+ }catch(error){
+  $('#save-state').textContent='Local save failed · download a copy';
+  throw error;
+ }
+}
+function save(){
+ if(pickupRollback)return;
+ projectDirty=true;
+ clearTimeout(saveTimer);
+ saveTimer=setTimeout(()=>{try{flushProjectSave();}catch{/* Status is shown in the header. */}},150);
+}
+window.addEventListener?.('pagehide',()=>{try{flushProjectSave();}catch{/* Keep the existing autosave. */}});
 function update(){for(const w of project.wires)applyBatteryFeed(project,w);syncBundlePoints(project,portPosition);prepopulatePower(project,library);save();render();}
 function toast(message){const el=$('#toast');el.textContent=message;el.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.display='none',4500);}
 function status(message){$('#status').textContent=message;}
@@ -1436,6 +1466,7 @@ document.addEventListener('click',event=>{
  const button=event.target.closest('button');if(!button)return;const d=button.dataset;
  if(d.layoutIssue!==undefined){focusIssue(Number(d.layoutIssue));return;}
  if(button.id==='save-project')return downloadProject();
+ if(button.id==='open-local-projects')return openLocalProjects();
  if(button.id==='export-board-drill'&&selected?.kind==='board')return downloadBoardDrill(chosen());
  if(button.id==='clear-mounting'&&selected?.kind==='part'){snapshot();delete chosen().mounting;update();return;}
  if(button.dataset.bundlePointType&&selected?.kind==='part'){
@@ -1460,6 +1491,58 @@ $('#cad-form').addEventListener('submit',async event=>{event.preventDefault();co
 function loadShapedExample(){addContours([{outline:[[0,0],[350,0],[350,100],[250,100],[250,300],[0,300]],holes:[[[40,150],[100,150],[100,220],[40,220]]]},{outline:rectangle(150,300).map(p=>[p[0]+400,p[1]]),holes:[]}],'Shaped panel');}
 const projectMetadataId='first-wiring-project';
 const projectFileLimit=10e6;
+function openLocalProjects(){
+ try{
+  try{flushProjectSave();}catch{/* Keep the draft in memory until the next write. */}
+  const stored=readLocalProjects(localStorage);
+  $('#local-project-choice').innerHTML=stored.projects.map(item=>
+   `<option value="${esc(item.id)}"${item.id===projectId?' selected':''}>${esc(item.project.name||'Untitled design')}</option>`
+  ).join('');
+  $('#local-project-name').value=project.name||'Untitled design';
+  $('#new-local-project-name').value='';
+  $('#local-project-error').textContent='';
+  $('#local-projects-dialog').showModal();
+ }catch(error){toast(error.message);}
+}
+function activateLocalProject(nextId,next){
+ if(pickupRollback)throw Error('Finish placing the wire endpoint or press Escape before switching designs.');
+ storeLocalProject(localStorage,nextId,next,{activate:true});
+ projectId=nextId;
+ project=next;
+ history=[];future=[];selected=null;drag=null;
+ closeCanvasMenu();
+ setTool('select');update();fitView();
+ $('#local-projects-dialog').close();
+}
+$('#local-projects-dialog').addEventListener('submit',event=>{
+ event.preventDefault();
+ try{
+  // Retry a failed autosave before replacing the active in-memory design.
+  flushProjectSave();
+  const action=event.target.id;
+  if(action==='switch-local-project'){
+   const nextId=$('#local-project-choice').value;
+   if(nextId===projectId){$('#local-projects-dialog').close();return;}
+   const entry=readLocalProjects(localStorage).projects.find(item=>item.id===nextId);
+   if(!entry)throw Error('Choose a local design.');
+   activateLocalProject(nextId,validateProject(migratePdhChannelNumbering(entry.project),library));
+   return;
+  }
+  const name=$(action==='rename-local-project'?'#local-project-name':'#new-local-project-name').value.trim();
+  if(!name||name.length>120)throw Error('Enter a design name of up to 120 characters.');
+  if(action==='rename-local-project'){
+   if(pickupRollback)throw Error('Finish placing the wire endpoint or press Escape before renaming.');
+   storeLocalProject(localStorage,projectId,{...project,name});
+   snapshot();project.name=name;render();
+   $('#local-projects-dialog').close();
+  }else{
+   const {version,boards}=demo();
+   const board={...boards[0],name:'Main board'};
+   activateLocalProject(id(),validateProject({version,name,boards:[board],parts:[],wires:[]},library));
+  }
+ }catch(error){$('#local-project-error').textContent=error.message;}
+});
+
 function mountingControls(part,def){
  const m=part.mounting,holes=def.holes||[];
  const mode=m?.mode||(holes.length?'clearance':/^(radio|catalog-vh-109-radio-)/.test(part.type)?'zip-tie':'custom');

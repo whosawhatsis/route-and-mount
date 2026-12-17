@@ -16,7 +16,10 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  let pointerScale=1;
  globalThis.window={innerWidth:1400,innerHeight:900};const prefs=new Map();globalThis.localStorage={getItem:key=>prefs.get(key)??null,setItem:(key,value)=>prefs.set(key,value)};globalThis.ResizeObserver=class{observe(){}};globalThis.requestAnimationFrame=()=>{};globalThis.DOMPoint=class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return{x:this.x*pointerScale,y:this.y*pointerScale};}};
  get('#grid').value='10';get('#appearance').value='boxes';get('#catalog-scope').value='named';
+ const {demo}=await import('../dist/library.js');
+ prefs.set('fw-project',JSON.stringify({...demo(),name:'Legacy design',pdhChannelNumbering:1}));
  await import('../dist/app.js');
+ assert.equal(JSON.parse(prefs.get('fw-projects')).projects[0].project.name,'Legacy design');
  for(const button of panelButtons){
   const panel=get('#'+button.getAttribute('aria-controls'));
   assert.equal(button.getAttribute('aria-expanded'),'true');
@@ -793,5 +796,35 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  dialog.returnValue='yes';dialog.close();
  await opening;
  assert.deepEqual((await window.FIRSTWiring.execute('wiring_get_project')).project.wires.find(w=>w.id===tight.id).points,tight.points);
+
+ const picker=get('#local-projects-dialog'),designs=new Element('open-local-projects');
+ designs.button=true;
+ const openPicker=async()=>{for(const fn of get('document').listeners.click||[])await fn({target:designs});};
+ const submit=targetId=>picker.listeners.submit[0]({target:{id:targetId},preventDefault(){}});
+ await openPicker();
+ assert.equal(picker.open,true);
+ get('#new-local-project-name').value='Practice robot';
+ submit('create-local-project');
+ const practiceDesign=(await window.FIRSTWiring.execute('wiring_get_project')).project;
+ assert.equal(practiceDesign.name,'Practice robot');
+ assert.equal(practiceDesign.boards.length,1);
+ assert.deepEqual(practiceDesign.parts,[]);
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[{
+  op:'add_part',id:'practice-radio',type:'radio',board:practiceDesign.boards[0].id,x:25,y:25
+ }]});
+ await openPicker();
+ get('#local-project-name').value='Practice spare';
+ submit('rename-local-project');
+ await openPicker();
+ get('#local-project-choice').value='first-project';
+ submit('switch-local-project');
+ const restoredDesign=(await window.FIRSTWiring.execute('wiring_get_project')).project;
+ assert.equal(restoredDesign.name,'Legacy design');
+ assert.ok(restoredDesign.wires.some(w=>w.id===tight.id));
+ assert.equal(get('#undo').disabled,true);
+ const storedDesigns=JSON.parse(prefs.get('fw-projects'));
+ assert.equal(storedDesigns.active,'first-project');
+ assert.equal(storedDesigns.projects[1].project.name,'Practice spare');
+ assert.equal(storedDesigns.projects[1].project.parts[0].id,'practice-radio');
 
 });
