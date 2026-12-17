@@ -1,4 +1,4 @@
-import {installGithubPilot} from './github-pilot.js?v=3';
+import {installGithubPilot} from './github-pilot.js?v=4';
 import {readLocalProjects,storeLocalProject} from './local-projects.js?v=1';
 import {boardDrillDxf,fasteners,mountingHoles,readMountPattern,validateMounting} from './mounting.js?v=1';
 import {applyBatteryFeed,batteryFeed,batteryConnectorGauges} from './battery-feeds.js?v=3';

@@ -93,11 +93,14 @@ export function installGithubPilot({getDesign,openDesign,flush,notify}){
    if(!user)return;
    const link=links()[getDesign().id],repositories=await api('repositories');
    options(repo,repositories.map(item=>item.name),link?.repo);
+   if(!repositories.length){
+    show('No repositories available. Install the GitHub App, then reopen this panel.');
+    return;
+   }
    find('fields').hidden=false;
    file.value=link?.path||'electrical/wiring-layout.json';
    message.value='Update wiring layout';
    await loadBranches(link?.branch||repositories.find(item=>item.name===repo.value)?.branch);
-   if(!repositories.length)show('Install the GitHub App on a team repository, then reopen this dialog.');
  }
  if(onPages)find('sign-in').addEventListener('click',event=>{
   event.preventDefault();
