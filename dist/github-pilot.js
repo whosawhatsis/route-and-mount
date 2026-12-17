@@ -6,8 +6,40 @@ export function installGithubPilot({getDesign,openDesign,flush,notify}){
  const commit=find('commit'),open=find('open'),result=find('result');
  const storageKey='fw-github-links';
  let user=null,busy=false;
+ const onPages=window.location?.origin==='https://whosawhatsis.github.io'&&window.location.pathname.startsWith('/route-and-mount/');
+ const brokerOrigin='https://first-wiring-workbench.whosawhatsis.chatgpt.site';
+ let broker=null,brokerSession=null;
+ const pending=new Map();
+ if(onPages)window.addEventListener('message',event=>{
+  if(event.source!==broker||event.origin!==brokerOrigin)return;
+  const {id,value,error,session}=event.data||{};
+  if(session){
+   brokerSession=session;
+   if(dialog.open)run(loadSession);
+   return;
+  }
+  pending.get(id)?.(value,error);
+ });
 
  async function api(path,body){
+  if(onPages){
+   if(path==='session')return brokerSession||{configured:true,user:null};
+   if(!broker||broker.closed)throw Error('Reconnect GitHub to continue.');
+   const id=crypto.randomUUID();
+   return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{
+     pending.delete(id);
+     reject(Error('The GitHub connection did not respond. Check the connection window.'));
+    },30000);
+    pending.set(id,(value,error)=>{
+     clearTimeout(timer);
+     pending.delete(id);
+     if(error)reject(Error(error));
+     else resolve(value);
+    });
+    broker.postMessage({id,path,body},brokerOrigin);
+   });
+  }
   const response=await fetch('./api/github/'+path,body===undefined?{}:{
    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
   });
@@ -46,10 +78,13 @@ export function installGithubPilot({getDesign,openDesign,flush,notify}){
  }
  opener.addEventListener('click',()=>{
   dialog.showModal();
+  if(broker?.closed)brokerSession=null;
   user=null;
   find('sign-in').hidden=true;find('sign-out').hidden=true;find('fields').hidden=true;
   account.textContent='Checking GitHub sign-in…';
-  run(async()=>{
+  run(loadSession);
+ });
+ async function loadSession(){
    const session=await api('session');
    user=session.user;
    account.textContent=user?'Signed in as '+user:session.configured?'Sign in with GitHub to open or commit a layout.':'GitHub sync is unavailable on this host.';
@@ -63,10 +98,17 @@ export function installGithubPilot({getDesign,openDesign,flush,notify}){
    message.value='Update wiring layout';
    await loadBranches(link?.branch||repositories.find(item=>item.name===repo.value)?.branch);
    if(!repositories.length)show('Install the GitHub App on a team repository, then reopen this dialog.');
-  });
+ }
+ if(onPages)find('sign-in').addEventListener('click',event=>{
+  event.preventDefault();
+  brokerSession=null;
+  broker=window.open(brokerOrigin+'/github-bridge.html','route-mount-github','popup,width=520,height=440');
+  if(!broker)show('Allow popups for Route & Mount, then try connecting again.');
+  else show('Continue in the GitHub connection window.');
  });
  find('sign-out').addEventListener('click',()=>run(async()=>{
   await api('logout',{});
+  if(onPages)brokerSession=null;
   user=null;dialog.close();notify('Signed out of GitHub.');
  }));
  repo.addEventListener('change',()=>run(()=>loadBranches()));
