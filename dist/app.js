@@ -1,7 +1,8 @@
+import {boardDrillDxf,fasteners,mountingHoles,readMountPattern,validateMounting} from './mounting.js?v=1';
 import {applyBatteryFeed,batteryFeed,batteryConnectorGauges} from './battery-feeds.js?v=3';
 import {bundleRadiusOverrides} from './bundle-radius.js?v=51';
 import {leadBundleGeometry} from './lead-bundling.js?v=42';
-import {replacementPorts,replacePart} from './replace-part.js?v=39';
+import {replacementPorts,replacePart} from './replace-part.js?v=40';
 import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector,reshapeInlineConnector,changeBundlePointType,syncBundlePoints} from './inline-bundles.js?v=52';
 import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=51';
 import {minimumGauge,gaugeAllowed,selectFuse,protectionType,fuseAppearance} from './fuse-rules.js?v=12';
@@ -27,7 +28,7 @@ import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=53';
 import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts,matingPose,renderTrunkLabelSVG,trunkLabelAnchor,trunkLabelPlacement} from './harness-ui.js?v=57';
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
 import {prepopulatePower} from './power-policies.js?v=12';
-import {library,kinds,demo,definition} from './library.js?v=64';
+import {library,kinds,demo,definition} from './library.js?v=65';
 import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject as validateLayout} from './geometry.js?v=53';
 import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=44';
 import {nearestEdgeDirection,portExitDirections,autorouteProject,handRouteConflict} from './orthogonal.js?v=56';
@@ -40,6 +41,7 @@ const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&
 import {migratePdhChannelNumbering} from './rev-footprints.js?v=14';
 function validateProject(data,parts){
  const validated=validateLayout(data,parts);
+ for(const part of validated.parts)validateMounting(part.mounting);
  validated.pdhChannelNumbering=1;
  return validated;
 }
@@ -564,6 +566,15 @@ function renderCanvas(alignment=null,exporting=false){
  }else out+=markup;}out+='</g>';
  }
  out+=trunkLabels+trunkPorts;
+ if(selected?.kind==='board'||selected?.kind==='part'){
+  const parts=selected.kind==='board'?project.parts.filter(p=>p.board===selected.id):[chosen()];
+  for(const part of parts.filter(p=>p?.mounting)){
+   const board=boardBy(part.board);
+   try{
+    for(const h of mountingHoles(part,definition(part)))out+=`<circle cx="${board.x+h.x}" cy="${board.y+h.y}" r="${h.d/2}" fill="#101821" stroke="#9be4bc" stroke-width=".8" pointer-events="none"/>`;
+   }catch{/* The DXF export reports invalid mounting settings after a footprint edit. */}
+  }
+ }
  if(selected?.kind==='part'){const p=chosen(),d=definition(p),g=globalPart(p),c=transform([d.w/2,d.h/2],g.x,g.y,p.angle),radius=rotationRingRadius(d.w,d.h),h=transform([d.w/2,d.h/2-radius],g.x,g.y,p.angle),active=drag?.kind==='rotate';out+=`<g class="rotation-control ${active?'rotating':''}"><circle class="rotation-ring" cx="${c[0]}" cy="${c[1]}" r="${radius}" pointer-events="none"/>${Array.from({length:8},(_,i)=>{const a=i*Math.PI/4,x=Math.sin(a),y=-Math.cos(a);return `<path class="rotation-tick" d="M${c[0]+x*(radius-4)},${c[1]+y*(radius-4)} L${c[0]+x*(radius+4)},${c[1]+y*(radius+4)}"/>`;}).join('')}<path d="M${c[0]},${c[1]} L${h[0]},${h[1]}"/><circle data-rotate-handle="true" cx="${h[0]}" cy="${h[1]}" r="6"/>${active?`<text class="rotation-readout" x="${c[0]}" y="${c[1]+radius+14}" text-anchor="middle">${p.angle}° · ${drag.step===1?'free 1°':'snap 45°'}</text>`:''}<title>Drag rotation handle: inside ring snaps to absolute 45°; outside rotates by 1°</title></g>`;}
  const canvasRect=svg.getBoundingClientRect(),pixelScale=Math.min(canvasRect.width/view[2],canvasRect.height/view[3]);
  const w=selected?.kind==='wire'?wireBy(selected.id):null;
@@ -657,7 +668,7 @@ function renderInspector(){
  }
  if(selected?.kind==='parts'){ $('#inspector').innerHTML=`<div class="selection-name">${o.length} components selected</div><p class="muted">Drag a selected component to move the selection.</p>`;return;}if(!o){$('#inspector').innerHTML=`<div class="empty-icon">⌖</div><div class="selection-name">Your electronics,<br>in place.</div><p class="muted">Select a component, board, or wire to edit its properties. Use the side selector for front/back routing.</p><div class="metric"><span>Assembly</span><strong>${project.boards.length} boards</strong></div><div class="metric"><span>Known route plans</span><strong>${esc(fmt(project.wires.reduce((n,w)=>n+plan(w).knownLength,0)))}</strong></div><p class="note">Start with the example or add your own boards. Changes save automatically in this browser. Save a project file to keep a portable copy.</p><button id="load-example" class="full">Reload example</button>`;return;}
  if(selected.kind==='part'){
- const def=definition(o);out=`<div class="selection-kind">${esc(def.category)}</div><div class="selection-name">${esc(def.name)}</div><div class="selection-subtitle">${esc(def.maker)} · ${esc(fmt(def.w))} × ${esc(fmt(def.h))}</div>${field('Label','name',o.name,'text','maxlength="80"')}<label class="field">Board<select data-field="board">${project.boards.map(b=>`<option value="${esc(b.id)}" ${b.id===o.board?'selected':''}>${esc(b.name)}</option>`).join('')}</select></label><div class="two-col">${field(`X (${units})`,'x',inputNum(o.x),'number','step="any"')}${field(`Y (${units})`,'y',inputNum(o.y),'number','step="any"')}</div><div class="two-col">${field(`Envelope W (${units})`,'w',inputNum(def.w),'number','min="0.1" step="any" '+(def.verifiedPorts||o.type==='connector-bank'?'disabled':''))}${field(`Envelope H (${units})`,'h',inputNum(def.h),'number','min="0.1" step="any" '+(def.verifiedPorts||o.type==='connector-bank'?'disabled':''))}</div>${selectField('Mounting side','side',o.side||'front',[['front','Front'],['back','Back']])}${field('Rotation (degrees)','angle',o.angle,'number','step="1"')}<button id="rotate-drag" class="full">Rotate with handle</button><div class="actions"><button id="rotate">Rotate 45°</button><button id="duplicate">Duplicate</button><button id="delete" class="danger">Delete</button></div><p class="note">${esc(def.accuracy)}. ${!def.verifiedEnvelope?'Set the envelope from vendor CAD for meaningful clearance checks. ':''}${def.source?` <a href="${esc(def.source)}" target="_blank" rel="noopener">Catalog / reference</a>`:''}</p>${def.catalog?`<div class="catalog-status">${esc(def.status)} · ${esc(def.rule)}${def.nextSeason?`<br><span>${esc(def.nextSeason)}</span>`:''}</div><p class="note">${esc(def.partNumbers||'No part number specified')}${def.note?'<br>'+esc(def.note):''}${def.nextSeasonSource?`<br><a href="${esc(def.nextSeasonSource)}" target="_blank" rel="noopener">2027 announcement</a>`:''}</p>`:''}${def.cadSource?`<p class="note"><a href="${esc(def.cadSource)}" target="_blank" rel="noopener">Vendor CAD / drawing</a><br>${esc(def.provenance||'See CAD source for geometry provenance.')}<br>Connector group anchors are not complete pinout models. Z-facing entries and terminal fan-outs require clearance review.</p>`:''}<h2 style="margin:22px 0 10px">${def.verifiedPorts?'CAD connector positions':'Provisional connection anchors'}</h2>${pBankControls(o,def)}${breakerSettingsForm(o,def)}${switchSettingsForm(o,def)}${canSettingsForm(o,def)}${def.ports.map(t=>`<button class="port-option" data-start-port="${esc(t.id)}">${esc(t.label)}<small class="connector-type-label">${esc(connectorType(t))}</small><span style="color:${kinds[t.kind].color}">${kinds[t.kind].label}</span></button>`).join('')}`;
+ const def=definition(o);out=`<div class="selection-kind">${esc(def.category)}</div><div class="selection-name">${esc(def.name)}</div><div class="selection-subtitle">${esc(def.maker)} · ${esc(fmt(def.w))} × ${esc(fmt(def.h))}</div>${field('Label','name',o.name,'text','maxlength="80"')}<label class="field">Board<select data-field="board">${project.boards.map(b=>`<option value="${esc(b.id)}" ${b.id===o.board?'selected':''}>${esc(b.name)}</option>`).join('')}</select></label><div class="two-col">${field(`X (${units})`,'x',inputNum(o.x),'number','step="any"')}${field(`Y (${units})`,'y',inputNum(o.y),'number','step="any"')}</div><div class="two-col">${field(`Envelope W (${units})`,'w',inputNum(def.w),'number','min="0.1" step="any" '+(def.verifiedPorts||o.type==='connector-bank'?'disabled':''))}${field(`Envelope H (${units})`,'h',inputNum(def.h),'number','min="0.1" step="any" '+(def.verifiedPorts||o.type==='connector-bank'?'disabled':''))}</div>${selectField('Mounting side','side',o.side||'front',[['front','Front'],['back','Back']])}${field('Rotation (degrees)','angle',o.angle,'number','step="1"')}<button id="rotate-drag" class="full">Rotate with handle</button><div class="actions"><button id="rotate">Rotate 45°</button><button id="duplicate">Duplicate</button><button id="delete" class="danger">Delete</button></div><p class="note">${esc(def.accuracy)}. ${!def.verifiedEnvelope?'Set the envelope from vendor CAD for meaningful clearance checks. ':''}${def.source?` <a href="${esc(def.source)}" target="_blank" rel="noopener">Catalog / reference</a>`:''}</p>${def.catalog?`<div class="catalog-status">${esc(def.status)} · ${esc(def.rule)}${def.nextSeason?`<br><span>${esc(def.nextSeason)}</span>`:''}</div><p class="note">${esc(def.partNumbers||'No part number specified')}${def.note?'<br>'+esc(def.note):''}${def.nextSeasonSource?`<br><a href="${esc(def.nextSeasonSource)}" target="_blank" rel="noopener">2027 announcement</a>`:''}</p>`:''}${def.cadSource?`<p class="note"><a href="${esc(def.cadSource)}" target="_blank" rel="noopener">Vendor CAD / drawing</a><br>${esc(def.provenance||'See CAD source for geometry provenance.')}<br>Connector group anchors are not complete pinout models. Z-facing entries and terminal fan-outs require clearance review.</p>`:''}<h2 style="margin:22px 0 10px">${def.verifiedPorts?'CAD connector positions':'Provisional connection anchors'}</h2>${pBankControls(o,def)}${breakerSettingsForm(o,def)}${switchSettingsForm(o,def)}${canSettingsForm(o,def)}${mountingControls(o,def)}${def.ports.map(t=>`<button class="port-option" data-start-port="${esc(t.id)}">${esc(t.label)}<small class="connector-type-label">${esc(connectorType(t))}</small><span style="color:${kinds[t.kind].color}">${kinds[t.kind].label}</span></button>`).join('')}`;
  }else if(selected.kind==='bundle'){out=bundleInspector(o);
  }else if(selected.kind==='trunk'){
   out=trunkInspector(project,o,fmt);
@@ -666,7 +677,7 @@ function renderInspector(){
    out+=`<button data-finish-trunk-at="${esc(mate)}" class="full">Finish at ${esc(partBy(mate).name)}</button>`;
   }
  }else if(selected.kind==='board'){
- const bb=bounds(o.outline);out=`<div class="selection-kind">${o.shape==='cad'?'Imported CAD':'Rectangle board'}</div><div class="selection-name">${esc(o.name)}</div><div class="selection-subtitle">${esc(fmt(bb.maxX-bb.minX))} × ${esc(fmt(bb.maxY-bb.minY))}${o.holes.length?` · ${o.holes.length} cutouts`:''}</div>${field(`Board thickness (${units})`,'thickness',inputNum(o.thickness||3.2),'number','min="0.1" step="any"')}${field('Board name','name',o.name,'text','maxlength="80"')}<div class="two-col">${field(`Assembly X (${units})`,'x',inputNum(o.x),'number','step="any"')}${field(`Assembly Y (${units})`,'y',inputNum(o.y),'number','step="any"')}</div>${o.shape==='rectangle'?`<div class="two-col">${field(`Width (${units})`,'width',inputNum(o.width),'number','min="0.1" step="any"')}${field(`Height (${units})`,'height',inputNum(o.height),'number','min="0.1" step="any"')}</div>`:`${field('Scale outline by','scale',1,'number','min="0.001" step="any"')}<p class="note">Scale changes the outline, not component sizes. Check the dimensions against your CAD drawing.</p>`}<button id="rotate" class="full">Rotate board 90°</button><div class="module-copy-actions"><label class="field">Number of module copies<input id="module-copy-count" type="number" min="1" max="${100-project.boards.length}" step="1" value="1" required ${project.boards.length>=100?'disabled':''}></label><button id="review-module-copies" ${project.boards.length>=100?'disabled':''}>Review module copies</button></div><div class="actions"><button id="delete" class="danger" ${project.boards.length===1?'disabled':''}>Delete board</button></div><p class="note">Part positions are relative to this board. Moving the board carries its parts, attached wire spans, bends and vias. Cross-board gap points stay in assembly coordinates.</p>`;
+ const bb=bounds(o.outline);out=`<div class="selection-kind">${o.shape==='cad'?'Imported CAD':'Rectangle board'}</div><div class="selection-name">${esc(o.name)}</div><div class="selection-subtitle">${esc(fmt(bb.maxX-bb.minX))} × ${esc(fmt(bb.maxY-bb.minY))}${o.holes.length?` · ${o.holes.length} cutouts`:''}</div>${field(`Board thickness (${units})`,'thickness',inputNum(o.thickness||3.2),'number','min="0.1" step="any"')}${field('Board name','name',o.name,'text','maxlength="80"')}<div class="two-col">${field(`Assembly X (${units})`,'x',inputNum(o.x),'number','step="any"')}${field(`Assembly Y (${units})`,'y',inputNum(o.y),'number','step="any"')}</div>${o.shape==='rectangle'?`<div class="two-col">${field(`Width (${units})`,'width',inputNum(o.width),'number','min="0.1" step="any"')}${field(`Height (${units})`,'height',inputNum(o.height),'number','min="0.1" step="any"')}</div>`:`${field('Scale outline by','scale',1,'number','min="0.001" step="any"')}<p class="note">Scale changes the outline, not component sizes. Check the dimensions against your CAD drawing.</p>`}<button id="export-board-drill" class="full">Export board DXF</button><button id="rotate" class="full">Rotate board 90°</button><div class="module-copy-actions"><label class="field">Number of module copies<input id="module-copy-count" type="number" min="1" max="${100-project.boards.length}" step="1" value="1" required ${project.boards.length>=100?'disabled':''}></label><button id="review-module-copies" ${project.boards.length>=100?'disabled':''}>Review module copies</button></div><div class="actions"><button id="delete" class="danger" ${project.boards.length===1?'disabled':''}>Delete board</button></div><p class="note">Part positions are relative to this board. Moving the board carries its parts, attached wire spans, bends and vias. Cross-board gap points stay in assembly coordinates.</p>`;
  }else{
  const pp=plan(o),spec=pp.spec,edit=routeEditor(o),endLabel=end=>`${partBy(end.part).name} / ${definition(partBy(end.part)).ports.find(p=>p.id===end.port)?.label||o.fromClass?.class||'Unassigned output'}`;
  out=`<div class="selection-kind">${spec.paired?(spec.twisted?'Twisted pair':spec.count===3?'Three conductors':'Wire pair'):'Single cable'}</div><div class="selection-name">${esc(o.name)}</div>${field('Wire label','name',o.name,'text','maxlength="80"')}${o.harness?`<p class="note">Member ${esc(o.harness.slot)} of <button data-choose-trunk="${esc(o.harness.trunk)}">${esc((project.trunks||[]).find(t=>t.id===o.harness.trunk)?.name||'Trunk')}</button>. Original endpoints and circuit identity are preserved.</p>${selectField('Editable breakout','harnessSection',wireSection,[['from','Source harness'],['to','Destination harness']])}`:''}<div class="route-end">From: ${esc(endLabel(o.from))}<br>To: ${esc(endLabel(o.to))}</div>${equivalentPortFields(o)}<div class="actions"><button data-reconnect="from">Reconnect source</button><button data-reconnect="to">Reconnect destination</button></div>${o.kind==='power'?field('Branch breaker / fuse (A)','breakerAmps',o.breakerAmps??'','number','min="1" max="60" step="1" placeholder="Specify breaker"'):''}${o.cable?`<p class="note">${esc(o.cable.type)} · ${esc(o.cable.protocol)} · ${o.cable.conductors} conductors inside one jacket. Carries CAN and sensor power.</p>`:''}${o.policy?`<p class="note">${esc(o.policy.status||'Planning')} · ${esc(o.policy.note||'')}${o.policy.source?` <a href="${esc(o.policy.source)}" target="_blank" rel="noopener">Source</a>`:''}</p>`:''}<div class="actions"><button id="simplify-route" ${pending(o)?'disabled':''}>Simplify wire</button><button id="autoroute-selected">Autoroute this connection</button></div>${selectField('Construction','construction',o.construction||(o.kind==='can'?'twisted':o.kind==='power'?'pair':'single'),[['single','Single cable'],['pair','Parallel pair'],['twisted','Twisted pair'],['triple','Three conductors']])}${wireGaugeField(o)}
@@ -1425,6 +1436,8 @@ document.addEventListener('click',event=>{
  const button=event.target.closest('button');if(!button)return;const d=button.dataset;
  if(d.layoutIssue!==undefined){focusIssue(Number(d.layoutIssue));return;}
  if(button.id==='save-project')return downloadProject();
+ if(button.id==='export-board-drill'&&selected?.kind==='board')return downloadBoardDrill(chosen());
+ if(button.id==='clear-mounting'&&selected?.kind==='part'){snapshot();delete chosen().mounting;update();return;}
  if(button.dataset.bundlePointType&&selected?.kind==='part'){
   const bank=chosen();
   convertBundlePoint(bank,button.dataset.bundlePointType);return;
@@ -1447,6 +1460,77 @@ $('#cad-form').addEventListener('submit',async event=>{event.preventDefault();co
 function loadShapedExample(){addContours([{outline:[[0,0],[350,0],[350,100],[250,100],[250,300],[0,300]],holes:[[[40,150],[100,150],[100,220],[40,220]]]},{outline:rectangle(150,300).map(p=>[p[0]+400,p[1]]),holes:[]}],'Shaped panel');}
 const projectMetadataId='first-wiring-project';
 const projectFileLimit=10e6;
+function mountingControls(part,def){
+ const m=part.mounting,holes=def.holes||[];
+ const mode=m?.mode||(holes.length?'clearance':/^(radio|catalog-vh-109-radio-)/.test(part.type)?'zip-tie':'custom');
+ const thread=holes.find(h=>h.thread)?.thread;
+ const defaultFastener=thread?'#'+thread:(holes.length&&Math.min(...holes.map(h=>h.d))<3?'M2×0.4':'M3×0.5');
+ const fastener=m?.fastener||defaultFastener;
+ const rows=m?.pattern?.map(h=>[h.x,h.y,h.d].join(', ')).join('\n')||'';
+ const modes=[['clearance','Screw clearance'],['tap','Tap drill'],['zip-tie','Zip-tie pair'],['custom','Custom mount']];
+ const option=([value,label],current)=>`<option value="${esc(value)}" ${value===current?'selected':''}>${esc(label)}</option>`;
+ const input=(label,name,value,placeholder='')=>`<label class="field">${label}<input name="${name}" type="number" step="any" value="${esc(value??'')}" placeholder="${esc(placeholder)}"></label>`;
+ const details=holes.length
+  ?`<details><summary>${holes.length} catalog mounting holes</summary><ul>${holes.map(h=>`<li>${h.x.toFixed(2)}, ${h.y.toFixed(2)} mm · Ø${h.d} mm${h.thread?' · #'+esc(h.thread):''}</li>`).join('')}</ul></details>`
+  :'<p class="note">Catalog screw-hole measurements are unavailable. Enter your measured holes or use a zip-tie or custom pattern.</p>';
+ return `<h2>Board mounting</h2>${details}<form id="component-mounting">
+  <label class="field">Mounting method<select name="mode">${modes.map(o=>option(o,mode)).join('')}</select></label>
+  <div data-mount-fields="screw" ${['clearance','tap'].includes(mode)?'':'hidden'}>
+   <label class="field">Fastener<select name="fastener">${[...Object.keys(fasteners).map(name=>[name,name]),['custom','Custom diameter']].map(o=>option(o,fastener)).join('')}</select></label>
+   ${input('Custom fastener outside diameter (mm)','major',m?.fastener==='custom'?m.major:'')}
+   ${input('Board drill diameter override (mm)','override',m?.override,'Use size from fastener')}
+  </div>
+  <div data-mount-fields="zip-tie" ${mode==='zip-tie'?'':'hidden'}>
+   ${input('Hole diameter (mm)','diameter',m?.mode==='zip-tie'?m.diameter:def.tiePositions?7:5)}
+   ${input('Gap from case to hole edge (mm)','gap',m?.gap??2)}
+   <label class="field">Positions along the case (%)<input name="along" value="${esc((m?.along||def.tiePositions||[50]).join(', '))}"></label>
+   <p class="note">Enter one percentage per tie, separated by commas.</p>
+  </div>
+  <div data-mount-fields="pattern" ${mode==='zip-tie'?'hidden':''}>
+   <label class="field">Custom hole pattern (mm)<textarea name="pattern" rows="4" placeholder="X, Y, diameter">${esc(rows)}</textarea></label>
+   <p class="note">Use one X, Y, diameter row per hole. Start at the component’s unrotated top-left corner, with Y increasing down. Screw modes use listed diameters to check fit. Custom mode exports the listed diameters directly for brackets and adapters.</p>
+  </div>
+  <div class="actions"><button class="primary" type="submit">Apply board holes</button>${m?'<button type="button" id="clear-mounting">Remove board holes</button>':''}</div>
+ </form>`;
+}
+$('#inspector').addEventListener('change',event=>{
+ if(event.target.name!=='mode'||event.target.form?.id!=='component-mounting')return;
+ const form=event.target.form,mode=event.target.value;
+ for(const panel of form.querySelectorAll('[data-mount-fields]')){
+  const key=panel.dataset.mountFields;
+  panel.hidden=key==='screw'?!['clearance','tap'].includes(mode):key==='zip-tie'?mode!=='zip-tie':mode==='zip-tie';
+ }
+});
+$('#inspector').addEventListener('submit',event=>{
+ if(event.target.id!=='component-mounting'||selected?.kind!=='part')return;
+ event.preventDefault();
+ const part=chosen(),form=new FormData(event.target),mode=form.get('mode'),numeric=key=>Number(form.get(key));
+ try{
+  let mounting={mode};
+  if(mode==='zip-tie')Object.assign(mounting,{diameter:numeric('diameter'),gap:numeric('gap'),along:form.get('along').split(',').map(v=>v.trim()?Number(v):NaN)});
+  else{
+   mounting.pattern=readMountPattern(form.get('pattern'));
+   if(mode!=='custom'){
+    const fastener=form.get('fastener'),preset=fasteners[fastener],override=form.get('override').trim()?numeric('override'):undefined;
+    Object.assign(mounting,{fastener,major:preset?.[0]??numeric('major'),diameter:override??preset?.[mode==='tap'?2:1],override});
+   }
+  }
+  mountingHoles({...part,mounting},definition(part));
+  snapshot();part.mounting=mounting;update();
+ }catch(error){toast(error.message);}
+});
+function downloadBoardDrill(board){
+ try{
+  const parts=project.parts.filter(part=>part.board===board.id&&part.mounting);
+  const mounts=parts.flatMap(part=>mountingHoles(part,definition(part)));
+  const dxf=boardDrillDxf(board,mounts,viaNodes().filter(v=>v.board===board.id));
+  const url=URL.createObjectURL(new Blob([dxf],{type:'application/dxf'})),link=document.createElement('a');
+  link.href=url;link.download=(board.name.replace(/[^a-z0-9_-]+/gi,'-')||'board')+'-mounting.dxf';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  status(`Board DXF downloaded with ${mounts.length} mounting holes.`);
+ }catch(error){toast(error.message);}
+}
+
 function layoutExport(){
  const previous={selected,view,layer,draft,drag,placing,reconnecting,routingReferences,routingBundles,wireBundles,sharedBendRadii};
  try{

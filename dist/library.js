@@ -42,7 +42,7 @@ for(const item of officialInventory){
 }
 import {vendorFootprints} from './vendor-footprints.js?v=12';
 import {revFootprints} from './rev-footprints.js?v=14';
-import {radioFootprints,portCorrections} from './radio-footprints.js?v=12';
+import {radioFootprints,portCorrections} from './radio-footprints.js?v=13';
 for(const[key,fp]of Object.entries({...vendorFootprints,...revFootprints,...radioFootprints})){
  if(!library[key])continue;const prior=library[key],retiredPorts=prior.ports.filter(p=>!fp.ports.some(n=>n.id===p.id)).map(p=>({...p,x:p.x*fp.w/prior.w,y:p.y*fp.h/prior.h,label:'Obsolete schematic anchor: '+p.label,unresolved:true}));library[key]={...prior,...fp,retiredPorts,source:prior.source,geometrySource:fp.cadSource,provenance:fp.provenance||fp.geometryNote};
 }
@@ -77,7 +77,7 @@ for(const d of Object.values(library))for(const p of d.ports){
  if(d.short==='REV PDH'&&/^ch\d+$/.test(p.id))p.connector='WAGO';
  if(!p.connector&&/lead pair|lead group|case exit/i.test(p.label||''))p.pigtail=true;
 }
-import {miniPowerModule} from './mini-power-module.js?v=12';
+import {miniPowerModule} from './mini-power-module.js?v=13';
 library['rev-mini-power-module']=miniPowerModule;
 import {cancoderParts} from './cancoder.js?v=12';
 Object.assign(library,cancoderParts);
@@ -104,6 +104,9 @@ import {customParts,rawDefinition} from './custom-parts.js?v=12';
 import {hardwareAdditions} from './hardware-additions.js?v=17';
 Object.assign(library,customParts);
 for(const [key,value] of Object.entries(hardwareAdditions))library[key]={...library[key],...value,geometrySource:value.geometrySource||value.source||library[key]?.geometrySource,source:library[key]?.catalog?library[key].source:value.source||library[key]?.source,name:library[key]?.catalog?library[key].name:value.name||library[key]?.name};
+// Limelight 4 drawing: four through-bores on 72 × 40 mm centers.
+const ll4=library.limelight4;
+ll4.holes=[-36,36].flatMap(dx=>[-20,20].map(dy=>({x:ll4.w/2+dx,y:ll4.h/2+dy,d:5.11})));
 for(const [model,width] of [[44,47.4],[60,63.5]]){
  const part=library['catalog-kraken-x'+model],height=75,scale=model/60;
  const source=`https://docs.wcproducts.com/welcome/electronics/kraken-x${model}/kraken-x${model}-motor/overview-and-features/physical-specifications`;

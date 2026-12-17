@@ -11,13 +11,13 @@ const ports=(v2=false)=>{
   {id:'power',label:v2?'DC input (12V label)':'DC input',x:full,y:cy-e,kind:'power',dx:1,dy:0,conductors:2,pins:[{x:full,y:cy-e-1.75,label:'+',polarity:'positive'},{x:full,y:cy-e+1.75,label:'−',polarity:'negative'}]}
  ];
 };
-const v1={w:117.2,h:53.98952563478,height:30.1,outline:rect(117.2,53.98952563478),bodyOutline:rect(115,53.98952563478),holes:[],ports:ports(),verifiedEnvelope:true,verifiedPorts:true,
+const v1={w:117.2,h:53.98952563478,height:30.1,outline:rect(117.2,53.98952563478),bodyOutline:rect(115,53.98952563478),tiePositions:[-1,1].map(sign=>50+sign*50*3.031*25.4/115),holes:[],ports:ports(),verifiedEnvelope:true,verifiedPorts:true,
  accuracy:'Vendor STEP envelope and individual connector opening centers',cadSource:'https://frc-radio.vivid-hosting.net/tech-specs/cad-files-and-drawings',source:'https://frc-radio.vivid-hosting.net/tech-specs/ports',
  geometryNote:'VH-109 Public 2024-01-02 STEP: case115mm long; DCterminal extends2.2mm. Four RJ45 ports, two at each short end. No board mounting holes specified. Full evidence and source photo links in references/component-art/evidence.json.'};
 export const radioFootprints={
  radio:{...v1},
  'catalog-vh-109-radio-v1-5':{...v1,geometryNote:v1.geometryNote+' V1.5 retrofit retains the original enclosure; see vendor V1.5 upgrade instructions.'},
- 'catalog-vh-109-radio-v2':{...v1,w:121.4,h:52,height:32.2,outline:rect(121.4,52),bodyOutline:rect(119.2,52),ports:ports(true),cadSource:'https://wcproducts.info/files/frc/cad/WCP-2212.step',source:'https://wcproducts.com/products/frc-radio-v2',geometryNote:'Distinct Robot Radio V2. WCP-2212 STEP supplied in metres; converted to millimeters. Full119.2×52mm case plus2.2mm DCterminal protrusion. Four gigabit RJ45 ports DS,AUX1,AUX2,ROBOT. Case screw features are not asserted to be board mounting holes.'}
+ 'catalog-vh-109-radio-v2':{...v1,tiePositions:undefined,w:121.4,h:52,height:32.2,outline:rect(121.4,52),bodyOutline:rect(119.2,52),ports:ports(true),cadSource:'https://wcproducts.info/files/frc/cad/WCP-2212.step',source:'https://wcproducts.com/products/frc-radio-v2',geometryNote:'Distinct Robot Radio V2. WCP-2212 STEP supplied in metres; converted to millimeters. Full119.2×52mm case plus2.2mm DCterminal protrusion. Four gigabit RJ45 ports DS,AUX1,AUX2,ROBOT. Case screw features are not asserted to be board mounting holes.'}
 };
 const coreConnector=(id,label,x,y,conductors)=>({id,label,x:(x+2.66732283464567)*25.4,y:(1.40748031496063-y)*25.4,kind:'signal',dx:id.startsWith('i2c')?1:0,dy:id.startsWith('i2c')?0:1,entryZ:1,conductors,positionBasis:'Individual keyed socket opening center from production simplified STEP; top-facing connector, projected lead direction'});
 // Replacement lists: remove old grouped io/i2c anchors before adding these.
