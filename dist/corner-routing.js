@@ -160,8 +160,47 @@ export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirecti
  alignConnectorLead(points,controls,sourceIndices,toDirection,grid);
  points.reverse();controls.reverse();sourceIndices.reverse();
  }
+ // A diagonal normal can intersect the next grid lane directly. Remove the
+ // short adapter when its two bends would overlap and the ray reaches that lane.
+ const blendExit=direction=>{
+  const d=normal(direction);
+  if(!d||d.some(n=>Math.abs(n)<EPS)||points.length<4)return;
+  const [origin,first]=points;
+  if(!normalHint(first,origin,d))return;
+  const trim=(u,v)=>minRadius*Math.tan(Math.acos(Math.max(-1,Math.min(1,u[0]*v[0]+u[1]*v[1])))/2);
+  for(let j=2;j<Math.min(points.length-1,5);j++){
+   const adapter=points[j],next=points[j+1];
+   if(controls[j].protected||controls[j].bankStation||Math.hypot(adapter[0]-points[j-1][0],adapter[1]-points[j-1][1])>=2*minRadius)break;
+   const axis=Math.abs(adapter[0]-next[0])<EPS?0:Math.abs(adapter[1]-next[1])<EPS?1:-1;
+   if(axis<0)continue;
+   const t=(adapter[axis]-origin[axis])/d[axis],intersection=origin.map((n,i)=>n+d[i]*t),along=1-axis;
+   const outgoing=normal(next.map((n,i)=>n-adapter[i])),required=trim(d,outgoing);
+   const remaining=(next[along]-intersection[along])*outgoing[along];
+   const after=points[j+2],nextTrim=after?trim(outgoing,normal(after.map((n,i)=>n-next[i]))):0;
+   if(t<Math.max(minRadius,required)-EPS||remaining<required+nextTrim-EPS)continue;
+   points[1]=intersection;controls[1].point=[...intersection];
+   points.splice(2,j-1);controls.splice(2,j-1);sourceIndices.splice(2,j-1);
+   break;
+  }
+ };
+ if(!preserveCorners){
+  blendExit(fromDirection);
+  points.reverse();controls.reverse();sourceIndices.reverse();
+  blendExit(toDirection);
+  points.reverse();controls.reverse();sourceIndices.reverse();
+ }
  const routeControls=pruneLoops?eraseRouteLoops(controls,{preserveStart:!!fromDirection,preserveEnd:!!toDirection,canCut:(kept,i,next)=>!kept.slice(i+1).some(c=>c.endpoint||c.protected)||next.endpoint==='to'&&kept.slice(i+1).every(c=>c.endpoint==='to')}).entries.map(c=>
   c.join?{point:c.point,kind:'elbow',generated:true,locked:false,sourceIndex:null}:c):controls;
+ if(pruneLoops&&!preserveCorners){
+  points.splice(0,points.length,...routeControls.map(c=>[...c.point]));
+  controls.splice(0,controls.length,...routeControls);
+  sourceIndices.splice(0,sourceIndices.length,...routeControls.map(c=>c.sourceIndex));
+  blendExit(fromDirection);
+  points.reverse();controls.reverse();sourceIndices.reverse();
+  blendExit(toDirection);
+  points.reverse();controls.reverse();sourceIndices.reverse();
+  routeControls.splice(0,routeControls.length,...controls);
+ }
  return{points:routeControls.map(c=>c.point),controlPoints:routeControls.map(c=>[...c.point]),controls:routeControls,
   sourceIndices:routeControls.map(c=>c.sourceIndex),fromEscape:from,toEscape:to,invalidSegments:[],
   warnings:[...new Set([...from.warnings,...to.warnings])].filter(m=>!m.includes('unspecified'))};

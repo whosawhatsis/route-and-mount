@@ -7,10 +7,14 @@ export function moveCorner(points,index,globalXY,{boards=[],fromAnchor,toAnchor,
  if(!Array.isArray(points)||points.length>1000||!Number.isInteger(index)||index<0||index>=points.length)throw Error('Choose an existing corner from at most1,000 explicit points.');
  if(!Array.isArray(lockedIndices)||lockedIndices.some(i=>!Number.isInteger(i)||i<0||i>=points.length))throw Error('Locked corner indices must refer to existing points.');
  const result=structuredClone(points),target=xy(globalXY,'New corner'),locked=new Set(lockedIndices);
- const constrain=(anchor,d)=>{if(!anchor||!d)return;const a=xy(anchor,'Connector');if(Math.abs(d[0])<EPS){target[0]=a[0];target[1]=a[1]+Math.sign(d[1])*Math.max(minLead,(target[1]-a[1])*Math.sign(d[1]));}else if(Math.abs(d[1])<EPS){target[1]=a[1];target[0]=a[0]+Math.sign(d[0])*Math.max(minLead,(target[0]-a[0])*Math.sign(d[0]));}};
+ const constrain=(anchor,d)=>{if(!anchor||!d)return;const a=xy(anchor,'Connector');if(Math.abs(d[0])<EPS){target[0]=a[0];target[1]=a[1]+Math.sign(d[1])*Math.max(minLead,(target[1]-a[1])*Math.sign(d[1]));}else if(Math.abs(d[1])<EPS){target[1]=a[1];target[0]=a[0]+Math.sign(d[0])*Math.max(minLead,(target[0]-a[0])*Math.sign(d[0]));}else{
+  const norm=Math.hypot(...d),dir=d.map(n=>n/norm),reach=Math.max(minLead,(target[0]-a[0])*dir[0]+(target[1]-a[1])*dir[1]);
+  const t=grid?Math.min(...dir.map((v,i)=>((v>0?Math.ceil((a[i]+reach*v)/grid):Math.floor((a[i]+reach*v)/grid))*grid-a[i])/v)):reach;
+  target.splice(0,2,...a.map((n,i)=>n+dir[i]*t));
+ }};
  if(index===0)constrain(fromAnchor,fromDirection);if(index===points.length-1)constrain(toAnchor,toDirection);
- if(grid&&index===0&&fromDirection){const axis=Math.abs(fromDirection[0])<EPS?1:0,sign=Math.sign(fromDirection[axis]);target[axis]=(sign>0?Math.ceil(target[axis]/grid):Math.floor(target[axis]/grid))*grid;}
- if(grid&&index===points.length-1&&toDirection){const axis=Math.abs(toDirection[0])<EPS?1:0,sign=Math.sign(toDirection[axis]);target[axis]=(sign>0?Math.ceil(target[axis]/grid):Math.floor(target[axis]/grid))*grid;}
+ if(grid&&index===0&&fromDirection&&fromDirection.some(n=>Math.abs(n)<EPS)){const axis=Math.abs(fromDirection[0])<EPS?1:0,sign=Math.sign(fromDirection[axis]);target[axis]=(sign>0?Math.ceil(target[axis]/grid):Math.floor(target[axis]/grid))*grid;}
+ if(grid&&index===points.length-1&&toDirection&&toDirection.some(n=>Math.abs(n)<EPS)){const axis=Math.abs(toDirection[0])<EPS?1:0,sign=Math.sign(toDirection[axis]);target[axis]=(sign>0?Math.ceil(target[axis]/grid):Math.floor(target[axis]/grid))*grid;}
  const boardFor=p=>{const b=boards.find(b=>b.id===p.board);if(!b)throw Error('Via refers to a missing board.');return b;};
  const global=p=>{const a=xy(p,'Corner');if(p?.type!=='via')return a;const b=boardFor(p);return xy([a[0]+(b.x||0),a[1]+(b.y||0)],'Via global position');};
  const original=points.map(global),from=fromAnchor==null?null:xy(fromAnchor,'Source anchor'),to=toAnchor==null?null:xy(toAnchor,'Destination anchor');
@@ -37,6 +41,8 @@ export function moveCorner(points,index,globalXY,{boards=[],fromAnchor,toAnchor,
     continue;
    }
   }
+  const endpointDirection=step<0?fromDirection:toDirection;
+  if(!hasNeighbor&&endpointDirection&&endpointDirection.every(n=>Math.abs(n)>EPS))continue;
   if(aligned(neighbor,target))continue;
   const elbow=horizontal?[target[0],neighbor[1]]:[neighbor[0],target[1]];
   if(same(elbow,neighbor)||same(elbow,target))continue;

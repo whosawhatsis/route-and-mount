@@ -3,15 +3,15 @@ import {readLocalProjects,storeLocalProject} from './local-projects.js?v=1';
 import {boardDrillDxf,fasteners,mountingHoles,readMountPattern,validateMounting} from './mounting.js?v=1';
 import {applyBatteryFeed,batteryFeed,batteryConnectorGauges} from './battery-feeds.js?v=3';
 import {bundleRadiusOverrides} from './bundle-radius.js?v=51';
-import {leadBundleGeometry} from './lead-bundling.js?v=42';
+import {leadBundleGeometry} from './lead-bundling.js?v=43';
 import {replacementPorts,replacePart} from './replace-part.js?v=40';
 import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector,reshapeInlineConnector,changeBundlePointType,syncBundlePoints} from './inline-bundles.js?v=52';
 import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=51';
 import {minimumGauge,gaugeAllowed,selectFuse,protectionType,fuseAppearance} from './fuse-rules.js?v=12';
 import {moveWireEnd,relocateWireEnd,terminationError,endpointOccupants} from './endpoint-editing.js?v=55';
 import {conductorTrace,fanThroughInlineBank} from './conductor-geometry.js?v=50';
-import {moveCorner} from './corner-editing.js?v=35';
-import {buildCornerRoute,connectorLeadPreview,endpointEscape,nextCornerPath} from './corner-routing.js?v=37';
+import {moveCorner} from './corner-editing.js?v=36';
+import {buildCornerRoute,connectorLeadPreview,endpointEscape,nextCornerPath} from './corner-routing.js?v=38';
 import {equivalentPorts,swapEquivalentPort} from './port-swaps.js?v=12';
 import {rawDefinition} from './custom-parts.js?v=12';
 import {twistedPairGeometry} from './twisted-pair.js?v=12';
@@ -30,11 +30,11 @@ import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=53';
 import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts,matingPose,renderTrunkLabelSVG,trunkLabelAnchor,trunkLabelPlacement} from './harness-ui.js?v=57';
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
 import {prepopulatePower} from './power-policies.js?v=12';
-import {library,kinds,demo,definition} from './library.js?v=67';
+import {library,kinds,demo,definition} from './library.js?v=68';
 import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject as validateLayout} from './geometry.js?v=53';
-import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=44';
+import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=45';
 import {nearestEdgeDirection,portExitDirections,autorouteProject,handRouteConflict} from './orthogonal.js?v=56';
-import {renderComponentArt,renderFixedJumper,distributionProtectionArt} from './component-art.js?v=57';
+import {renderComponentArt,renderFixedJumper,distributionProtectionArt} from './component-art.js?v=58';
 import {makeExample} from './examples.js?v=15';
 import {reassignClassOutputs,portsCompatible} from './connections.js?v=54';
 import {registerAgentTools} from './agent-control.js?v=57';
@@ -351,10 +351,12 @@ function editableWireRuns(w){
  return unbundledPlan(editable).runs.filter(run=>!w.harness||run.section===wireSection);
 }
 
-function midpointMarkup(a,b,corners,index,trunk,stroke,scale){
+function midpointMarkup(a,b,index,trunk,stroke,scale,attributes=''){
  const point=a.point.map((n,i)=>(n+b.point[i])/2);
- if(corners.some(c=>Math.hypot(c.point[0]-point[0],c.point[1]-point[1])*scale<16))return '';
- return `<g class="route-midpoint" data-${trunk?'trunk-':''}midpoint="${index}" data-x="${point[0]}" data-y="${point[1]}"><circle cx="${point[0]}" cy="${point[1]}" r="3" fill="#1a2734" stroke="${stroke}" stroke-width="1"/><title>Drag to add a routing corner</title></g>`;
+ const span=length([a.point,b.point]);
+ if(span*scale<4)return '';
+ const radius=Math.min(span/3,Math.max(3,4/scale));
+ return `<g class="route-midpoint" ${attributes}data-${trunk?'trunk-':''}midpoint="${index}" data-x="${point[0]}" data-y="${point[1]}"><circle cx="${point[0]}" cy="${point[1]}" r="${radius}" fill="#1a2734" stroke="${stroke}" stroke-width="1"/><title>Drag to add a routing corner</title></g>`;
 }
 
 function bankGripMarkup(bank,scale){
@@ -616,13 +618,6 @@ function renderCanvas(alignment=null,exporting=false){
    for(let i=1;i<controls.length-1;i++){
     const control=controls[i],point=control.point,index=control.sourceIndex===null?'':control.sourceIndex-1;
     if(edit.points[index]?.bundlePoint)continue;
-    if(control.generated&&control.endpoint){
-     const dir=wireDirection(edit,control.endpoint);
-     if(Math.abs(dir[0]*dir[1])>1e-6){
-      out+=`<rect class="escape-control" x="${point[0]-2.5}" y="${point[1]-2.5}" width="5" height="5"><title>Rotated connector adapter</title></rect>`;
-      continue;
-     }
-    }
     out+=`<circle class="route-handle" data-handle="${index}" data-route-run="${runIndex}" data-route-control="${i}" cx="${point[0]}" cy="${point[1]}" r="4" fill="${kinds[w.kind].color}"><title>Drag corner · double-click to remove</title></circle>`;
    }
   }
@@ -636,9 +631,10 @@ function renderCanvas(alignment=null,exporting=false){
    const controls=run.controls||[];
    for(let i=1;i<controls.length;i++){
     const a=controls[i-1],b=controls[i];
-    if(a.generated&&b.generated&&a.endpoint===b.endpoint)continue;
+    if(length([a.point,b.point])<1e-6)continue;
     const next=controls.slice(i).find(c=>c.sourceIndex!==null),index=next?Math.max(0,Math.min(edit.points.length,next.sourceIndex-1)):edit.points.length;
-    out+=midpointMarkup(a,b,corners,index,false,kinds[w.kind].color,pixelScale);
+    out+=midpointMarkup(a,b,index,false,kinds[w.kind].color,pixelScale,
+     `data-mid-run="${runs.indexOf(run)}" data-mid-segment="${i}" `);
    }
   }
  }
@@ -653,7 +649,7 @@ function renderCanvas(alignment=null,exporting=false){
    out+=`<circle data-shared-corner="${point.join(',')}" class="route-handle" cx="${point[0]}" cy="${point[1]}" r="${Math.max(4,6/pixelScale)}" fill="#9be4bc"><title>Drag shared corner</title></circle>`;
   }
  }
- if(selected?.kind==='trunk'&&!draft){const t=chosen(),route=trunkRoute(project,t,{grid:Number($('#grid').value)});for(const c of route.controls)if(c.locked&&c.kind!=='endpoint')out+=`<rect class="escape-control" x="${c.point[0]-2.5}" y="${c.point[1]-2.5}" width="5" height="5"/>`;for(const c of route.controls.filter(c=>c.sourceIndex!==null&&!c.generated)){const i=c.sourceIndex,p=c.point;out+=`<circle class="route-handle trunk-handle" data-trunk-handle="${i}" cx="${p[0]}" cy="${p[1]}" r="5"><title>Drag trunk corner; double-click to remove</title></circle>`;}for(let i=1;i<route.controls.length;i++){const a=route.controls[i-1],b=route.controls[i];if(a.generated&&b.generated&&a.endpoint===b.endpoint)continue;const index=route.controls.slice(i).find(c=>c.sourceIndex!==null)?.sourceIndex??t.points.length;out+=midpointMarkup(a,b,route.controls,index,true,'#9be4bc',pixelScale);}}
+ if(selected?.kind==='trunk'&&!draft){const t=chosen(),route=trunkRoute(project,t,{grid:Number($('#grid').value)});for(const c of route.controls)if(c.locked&&c.kind!=='endpoint')out+=`<rect class="escape-control" x="${c.point[0]-2.5}" y="${c.point[1]-2.5}" width="5" height="5"/>`;for(const c of route.controls.filter(c=>c.sourceIndex!==null&&!c.generated)){const i=c.sourceIndex,p=c.point;out+=`<circle class="route-handle trunk-handle" data-trunk-handle="${i}" cx="${p[0]}" cy="${p[1]}" r="5"><title>Drag trunk corner; double-click to remove</title></circle>`;}for(let i=1;i<route.controls.length;i++){const a=route.controls[i-1],b=route.controls[i];if(a.generated&&b.generated&&a.endpoint===b.endpoint)continue;const index=route.controls.slice(i).find(c=>c.sourceIndex!==null)?.sourceIndex??t.points.length;out+=midpointMarkup(a,b,index,true,'#9be4bc',pixelScale);}}
  if(draft){const spec=wireSpec(draft),preview=draft.cursor?(draft.points.length?nextCornerPath(draftLastCorner(),draft.cursor,draft.posture,Number($('#grid').value)).points.slice(1):[draftFirstCorner(draft.cursor)]):[],raw=draft.points.length?[draftPose().xy,...draft.points.map(n=>resolveNode(n,project.boards)),...preview]:[draftPose().xy,...preview],pts=connectorLeadPreview(raw,draftPose().dir,Number($('#grid').value)),r=roundedRoute(pts,spec.centerRadius);out+=`<path d="${r.path}" fill="none" stroke="${kinds[draft.kind].color}" stroke-width="2" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" pointer-events="none"/>${pts.slice(1).map(p=>`<rect x="${p[0]-2}" y="${p[1]-2}" width="4" height="4" fill="${kinds[draft.kind].color}" pointer-events="none"/>`).join('')}`;}
  if(!exporting&&pixelScale>0)for(const p of project.parts){
   if(p.type==='connector-bank'&&(layer==='both'||layer===(p.side||'front')))out+=bankGripMarkup(p,pixelScale);
@@ -992,10 +988,7 @@ svg.addEventListener('pointerdown',event=>{
    for(let i=1;i<controls.length-1;i++){
     const control=controls[i],index=control.sourceIndex-1;
     if(edit.points[index]?.bundlePoint||edit.points[index]?.locked||edit.points[index]?.generated)continue;
-    if(control.generated&&control.endpoint){
-     const [dx,dy]=wireDirection(edit,control.endpoint);
-     if(Math.abs(dx*dy)>1e-6)continue;
-    }
+
     const distance=length([control.point,pos]);
     if(distance>=nearest)continue;
     nearest=distance;
@@ -1023,7 +1016,7 @@ svg.addEventListener('pointerdown',event=>{
    event.preventDefault();render();return;
   }
  }
- if(event.button===0&&!warningHandle&&!part&&!draft&&!reconnecting&&
+ if(event.button===0&&!warningHandle&&!part&&!draft&&!reconnecting&&!event.target.closest('[data-midpoint]')&&
   !event.target.closest('[data-handle], [data-trunk-handle], [data-trunk-midpoint], [data-rotate-handle]')){
   const lead=hitConnectorLead(pos);
   if(lead){
@@ -1032,7 +1025,7 @@ svg.addEventListener('pointerdown',event=>{
    svg.setPointerCapture(event.pointerId);render();return;
   }
  }
- if(bundle&&!draft&&!reconnecting&&event.button===0){
+ if(bundle&&!draft&&!reconnecting&&event.button===0&&!event.target.closest('[data-midpoint], [data-handle]')){
   const b=wireBundles.find(b=>b.id===bundle.dataset.bundle),hit=b&&bundleHit(b,pos);
   if(!hit)return;
   const now=performance.now(),tap=lastBundleTap;
@@ -1050,7 +1043,7 @@ svg.addEventListener('pointerdown',event=>{
  }
  if(draft){commitDraftCorner(pos);renderCanvas();return;}
  const trunkHandle=event.target.closest('[data-trunk-handle]'),trunkMid=event.target.closest('[data-trunk-midpoint]');
- const handle=warningHandle||event.target.closest('[data-handle]'),midpoint=event.target.closest('[data-midpoint]'),rot=event.target.closest('[data-rotate-handle]');
+ const midpoint=event.target.closest('[data-midpoint]'),handle=midpoint?null:warningHandle||event.target.closest('[data-handle]'),rot=event.target.closest('[data-rotate-handle]');
  if(rot){const p=chosen(),d=definition(p),g=globalPart(p);snapshot();drag={kind:'rotate',id:p.id,center:transform([d.w/2,d.h/2],g.x,g.y,p.angle),radius:rotationRingRadius(d.w,d.h),step:45};svg.setPointerCapture(event.pointerId);return;}
  if(event.button===0&&(handle||midpoint||trunkHandle||trunkMid)){
   const trunk=!!(trunkHandle||trunkMid),owner=chosen(),target=trunk?(trunkHandle||trunkMid):(handle||midpoint);
@@ -1067,7 +1060,7 @@ svg.addEventListener('pointerdown',event=>{
   }
   lastRoutePointTap=corner?{wire:owner.id,index:key,section:trunk?null:wireSection,time:now,x:event.clientX,y:event.clientY}:null;
   drag={kind:trunk?'trunk-handle':'handle',id:owner.id,index,run,controlIndex,start:pos,client:[event.clientX,event.clientY],
-   insertion:corner?null:[Number(target.dataset.x),Number(target.dataset.y)]};
+   insertion:corner?null:[Number(target.dataset.x),Number(target.dataset.y)],midRun:target.dataset.midRun===undefined?null:editableWireRuns(owner)[Number(target.dataset.midRun)],midSegment:Number(target.dataset.midSegment)};
   svg.setPointerCapture(event.pointerId);if(warningHandle)render();return;
  }
  if(part&&selected?.kind==='parts'&&selected.ids.includes(part.dataset.part)){
@@ -1211,19 +1204,56 @@ svg.addEventListener('pointermove',event=>{
      }
     }
    }
-   if(travel<4)return;
+   if(!trunk&&drag.insertion&&drag.midRun&&travel>=1){
+    const controls=drag.midRun.controls,segment=drag.midSegment;
+    const lead=segment===1?componentLead(owner,drag.midRun,'from'):segment===controls.length-1?componentLead(owner,drag.midRun,'to'):null;
+    if(lead&&connectorLeadPeers(lead).length&&Math.abs(pos[1-lead.along]-drag.start[1-lead.along])>Math.abs(pos[lead.along]-drag.start[lead.along])){
+     const gesture={kind:'connector-lead',lead,start:drag.start,target:pos};
+     if(planConnectorLead(gesture,pos)?.edits){drag=gesture;previewConnectorLead(drag);return;}
+    }
+   }
+   if(travel<(drag.insertion?1:4))return;
    snapshot();lastRoutePointTap=null;
    if(drag.run)drag.index=materializeRouteRun(edit,drag.run,drag.controlIndex);
+   const leadAtEnd=drag.midRun?.endIndex===edit.points.length+1;
    if(drag.insertion){
+    if(drag.midRun?.controls.length>2){
+     materializeRouteRun(edit,drag.midRun,1);
+     drag.index=drag.midRun.startIndex+drag.midSegment-1;
+    }
     const [x,y]=drag.insertion,node={type:'waypoint',x,y};
     if(trunk){edit.points.splice(drag.index,0,node);edit.breaks=insertBreaks(edit.breaks||[],drag.index);}
     else insertNode(owner,drag.index,node);
    }
+   let leadAnchor=null;
+   if(!trunk&&drag.insertion&&drag.midRun){
+    const first=drag.midSegment===1&&drag.midRun.startIndex===0;
+    const last=drag.midSegment===drag.midRun.controls.length-1&&leadAtEnd;
+    if(first||last){
+     leadAnchor=drag.index;
+     insertNode(owner,drag.index+(first?1:0),{type:'waypoint',x:drag.insertion[0],y:drag.insertion[1]});
+     if(first)drag.index++;else leadAnchor++;
+    }
+   }
    drag.nodes=structuredClone(edit.points);drag.breaks=[...(edit.breaks||[])];
    drag.context=trunk?trunkCornerContext(owner):cornerContext(owner);
+   if(leadAnchor!==null)drag.context.lockedIndices.push(leadAnchor);
    drag.snapSegments=cornerSnapSegments(drag);
   }
   const grid=Number($('#grid').value),target=snapRouteCorner(pos,drag.snapSegments,grid);
+  if(drag.insertion&&drag.midRun){
+   const a=drag.midRun.controls[drag.midSegment-1].point,b=drag.midRun.controls[drag.midSegment].point;
+   const along=Math.abs(a[1]-b[1])<1e-6?0:Math.abs(a[0]-b[0])<1e-6?1:null;
+   if(along!==null){
+    const across=1-along,span={id:drag.id,axis:along===0?'x':'y',side:drag.midRun.side,from:a,to:b};
+    const coordinate=snapBundleCoordinate(pos[across],grid,span,routingReferences);
+    if(Math.abs(pos[across]-drag.start[across])>Math.abs(pos[along]-drag.start[along])){
+     target[along]=drag.insertion[along];target[across]=coordinate;
+     drag.alignment={...span,coordinate,desired:pos[across]};
+    }
+   }
+  }
+  if(drag.insertion&&length([target,drag.insertion])<.001)target.splice(0,2,...pos);
   if(!drag.insertion&&drag.nodes[drag.index].type!=='via'){
    const dx=Math.abs(pos[0]-drag.start[0]),dy=Math.abs(pos[1]-drag.start[1]),origin=resolveNode(drag.nodes[drag.index],project.boards);
    if(dx>dy*3)target[1]=origin[1];
@@ -1265,6 +1295,13 @@ function endDrag(event){
   if(gesture.before)t.labelPosition=gesture.before;else delete t.labelPosition;
   if(event?.type==='pointercancel'){render();return;}
   snapshot();t.labelPosition=gesture.preview;update();return;
+ }
+ if(drag.kind==='handle'&&drag.insertion&&drag.midRun&&!drag.changed&&event?.type==='pointerup'){
+  const gesture=drag,w=wireBy(gesture.id),edit=routeEditor(w);
+  drag=null;snapshot();
+  if(gesture.midRun.controls.length>2)materializeRouteRun(edit,gesture.midRun,1);
+  const index=gesture.midRun.startIndex+gesture.midSegment-1,[x,y]=gesture.insertion;
+  insertNode(w,index,{type:'waypoint',x,y});update();return;
  }
  if(drag.kind==='pan'){drag=null;return;}
  if(drag.kind==='resize-board'){
@@ -1997,6 +2034,14 @@ function componentLead(w,run,end){
  while(index+1<original.length&&Math.abs(original[index+1].point[1-along]-port[1-along])<1e-6)index++;
  if(marker?.leadTurn){
   original.splice(1,0,{point:marker.leadTurn,sourceIndex:null});index=1;
+ }else if(marker?.leadMerge&&original[1]&&Math.abs(original[1].point[1-along]-port[1-along])>1e-6){
+  // Older saved fan-ins reused a transverse turn without recording it.
+  const fan=controls.slice(1).filter(c=>c.sourceIndex!=null&&edit.points[c.sourceIndex-1]?.leadMerge===marker.leadMerge);
+  const last=fan.at(-1)?.point;
+  if(last){
+   const restored=[...port];restored[along]=last[along];
+   original.splice(1,0,{point:restored,sourceIndex:null});index=1;
+  }
  }
  const turn=original[index]?.point;
  if(!turn||Math.abs(turn[1-along]-port[1-along])>1e-6||(turn[along]-port[along])*sign<=5)return null;

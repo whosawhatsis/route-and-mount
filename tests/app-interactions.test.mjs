@@ -57,6 +57,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
   assert.equal(prefs.get(key),'305');
  }
  assert.match(get('#canvas').innerHTML,/data-port/);
+ assert.match(get('#library').innerHTML,/data-add="can-termination-resistor"/);
  assert.match(get('#library').innerHTML,/data-add="battery-sb50"/);
  assert.match(get('#library').innerHTML,/data-add="battery-sb120"/);
  assert.doesNotMatch(get('#library').innerHTML,/class="category-title">Batteries<|data-add="catalog-anderson-sb/);
@@ -826,5 +827,64 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.equal(storedDesigns.active,'first-project');
  assert.equal(storedDesigns.projects[1].project.name,'Practice spare');
  assert.equal(storedDesigns.projects[1].project.parts[0].id,'practice-radio');
+
+ // Optional private SVG metadata fixture exercises the exact real PDH layout.
+ if(process.env.ROUTE_SWERVE_FIXTURE){
+  const {readFile}=await import('node:fs/promises');
+  const fixture=await readFile(process.env.ROUTE_SWERVE_FIXTURE,'utf8');
+  projectInput.files=[{size:fixture.length,text:async()=>fixture}];
+  const importing=projectInput.listeners.change[0]({target:projectInput});
+  await Promise.resolve();await Promise.resolve();
+  dialog.returnValue='yes';dialog.close();await importing;
+  const read=async()=> (await window.FIRSTWiring.execute('wiring_get_project')).project;
+  const wires=(await read()).wires.filter(w=>w.from.part==='pdh-1'&&['ch20','ch21','ch22'].includes(w.from.port));
+  assert.equal(wires.length,3);
+  get('#grid').value='12.7';for(const fn of get('#grid').listeners.change||[])fn();
+  const first=wires.find(w=>w.from.port==='ch20');
+  const target=new Element();target.dataset.wire=first.id;
+  send('pointerdown',target,235,129.7749);
+  send('pointermove',target,235,123);
+  assert.match(canvas.innerHTML,/class="shared-bundle joining-bundle"/);
+  const preview=canvas.innerHTML.split(`data-wire="${first.id}"`)[1].match(/class="route-hit" d="([^"]+)"/)[1];
+  send('pointermove',target,235,132);
+  const moved=canvas.innerHTML.split(`data-wire="${first.id}"`)[1].match(/class="route-hit" d="([^"]+)"/)[1];
+  assert.notEqual(moved,preview);
+  send('pointerup',target,235,132);
+  const merged=(await read()).wires.filter(w=>wires.some(o=>o.id===w.id));
+  assert.equal(new Set(merged.map(w=>w.points[0]?.leadMerge)).size,1,JSON.stringify(merged.map(w=>({port:w.from.port,points:w.points.slice(0,4)}))));
+  assert.ok(merged.every(w=>w.points.some(n=>n.y===127)));
+  const imported=await read();
+  const {endpoint}=await import('../dist/orthogonal.js');
+  const {library}=await import('../dist/library.js');
+  const {routePlan}=await import('../dist/routing.js');
+  const candidate=imported.wires.find(w=>{
+   if(w.kind!=='can'||w.harness)return false;
+   const a=endpoint(imported,library,w.from),b=endpoint(imported,library,w.to);
+   return a&&b&&routePlan(w,a.position,b.position,imported.boards,'front','front',{fromDirection:a.direction,toDirection:b.direction,grid:12.7}).runs[0]?.controlPoints.length===3;
+  });
+  assert.ok(candidate,'the supplied layout contains a single-bend lead');
+  selectWire.dataset.chooseWire=candidate.id;
+  for(const fn of get('document').listeners.click||[])await fn({target:selectWire});
+  const match=[...canvas.innerHTML.matchAll(/data-mid-run="(\d+)" data-mid-segment="(\d+)" data-midpoint="(\d+)" data-x="([^"]+)" data-y="([^"]+)"/g)][0];
+  assert.ok(match,'midpoint visible on a single bend');
+  const [,midRun,midSegment,midpoint,x,y]=match,middle=new Element();
+  middle.dataset={midRun,midSegment,midpoint,x,y};
+  send('pointerdown',middle,+x,+y);
+  send('pointermove',middle,+x+20,+y-20);
+  send('pointerup',middle,+x+20,+y-20);
+  const edited=(await read()).wires.find(w=>w.id===candidate.id);
+  assert.notDeepEqual(edited.points,candidate.points,'midpoint drag commits a changed route');
+  assert.ok(edited.points.length>=2,'midpoint adds editable bends');
+  const after=[...canvas.innerHTML.matchAll(/data-mid-run="(\d+)" data-mid-segment="(\d+)" data-midpoint="(\d+)" data-x="([^"]+)" data-y="([^"]+)"/g)][0];
+  assert.ok(after);
+  const clickTarget=new Element();
+  clickTarget.dataset={midRun:after[1],midSegment:after[2],midpoint:after[3],x:after[4],y:after[5]};
+  send('pointerdown',clickTarget,+after[4],+after[5]);
+  for(const fn of canvas.listeners.pointerup||[])fn({...event,type:'pointerup',target:clickTarget,clientX:+after[4],clientY:+after[5]});
+  const clicked=(await read()).wires.find(w=>w.id===candidate.id);
+  assert.notDeepEqual(clicked.points,edited.points,'clicking a visible midpoint inserts an editable point');
+
+ }
+
 
 });

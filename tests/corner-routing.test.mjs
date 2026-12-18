@@ -72,3 +72,13 @@ test('the interactive preview stays aligned until the pointer reaches a full sid
  assert.deepEqual(connectorLeadPreview([[3,5],[3,20],[10,20]],[0,1],10),[[3,5],[3,20]]);
  assert.deepEqual(connectorLeadPreview([[3,5],[3,20],[20,20]],[0,1],10),[[3,5],[3,20],[20,20]]);
 });
+
+
+test('a diagonal exit absorbs a close grid adapter when the outward ray meets the next lane',()=>{
+ const route=buildCornerRoute([-61.143155760815475,-184.28776205487634],[-85.2,-164.95],
+  [[-54.65539370593912,-177.8],[-50.8,-177.8],[-50.8,-164.95]],{
+   fromDirection:[Math.SQRT1_2,Math.SQRT1_2],toDirection:[1,0],grid:12.7,minRadius:7.547114843207158
+  });
+ assert.equal(route.points.length,3);
+ assert.ok(route.points[1][0]>-50.8);
+});

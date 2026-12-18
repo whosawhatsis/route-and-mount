@@ -14,3 +14,15 @@ test('three short PDH leads reuse their existing transverse turn',()=>{
   assert.deepEqual(points[2],[533.4,25.4]);
  }
 });
+
+
+test('adjacent PDH outputs with unequal lead lengths share the middle grid lane',()=>{
+ const leads=[129.7749,122.7749,115.7749].map((y,i)=>({
+  along:0,sign:1,port:[210.9753,y],turn:[[546.1,381,241.3][i],y],
+  next:[[546.1,381,241.3][i],[190.5,127,122.7749][i]],radius:7.547
+ }));
+ const layout=leadBundleGeometry(leads,12.7);
+ assert.ok(layout);
+ assert.equal(layout.center,127);
+ assert.ok(layout.points.every(points=>points.some(p=>p[1]===127)));
+});

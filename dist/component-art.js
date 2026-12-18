@@ -342,6 +342,7 @@ export function renderFixedJumper(def){
   <circle cx="${x*def.w}" cy="${y*def.h}" r="1.2" fill="#d4ad59"/></g>`;
 }
 export function renderComponentArt(def,type='',angle=0){
+ if(type==='can-termination-resistor')return art(type,r(0,1.7,10,.6,'#aab2b7',.2)+r(1.75,.75,6.5,2.5,'#d9c29e',.65)+[2.5,3.4,4.3,7.2].map((x,i)=>r(x,.75,.5,2.5,['#754526','#a83632','#754526','#b89a48'][i],0)).join(''));
  if(def.beacon){
   const {w,h}=def,outline=def.outline.map(p=>p.join(',')).join(' '),lens=def.outline.filter((_,i)=>i<3||i===def.outline.length-1).map(p=>p.join(',')).join(' ');
   return `<g class="component-art" pointer-events="none" aria-hidden="true"><polygon points="${outline}" fill="#262a30"/>

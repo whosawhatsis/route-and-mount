@@ -166,6 +166,7 @@ for(const def of Object.values(library)){
    x:pin?.x??battery.x,y:pin?.y??battery.y+(i?5:-5),pins:undefined,conductors:1,polarity:i?'−':'+',role:'input'};
  })];
 }
+library['can-termination-resistor']={name:'CAN terminating resistor (120 Ω, ¼ W)',short:'CAN terminator',maker:'Generic axial resistor',category:'CAN & wiring',color:'#d8c49d',w:10,h:4,outline:[[0,0],[10,0],[10,4],[0,4]],supplemental:true,canAddressable:false,accuracy:'Typical axial 6.5 × 2.5 mm body plus lead allowance',source:'https://docs.wpilib.org/en/stable/docs/hardware/hardware-basics/can-wiring-basics.html',geometrySource:'https://www.vishay.com/docs/28724/mrs16m25.pdf',ports:[{...port('can','CAN H/L',5,4,'can'),dx:0,dy:1,fixedExit:true,hitRadius:2,role:'bidirectional',conductors:2}]};
 library['connector-bank']={name:'Connector bank',maker:'Custom assembly',category:'Connectors',color:'#77c7bb',w:27.8,h:31.8,ports:[],accuracy:'Configurable connector-bank assembly · verify housings and mount',supplemental:true};
 // Retain definitions for saved layouts and dedicated routing tools.
 for(const id of [

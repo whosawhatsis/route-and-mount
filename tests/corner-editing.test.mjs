@@ -18,3 +18,11 @@ test('either end of a vertical run moves all its collinear controls horizontally
   assert.deepEqual(moved,[p(150,100),p(150,130),p(150,170),p(150,200),p(250,200)]);
  }
 });
+
+
+test('diagonal connector escape moves along the exact outward normal to a grid line',()=>{
+ const d=[Math.SQRT1_2,Math.SQRT1_2];
+ const r=moveCorner([p(10,10),p(10,40),p(70,40)],0,[26,28],{fromAnchor:[0,0],fromDirection:d,minLead:7,grid:10,toAnchor:[70,80]});
+ assert.ok(Math.abs(r.points[r.index].x-r.points[r.index].y)<1e-8);
+ assert.equal(r.points[r.index].x,30);
+});
