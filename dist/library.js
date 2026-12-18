@@ -115,11 +115,15 @@ for(const [model,width] of [[44,47.4],[60,63.5]]){
   return {...port(id,label,x,y,kind),dx:0,dy:1,fixedExit:true,entryZ:1,hitRadius:1.6,role,conductors:2,connector:'ring terminal',
    pins:labels.map((label,i)=>({label,x:x+offsetX[i]*scale,y}))};
  };
+ const can=rearPort('can','CAN H/L · 1','can',17,[-6.2,6.2],['H','L'],'bidirectional');
+ // Two cable landing points share the same physical CAN screw pair.
+ const canOut={...can,id:'can-out',label:'CAN H/L · 2',x:can.x+6.2*scale,sharedTerminal:'can',marking:'2'};
+ can.marking='1';
  Object.assign(part,{category:'Motor control',w:width,h:height,color:'#d1a050',geometrySource:source,cadSource:source,
   verifiedEnvelope:true,accuracy:'Vendor envelope · rear terminal positions estimated from illustration',
   mountingNote:'Factory mounting holes are on the shaft face. This footprint shows the wiring face. Enter a custom pattern for a separate motor mount.',
   ports:[rearPort('power','12 V power input','power',12,[13.7,-13.7],['+','−'],'input'),
-   rearPort('can','CAN H/L','can',17,[-6.2,6.2],['H','L'],'bidirectional')]});
+   can,canOut]});
 }
 for(const [id,part] of Object.entries(library)){
  const kraken=/^catalog-kraken-x(?:44|60)$/.test(id);

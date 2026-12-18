@@ -9,7 +9,8 @@ test('Kraken models swap in place with connected power and CAN, preserving route
  const points=[{type:'waypoint',x:10,y:20}];
  const project={parts:[part],wires:[
   {from:{part:'distribution',port:'ch0'},to:{part:part.id,port:'power'},breakerAmps:40,points},
-  {from:{part:part.id,port:'can'},to:{part:'other',port:'can'},points}
+  {from:{part:part.id,port:'can'},to:{part:'other',port:'can'},points},
+  {from:{part:part.id,port:'can-out'},to:{part:'next',port:'can'},points}
  ]};
  const ports=replacementPorts(project,part,library[x44],library[x60]);
  assert.ok(ports);

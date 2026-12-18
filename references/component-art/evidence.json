@@ -18,6 +18,8 @@
   "krakenRear": {
     "reference": "https://store.ctr-electronics.com/products/kraken-x60",
     "rearPhoto": "https://store.ctr-electronics.com/cdn/shop/files/Kraken-X60-brushless-motor-powered-by-Talon-FX-front-robotics.png",
+    "wiringReference": "https://docs.wcproducts.com/welcome/electronics/kraken-x60/kraken-x60-%2B-talonfx/overview-and-features/wiring-and-modularity",
+    "canDaisyChain": "Two logical CAN cable landings share one physical H/L screw pair; the second landing is offset for selection.",
     "basis": "Original vector reconstruction from the X60 rear photo. The X44 uses the same visual layout scaled to its documented housing size. Power and CAN routing anchors are the centers of the illustrated screw pairs; each conductor lands on its own screw. Screw locations are estimated from the rear reference."
   },
   "galleryArtwork": {

@@ -85,7 +85,7 @@ test('motor artwork uses a circular wire-end view',async()=>{
 });
 
 
-test('Kraken rear cap has Talon FX branding, a flat terminal extension and both route anchors',async()=>{
+test('Kraken rear cap has Talon FX branding, a flat terminal extension and all route anchors',async()=>{
  const {library}=await import('../dist/library.js');
  for(const model of ['44','60']){
   const id='catalog-kraken-x'+model,svg=renderComponentArt(library[id],id);
@@ -102,13 +102,43 @@ test('Kraken routing starts at the rear terminal pair center and exits toward th
  for(const model of [44,60]){
   const type='catalog-kraken-x'+model,def=library[type];
   const project={boards:[{id:'board',x:10,y:20}],parts:[{id:'motor',type,board:'board',x:5,y:6,angle:0}]};
+  const can=def.ports.filter(p=>p.kind==='can');
+  assert.deepEqual(can.map(p=>p.id),['can','can-out']);
+  assert.notEqual(can[0].x,can[1].x);
+  assert.deepEqual(can[1].pins,can[0].pins);
+  assert.equal(can[1].sharedTerminal,'can');
   for(const p of def.ports){
    const pose=endpoint(project,library,{part:'motor',port:p.id});
-   assert.deepEqual(pose.position,[p.x+15,p.y+26]);
+   assert.ok(Math.abs(pose.position[0]-(p.x+15))<1e-9);
+   assert.ok(Math.abs(pose.position[1]-(p.y+26))<1e-9);
    assert.deepEqual(pose.direction,[0,1]);
    assert.ok(p.y<def.h);
-   assert.ok(Math.abs((p.pins[0].x+p.pins[1].x)/2-p.x)<1e-9);
+   const terminal=p.sharedTerminal?def.ports.find(t=>t.id===p.sharedTerminal):p;
+   assert.ok(Math.abs((p.pins[0].x+p.pins[1].x)/2-terminal.x)<1e-9);
    assert.ok(p.pins.every(pin=>pin.y===p.y));
   }
  }
+});
+
+
+test('Kraken X44 and X60 can be daisy chained on one SystemCore CAN bus',async()=>{
+ const {library}=await import('../dist/library.js');
+ const {canNetworks}=await import('../dist/can-devices.js');
+ const {portsCompatible}=await import('../dist/connections.js');
+ const parts=[
+  {id:'core',type:'systemcore',name:'Core'},
+  {id:'drive',type:'catalog-kraken-x60'},
+  {id:'steer',type:'catalog-kraken-x44'}
+ ];
+ const wires=[
+  {kind:'can',from:{part:'core',port:'can0'},to:{part:'drive',port:'can'}},
+  {kind:'can',from:{part:'drive',port:'can-out'},to:{part:'steer',port:'can'}}
+ ];
+ for(const wire of wires){
+  const port=end=>library[parts.find(p=>p.id===end.part).type].ports.find(p=>p.id===end.port);
+  assert.ok(portsCompatible(port(wire.from),port(wire.to)));
+ }
+ const {networks}=canNetworks({parts,wires},library);
+ assert.equal(networks.get('drive'),networks.get('steer'));
+ assert.equal(networks.get('drive').label,'Core · CAN 0');
 });

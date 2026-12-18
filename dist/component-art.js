@@ -237,6 +237,7 @@ function krakenRearArt(def,type,angle){
  face+=`<text transform="rotate(${-angle})" y="0" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-size="8" font-weight="800" font-style="italic" textLength="49" lengthAdjust="spacingAndGlyphs"><tspan fill="#b0d531">TALON</tspan><tspan fill="#e4e7e9"> FX</tspan></text>`;
  face+=label(0,28.1,type.endsWith('44')?'KRAKEN X44':'KRAKEN X60',3.7,angle,'#86a9bd');
  const terminals=def.ports.map(p=>{
+  if(p.sharedTerminal)return portArt(p,'');
   const power=p.kind==='power';
   const pins=p.pins.map(pin=>{
    const tx=pin.x-p.x,ty=pin.y-p.y;

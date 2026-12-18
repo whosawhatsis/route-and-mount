@@ -1,6 +1,20 @@
-# FIRST Wiring Workbench
+# Route & Mount
 
 Interactive, browser-local FRC electronics layout prototype. No dependencies or build step. Edits stay in the open browser and can be saved as portable JSON.
+
+## Getting started for teams
+
+Open the [Route & Mount editor](https://whosawhatsis.github.io/route-and-mount/). You can create and edit local designs without an account. Use **Designs** to name and switch between designs, and **Save project** to export a portable copy.
+
+### Save layouts in a team GitHub repository
+
+1. In the editor, open **GitHub** and click **Install GitHub App**. Choose your team organization or personal account on GitHub.
+2. Select **Only select repositories**, choose the repository or repositories where your team wants to store layouts, and click **Install**. If organization approval is required, ask an organization owner to approve the installation.
+3. Return to the editor and open **GitHub**. Click **Sign in with GitHub** and follow the authorization prompts in the connection window. Leave that window open while using GitHub sync.
+4. Choose an installed repository, branch, and repository-relative JSON path (for example, `electrical/wiring-layout.json`). The repository needs an existing branch. Click **Open layout or link new file**. An existing layout opens as a separate local design; an unused path links the current design for its first commit.
+5. Edit the layout, then reopen **GitHub**, enter a commit message, and click **Commit current design**. Commits are attributed to your GitHub account. Choose a writable working branch if your team uses pull requests.
+
+If you add repositories later, use **Install GitHub App** again to manage the installation, then reopen the GitHub panel to refresh the repository list. GitHub enforces your selected repository access and individual permissions. Editor and library updates arrive when you reload the hosted editor.
 
 ## Run
 
