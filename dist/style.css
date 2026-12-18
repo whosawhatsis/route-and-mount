@@ -68,3 +68,8 @@
 .feedback-menu nav{position:absolute;right:0;top:calc(100% + 4px);z-index:10;min-width:max-content;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:6px}
 .feedback-menu a{display:block;padding:8px;color:var(--text);text-decoration:none}
 .feedback-menu a:hover,.feedback-menu a:focus-visible{background:var(--bg);color:var(--accent)}
+
+.can-id-badge{cursor:text}
+.can-id-badge path{stroke:#8bcdbb;stroke-width:.55;fill:none}
+.can-id-badge.missing rect{stroke:#ef835f;fill:#382422}
+.can-id-badge.missing text{fill:#ffb8a4}

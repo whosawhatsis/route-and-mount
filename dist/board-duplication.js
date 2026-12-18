@@ -1,5 +1,5 @@
 import {rawDefinition} from './custom-parts.js?v=12';
-import {canCapabilities,validateCANSettings} from './can-devices.js?v=12';
+import {canCapabilities,validateCANSettings} from './can-devices.js?v=14';
 import {bankDefinition,circuitBreakouts,createTrunk} from './harness.js?v=31';
 import {connectionClasses,portsCompatible,breakerRatings,buildConnections} from './connections.js?v=54';
 import {autorouteProject,endpoint} from './orthogonal.js?v=56';
@@ -46,7 +46,7 @@ export function duplicateBoard(source,library,options){
  const offset=options.canIdOffset;if(offset!==undefined&&(!Number.isInteger(offset)||Math.abs(offset)>62))fail('CAN ID offset must be an integer from −62 to 62.');
  const report={boardId:board.id,parts:[],wires:[],external:[],canIds:[],assignedPower:[],trunks:[]},parts=source.parts.filter(q=>q.board===original.id),map=new Map(),wireMap=new Map(),usedCan=new Map();
  for(const part of p.parts)if(Number.isInteger(part.canId)){const bus=part.canBus?.trim()||'CAN';if(!usedCan.has(bus))usedCan.set(bus,new Set());usedCan.get(bus).add(part.canId);}
- for(const old of parts){const part=clone(old);part.id=allocate(old.id+'-copy');part.board=board.id;map.set(old.id,part.id);if(canCapabilities(def(old,library),old.type).addressable){validateCANSettings(old,library);const caps=canCapabilities(def(old,library),old.type),bus=old.canBus?.trim()||caps.defaultBus;if(!usedCan.has(bus))usedCan.set(bus,new Set());const used=usedCan.get(bus);let next=offset===undefined?Array.from({length:caps.maxId-caps.minId+1},(_,i)=>i+caps.minId).find(n=>!used.has(n)):(old.canId??0)+offset;if(next===undefined||next<caps.minId||next>caps.maxId||used.has(next))fail(`No free CAN ID for ${old.name} on ${bus}; choose another offset or free an ID.`);part.canId=next;used.add(next);report.canIds.push({part:part.id,sourcePart:old.id,from:old.canId??null,to:next,bus});}p.parts.push(part);report.parts.push(part.id);}
+ for(const old of parts){const part=clone(old);part.id=allocate(old.id+'-copy');part.board=board.id;map.set(old.id,part.id);if(canCapabilities(def(old,library),old.type).fixedCanId!==undefined){part.canId=canCapabilities(def(old,library),old.type).fixedCanId;}else if(canCapabilities(def(old,library),old.type).addressable){validateCANSettings(old,library);const caps=canCapabilities(def(old,library),old.type),bus=old.canBus?.trim()||caps.defaultBus;if(!usedCan.has(bus))usedCan.set(bus,new Set());const used=usedCan.get(bus);let next=offset===undefined?Array.from({length:caps.maxId-caps.minId+1},(_,i)=>i+caps.minId).find(n=>!used.has(n)):(old.canId??0)+offset;if(next===undefined||next<caps.minId||next>caps.maxId||used.has(next))fail(`No free CAN ID for ${old.name} on ${bus}; choose another offset or free an ID.`);part.canId=next;used.add(next);report.canIds.push({part:part.id,sourcePart:old.id,from:old.canId??null,to:next,bus});}p.parts.push(part);report.parts.push(part.id);}
  const localPoints=points=>movePoints(points,original.id,board.id,dx,dy).map(point=>{
   if(point.bundlePoint){const mapped=map.get(point.bundlePoint);if(mapped)point.bundlePoint=mapped;else delete point.bundlePoint;}
   return point;
@@ -229,7 +229,7 @@ export function suggestExternalConnections(project,library,{boardId}={}){
 
 export function validateCopyAssignments(project,partIds,library){
  const copied=new Set(partIds),used=new Set();for(const p of project.parts)if(!copied.has(p.id)&&Number.isInteger(p.canId))used.add(JSON.stringify([p.canBus?.trim()||'CAN',p.canId]));
- for(const p of project.parts.filter(p=>copied.has(p.id))){validateCANSettings(p,library);if(p.canId===undefined)continue;const key=JSON.stringify([p.canBus?.trim()||'CAN',p.canId]);if(used.has(key))throw Error(`CAN ID ${p.canId} is already used on ${p.canBus||'CAN'}. Choose a unique copied ID.`);used.add(key);}return project;
+ for(const p of project.parts.filter(p=>copied.has(p.id))){validateCANSettings(p,library);if(p.canId===undefined||canCapabilities(def(p,library),p.type).fixedCanId!==undefined)continue;const key=JSON.stringify([p.canBus?.trim()||'CAN',p.canId]);if(used.has(key))throw Error(`CAN ID ${p.canId} is already used on ${p.canBus||'CAN'}. Choose a unique copied ID.`);used.add(key);}return project;
 }
 
 export function proposeBoardCopies(source,library,{boardId,count=1}){

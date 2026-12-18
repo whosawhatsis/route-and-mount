@@ -22,9 +22,9 @@ export function canCapabilities(def={},type=''){
  const rawCAN=(def.ports||[]).some(p=>p.kind==='can'&&!p.unresolved&&p.protocol!=='cannect');
  if(!rawCAN&&def.canAddressable!==true)return no('No raw CAN device port is modeled.');
  const match=known.find(([pattern])=>pattern.test(name));
- if(match)return{...defaults,addressable:true,addressNamespace:match[1],namespaceVerified:false,reason:match[2],limitVerified:/^ctre:/.test(match[1]),note:'0–62 is the workbench planning range. Check vendor firmware limits; collision grouping is advisory, not a full CAN arbitration-ID validator.'};
+ if(match)return{...defaults,defaultCanId:['rev:power-distribution','rev:pneumatics'].includes(match[1])?1:['ctre:power-distribution','ctre:pneumatics'].includes(match[1])?0:undefined,fixedCanId:def.fixedCanId,addressable:true,addressNamespace:match[1],namespaceVerified:false,reason:match[2],limitVerified:/^ctre:/.test(match[1]),note:'0–62 is the workbench planning range. Check vendor firmware limits; collision grouping is advisory, not a full CAN arbitration-ID validator.'};
  const maker=String(def.maker||'unknown').trim().toLowerCase(),model=String(type||def.name||'unknown').trim().toLowerCase();
- return{...defaults,addressable:true,addressNamespace:`unverified:${maker}:${model}`,namespaceVerified:false,limitVerified:false,reason:'CAN-capable device; verify that this model accepts a configurable ID and confirm its vendor range.',note:'Unknown device capability and namespace are provisional.'};
+ return{...defaults,fixedCanId:def.fixedCanId,addressable:true,addressNamespace:`unverified:${maker}:${model}`,namespaceVerified:false,limitVerified:false,reason:'CAN-capable device; verify that this model accepts a configurable ID and confirm its vendor range.',note:'Unknown device capability and namespace are provisional.'};
 }
 function definition(part,library){return library?.[part.type];}
 export function validateCANSettings(part,library){
@@ -35,6 +35,7 @@ export function validateCANSettings(part,library){
  const cap=canCapabilities(def,part.type);
  if(!cap.addressable)throw new Error('This component does not have a configurable CAN device ID: '+cap.reason);
  if(hasId&&(!Number.isInteger(part.canId)||part.canId<cap.minId||part.canId>cap.maxId))throw new Error(`CAN ID must be an integer from ${cap.minId} to ${cap.maxId}.`);
+ if(cap.fixedCanId!==undefined&&hasId&&part.canId!==cap.fixedCanId)throw Error('This device has fixed CAN ID '+cap.fixedCanId+'.');
  if(hasBus&&(typeof part.canBus!=='string'||!part.canBus.trim()||part.canBus.length>80||/[\u0000-\u001f\u007f]/.test(part.canBus)))throw new Error('CAN bus must be a nonempty name of at most80 characters without control characters.');
  return part;
 }
@@ -85,17 +86,55 @@ export function canNetworks(project,library){
  return {networks,conflicts};
 }
 
+export function syncCANSettings(project,library){
+ const {networks}=canNetworks(project,library);
+ for(const part of project.parts||[]){
+  const cap=canCapabilities(definition(part,library),part.type),network=networks.get(part.id);
+  if(cap.addressable){
+   if(cap.fixedCanId!==undefined)part.canId=cap.fixedCanId;
+   else if(part.canId===undefined&&cap.defaultCanId!==undefined)part.canId=cap.defaultCanId;
+   if(network)part.canBus=network.label;
+   else delete part.canBus;
+  }else delete part.canBus;
+ }
+ return project;
+}
+
 export function canIdIssues(project,library){
  const {networks,conflicts:issues}=canNetworks(project,library),groups=new Map();
  for(const part of project.parts||[]){
   try{validateCANSettings(part,library);}catch(error){issues.push({severity:'error',code:'invalid-can-settings',part:part.id,partIds:[part.id],message:error.message});continue;}
-  if(part.canId===undefined)continue;
   const cap=canCapabilities(definition(part,library),part.type);
   if(!cap.addressable)continue;
-  const network=networks.get(part.id),bus=network?.label||part.canBus?.trim()||cap.defaultBus;
-  const key=JSON.stringify([network?.key||bus,cap.addressNamespace,part.canId]);
-  const group=groups.get(key)||{bus,namespace:cap.addressNamespace,canId:part.canId,parts:[]};group.parts.push(part);groups.set(key,group);
+  const id=cap.fixedCanId??part.canId??cap.defaultCanId;
+  if(id===undefined){
+   issues.push({severity:'error',code:'missing-can-id',part:part.id,partIds:[part.id],message:`${part.name||definition(part,library)?.name||part.id}: CAN ID is missing.`});continue;
+  }
+  const network=networks.get(part.id),bus=network?.label||'Not connected';
+  const key=JSON.stringify([network?.key||part.id,cap.addressNamespace,id]);
+  const group=groups.get(key)||{bus,namespace:cap.addressNamespace,canId:id,parts:[]};group.parts.push(part);groups.set(key,group);
  }
  for(const group of groups.values())if(group.parts.length>1)issues.push({severity:'warning',code:'possible-can-id-collision',bus:group.bus,canId:group.canId,addressNamespace:group.namespace,partIds:group.parts.map(p=>p.id),message:`Possible CAN ID conflict: ${group.parts.map(p=>p.name||p.id).join(', ')} use ID${group.canId} on bus ${group.bus}. Verify vendor device-class addressing; this is an advisory grouping.`});
  return issues;
+}
+
+
+export function canBadgePositions(items,obstacles){
+ const used=[...obstacles],result=new Map(),w=23,h=8,gap=4;
+ const intersects=(a,b)=>a.minX<b.maxX+1&&a.maxX>b.minX-1&&a.minY<b.maxY+1&&a.maxY>b.minY-1;
+ for(const {id,box} of items){
+  const cx=(box.minX+box.maxX)/2,cy=(box.minY+box.maxY)/2;
+  const candidates=[];
+  for(let ring=0;ring<40;ring++){
+   const d=gap+ring*9;
+   for(const step of [0,-1,1,-2,2]){
+    candidates.push([cx+step*w,box.maxY+d+h/2],[cx+step*w,box.minY-d-h/2],
+     [box.maxX+d+w/2,cy+step*h],[box.minX-d-w/2,cy+step*h]);
+   }
+  }
+  const position=candidates.find(([x,y])=>!used.some(b=>intersects({minX:x-w/2,maxX:x+w/2,minY:y-h/2,maxY:y+h/2},b)))||[Math.max(box.maxX,...used.map(b=>b.maxX))+gap+w/2,cy];
+  const [x,y]=position;
+  used.push({minX:x-w/2,maxX:x+w/2,minY:y-h/2,maxY:y+h/2});result.set(id,{x,y,w,h,anchor:[Math.max(box.minX,Math.min(box.maxX,x)),Math.max(box.minY,Math.min(box.maxY,y))]});
+ }
+ return result;
 }

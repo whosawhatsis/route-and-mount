@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 class Element{
  constructor(id=''){this.id=id;this.children=[];this.hidden=id==='#canvas-menu';this.dataset={};this.value='';this.innerHTML='';this.textContent='';this.checked=true;this.style={};this.listeners={};this.classList={toggle(){},add(){},remove(){},contains(){return false;}};}
  append(child){this.children.push(child);}replaceChildren(){this.children=[];}get firstElementChild(){return this.children[0];}
- addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(name,value){(this.attributes??={})[name]=value;}getAttribute(name){return this.attributes?.[name]??null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-resize-board]'&&this.dataset.resizeBoard)return this;if(selector==='[data-wire]'&&this.dataset.wire)return this;if(selector==='[data-trunk]'&&this.dataset.trunk)return this;if(selector==='[data-trunk-label]'&&this.dataset.trunkLabel)return this;if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-shared-corner]'&&this.dataset.sharedCorner)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='[data-bank-grip]'&&this.dataset.bankGrip)return this;if(selector==='[data-bend-warning]'&&this.dataset.bendWarning)return this;if(selector==='[data-handle]'&&this.dataset.handle!==undefined)return this;if(selector==='[data-midpoint]'&&this.dataset.midpoint!==undefined)return this;if(selector==='button'&&this.button)return this;return null;}
+ addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(name,value){(this.attributes??={})[name]=value;}getAttribute(name){return this.attributes?.[name]??null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-resize-board]'&&this.dataset.resizeBoard)return this;if(selector==='[data-wire]'&&this.dataset.wire)return this;if(selector==='[data-trunk]'&&this.dataset.trunk)return this;if(selector==='[data-trunk-label]'&&this.dataset.trunkLabel)return this;if(selector==='[data-can-id]'&&this.dataset.canId)return this;if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-shared-corner]'&&this.dataset.sharedCorner)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='[data-bank-grip]'&&this.dataset.bankGrip)return this;if(selector==='[data-bend-warning]'&&this.dataset.bendWarning)return this;if(selector==='[data-handle]'&&this.dataset.handle!==undefined)return this;if(selector==='[data-midpoint]'&&this.dataset.midpoint!==undefined)return this;if(selector==='button'&&this.button)return this;return null;}
 }
 test('app renders, highlights valid terminations, picks up occupied ports and selects fuse gauges',async()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
@@ -512,7 +512,14 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const rotated=canvas.innerHTML.split(`data-part="${source.id}" transform=`)[1].split('data-part="')[0];
  assert.match(rotated,/rotate\(90\)/);
  assert.match(rotated,/rotate\(-90 [^)]+\)"><text visibility="visible" class="part-name"/);
- assert.match(rotated,/class="can-id-badge" transform="rotate\(-90 /);
+ assert.match(canvas.innerHTML,new RegExp('class="can-id-badge[^"]*" data-can-id="'+source.id+'"'));
+ const badge=new Element();badge.dataset.canId=source.id;
+ send('pointerdown',badge,400,400);
+ assert.equal(get('#can-id-editor').open,true);
+ get('#can-id-input').value='14';
+ get('#can-id-form').listeners.submit[0]({preventDefault(){}});
+ assert.equal((await window.FIRSTWiring.execute('wiring_get_project')).project.parts.find(p=>p.id===source.id).canId,14);
+
  const rotatedFuse=canvas.innerHTML.split(`data-port="ch10" data-part="${source.id}"`)[1];
  assert.match(rotatedFuse,/class="port-fuse" transform="rotate\(-90 /);
 
@@ -883,6 +890,38 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
   for(const fn of canvas.listeners.pointerup||[])fn({...event,type:'pointerup',target:clickTarget,clientX:+after[4],clientY:+after[5]});
   const clicked=(await read()).wires.find(w=>w.id===candidate.id);
   assert.notDeepEqual(clicked.points,edited.points,'clicking a visible midpoint inserts an editable point');
+
+  // Check CAN labels and migration against all four real swerve modules.
+  const {canCapabilities}=await import('../dist/can-devices.js');
+  const actual=await read(),addressable=actual.parts.filter(p=>canCapabilities(library[p.type],p.type).addressable);
+  const pdh=addressable.find(p=>p.id==='pdh-1'),motors=addressable.filter(p=>p.type==='catalog-kraken-x60');
+  assert.equal(pdh.canId,1);
+  assert.equal(motors.length,8);
+  assert.equal(new Set(motors.map(p=>p.canBus)).size,1);
+  assert.match(motors[0].canBus,/CAN 2/i);
+  assert.match(pdh.canBus,/CAN 0/i);
+  const badgeBoxes=[...canvas.innerHTML.matchAll(/data-can-id="([^"]+)"[^>]*>.*?<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/g)].map(m=>({id:m[1],x:+m[2],y:+m[3],w:+m[4],h:+m[5]}));
+  assert.equal(badgeBoxes.length,addressable.length);
+  for(const [i,a] of badgeBoxes.entries())assert.ok(badgeBoxes.slice(i+1).every(b=>a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y));
+  const motorBadge=new Element();motorBadge.dataset.canId=motors[0].id;
+  send('pointerdown',motorBadge,400,400);
+  assert.equal(get('#can-id-editor').open,true);
+  get('#can-id-input').value='17';get('#can-id-form').listeners.submit[0]({preventDefault(){}});
+  assert.equal((await read()).parts.find(p=>p.id===motors[0].id).canId,17);
+  const last=actual.parts.find(p=>p.type==='catalog-kraken-x60'&&p.id.endsWith('copy-2')&&!actual.wires.some(w=>[w.from,w.to].some(e=>e.part===p.id&&e.port==='can')));
+  assert.ok(last,'last motor has an unused CAN port');
+  await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[
+   {op:'add_part',id:'qa-terminator',type:'can-termination-resistor',board:last.board,x:150,y:150},
+   {op:'connect',connection:{id:'qa-termination',name:'QA resistor',kind:'can',from:{part:last.id,port:'can'},to:{part:'qa-terminator',port:'can'}}},
+   {op:'autoroute',wireIds:['qa-termination']}
+  ]});
+  const terminated=await read(),resistor=terminated.parts.find(p=>p.id==='qa-terminator'),board=terminated.boards.find(b=>b.id===resistor.board);
+  const circuit=terminated.wires.find(w=>w.id==='qa-termination');assert.ok(circuit&&!circuit.routeFailed);
+  const markup=canvas.innerHTML.split('data-wire="qa-termination"')[1].split('data-wire=')[0];
+  const traces=[...markup.matchAll(/<polyline class="conductor" points="([^"]+)"/g)].slice(0,2).map(m=>m[1].split(' ').at(-1).split(',').map(Number));
+  assert.deepEqual(traces,[[board.x+150,board.y+152],[board.x+160,board.y+152]]);
+  assert.doesNotMatch(canvas.innerHTML,/data-can-id="qa-terminator"/);
+
 
  }
 

@@ -1,4 +1,4 @@
-import {library} from './library.js?v=68';
+import {library} from './library.js?v=69';
 import {renderComponentArt,renderFixedJumper} from './component-art.js?v=58';
 
 const entries=Object.entries(library).sort(([,a],[,b])=>a.category.localeCompare(b.category)||a.name.localeCompare(b.name));
