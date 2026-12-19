@@ -1,5 +1,5 @@
-import {library} from './library.js?v=69';
-import {renderComponentArt,renderFixedJumper} from './component-art.js?v=59';
+import {library} from './library.js?v=70';
+import {renderComponentArt,renderFixedJumper,illustrationReferences,revisedIllustrationIds} from './component-art.js?v=60';
 
 const entries=Object.entries(library).sort(([,a],[,b])=>a.category.localeCompare(b.category)||a.name.localeCompare(b.name));
 const categories=[...new Set(entries.map(([,part])=>part.category))];
@@ -26,7 +26,7 @@ function reviewControl(type,part){
 
 function card(type,part){
  const art=renderComponentArt(part,type);
- const detail=art.includes('data-art-model="family"')?'Family illustration':'Device illustration';
+ const detail=revisedIllustrationIds.includes(type)&&(!illustrationReferences[type]||part.maker==='Generic'||type==='catalog-thrifty-powerhub')?'Representative illustration':art.includes('data-art-model="family"')?'Family illustration':'Device illustration';
  const legacy=part.legacyOnly?' · Legacy import only':'';
  const source=/^https:\/\//.test(part.source||'')?`<p><a href="${esc(part.source)}">Reference</a></p>`:'';
  return `<article id="${esc(type)}">
@@ -35,7 +35,7 @@ function card(type,part){
    ${(part.holes||[]).map(({x,y,d})=>`<circle cx="${x}" cy="${y}" r="${d/2}" fill="#17222c" stroke="#838f98" stroke-width=".5"/>`).join('')}
   </svg>
   <div class="card-text"><h3>${esc(part.name)}</h3><p>${esc(part.maker)} · ${detail}${legacy}</p>
-   <p>${esc(part.accuracy)}</p>${source}${reviewControl(type,part)}
+   <p>${esc(part.accuracy)}</p>${source}${illustrationReferences[type]?`<p><a href="${esc(illustrationReferences[type])}">Illustration reference</a></p>`:''}${reviewControl(type,part)}
   </div></article>`;
 }
 const cards=entries.filter(([,part])=>!part.retiredFromCatalog).map(([type,part])=>({type,part,category:part.category,search:[type,part.name,part.short,part.maker,part.partNumbers].join(' ').toLowerCase()}));

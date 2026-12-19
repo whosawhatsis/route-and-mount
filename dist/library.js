@@ -168,6 +168,15 @@ for(const def of Object.values(library)){
 }
 library['can-termination-resistor']={name:'CAN terminating resistor (120 Ω, ¼ W)',short:'CAN terminator',maker:'Generic axial resistor',category:'CAN & wiring',color:'#d8c49d',w:10,h:4,outline:[[0,0],[10,0],[10,4],[0,4]],supplemental:true,canAddressable:false,accuracy:'Typical axial 6.5 × 2.5 mm body plus lead allowance',source:'https://docs.wpilib.org/en/stable/docs/hardware/hardware-basics/can-wiring-basics.html',geometrySource:'https://www.vishay.com/docs/28724/mrs16m25.pdf',ports:[{...port('can','CAN H/L',5,4,'can'),dx:0,dy:1,fixedExit:true,hitRadius:2,role:'bidirectional',conductors:2,pins:[{label:'H',x:0,y:2},{label:'L',x:10,y:2}]}]};
 library['connector-bank']={name:'Connector bank',maker:'Custom assembly',category:'Connectors',color:'#77c7bb',w:27.8,h:31.8,ports:[],accuracy:'Configurable connector-bank assembly · verify housings and mount',supplemental:true};
+// Gallery removal marks retain import compatibility while hiding placement choices.
+for(const id of [
+ 'catalog-battery-mart-sla-12v18','catalog-duracell-ultra-dura12-18nb','battery',
+ 'catalog-enersys-np18-12b','catalog-enersys-np18-12bfr','catalog-interstate-batteries-bsl1116',
+ 'catalog-mk-battery-es17-12','catalog-panasonic-lc-rd-1217','catalog-power-patrol-sla1116',
+ 'catalog-power-sonic-ps-12180nb','catalog-sigma-sp12-18','catalog-universal-battery-ub12180',
+ 'catalog-werker-battery-wka12-18nb','catalog-yuasa-np18-12b',
+ 'catalog-talon-fx-integral-controller-','catalog-cots-sensor-with-integral-motor'
+])Object.assign(library[id],{legacyOnly:true,retiredFromCatalog:true});
 // Retain definitions for saved layouts and dedicated routing tools.
 for(const id of [
  'catalog-atc-ato-blade-fuse', 'catalog-atm-blade-fuse', 'catalog-atm-circuit-breaker',

@@ -58,3 +58,18 @@ test('gallery lists every catalog device and filters by search and category', as
  gallery.listeners.change({target:{dataset:{reviewDevice:'radio'},checked:true,value:'unreviewed'}});
  assert.equal(Object.hasOwn(JSON.parse(saved.get('fw-gallery-review-v1')),'radio'),false);
 });
+
+test('every marked illustration is revised and removed devices remain readable',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {renderComponentArt,revisedIllustrationIds,illustrationReferences}=await import('../dist/component-art.js');
+ const batch=JSON.parse(await readFile(new URL('../references/component-art/gallery-review-batch.json',import.meta.url),'utf8'));
+ assert.deepEqual([...revisedIllustrationIds].sort(),[...batch.revisionIds].sort());
+ assert.deepEqual(illustrationReferences,batch.sources);
+ for(const id of batch.revisionIds){
+  const def=library[id];assert.ok(!def.retiredFromCatalog,id);
+  const svg=renderComponentArt(def,id);
+  assert.doesNotMatch(svg,/data-art-model="family"|NaN|Infinity|undefined/,id);
+  for(const port of def.ports.filter(p=>!p.unresolved))assert.ok(svg.includes(`data-art-port="${port.id}"`),`${id}: ${port.id}`);
+ }
+ for(const id of batch.removedIds){assert.ok(library[id].legacyOnly&&library[id].retiredFromCatalog,id);}
+});

@@ -88,9 +88,11 @@ function cancoderArt(def,angle){
  const {w,h}=def,x=w/2,y=h*.56;
  const outline=def.outline.map(p=>p.join(',')).join(' ');
  let svg=`<polygon points="${outline}" fill="#aebdc5" stroke="#d8e0e4" stroke-width=".6"/>`;
- svg+=circle(x,y,h*.24,'#c6d2d7')+circle(x,y,h*.151,'#8899a2')+circle(x,y,h*.115,'#c4ced2');
- svg+=r(w*.23,h*.25,w*.54,h*.12,'#82968d',.8);
- for(const p of def.ports)svg+=portArt(p,`<circle r="1.05" fill="${p.kind==='can'?'#d4ae5b':'#9a665b'}"/>`);
+ svg+=circle(x,y,h*.28,'#79868b')+circle(x,y,h*.23,'#d4d8d5')+circle(x,y,h*.14,'#242a2d')+circle(x,y,h*.075,'#aeb6b7');
+ svg+=r(w*.18,h*.075,w*.68,h*.22,'#29523c',.5);
+ for(const p of def.ports){
+  svg+=`<g data-art-port="${esc(p.id)}" transform="translate(${p.x} ${p.y})">${(p.pins||[]).map(pin=>circle(pin.x-p.x,pin.y-p.y,.73,'#c8a35f')+circle(pin.x-p.x,pin.y-p.y,.32,'#393a36')).join('')}</g>`;
+ }
  svg+=label(x,h*.84,'CANcoder',2.5,angle,'#303d43');
  return art('cancoder',svg);
 }
@@ -346,11 +348,11 @@ function ctreModuleArt(def,type,angle){
  const {w,h}=def,m=Math.min(w,h),x=w/2,y=h/2;
  let svg=r(0,0,w,h,'#899ca0',m*.07)+r(2,2,w-4,h-4,'#293e36',m*.04);
  if(type==='pigeon'){
-  svg+=r(5,5,w-10,h-10,'#181b20',2)+label(x,h*.25,'PIGEON 2.0',m*.12,angle)+label(x,h*.72,'CTR ELECTRONICS',m*.075,angle,'#8fc73a');
+  svg+=r(3,3,w-6,h-6,'#a4b3b0',2)+r(5,5,w-10,h-10,'#181b20',2)+label(x,h*.25,'PIGEON 2.0',m*.12,angle)+label(x,h*.72,'CTR ELECTRONICS',m*.075,angle,'#8fc73a');
   svg+=`<path d="M${x-4} ${y+4} v-8 m0 8 h9 m-9 0 l-5 5" stroke="#d9e1de" stroke-width=".7" fill="none"/>`;
   svg+=label(x+6,y+4,'X',2.8,angle)+label(x-4,y-6,'Y',2.8,angle)+label(x-10,y+10,'Z',2.8,angle);
  }else if(type==='canivore'){
-  svg+=r(4,4,w-8,h-8,'#171c20',2)+label(x,h*.34,'CANivore',m*.14,angle)+label(x,h*.54,'CTR ELECTRONICS',m*.075,angle,'#8fc73a');
+  svg+=r(2,2,w-4,h-4,'#9ca9aa',2)+r(4,4,w-8,h-8,'#171c20',2)+label(x,h*.34,'CANivore',m*.14,angle)+label(x,h*.54,'CTR ELECTRONICS',m*.075,angle,'#8fc73a');
   for(const [i,name] of ['CAN','BT','WiFi','STAT'].entries()){const lx=w*(.23+i*.18);svg+=circle(lx,h*.73,m*.025,'#8fc73a')+label(lx,h*.82,name,m*.055,angle);}
  }else{
   svg=r(0,0,w,h,'#383e43',2)+r(2,2,w-4,h-4,'#22282c',1);
@@ -358,11 +360,234 @@ function ctreModuleArt(def,type,angle){
   svg+=label(x,h*.58,'CANdle',m*.19,angle)+label(x,h*.77,'CTR ELECTRONICS',m*.085,angle,'#8fc73a');
  }
  for(const p of def.ports||[]){
-  const direction=nearestEdgeDirection(p,def),draw=p.id==='usb'?usb():p.kind==='can'||p.kind==='power'?leverPair(Math.min(6,m*.18),3.5,p.kind==='can'?['#d8c54e','#528e58']:['#b94d46','#20272b'],'#aeb2a9'):r(-2,0,4,3,'#a8aeb1',.3);
+  const direction=nearestEdgeDirection(p,def),draw=type==='pigeon'?r(-3,0,6,3,'#22292c',.5)+r(-1.7,.4,3.4,2,'#767c79',.3):p.id==='usb'?usb():p.kind==='can'||p.kind==='power'?leverPair(Math.min(6,m*.18),3.5,p.kind==='can'?['#d8c54e','#528e58']:['#b94d46','#20272b'],'#aeb2a9'):r(-2,0,4,3,'#a8aeb1',.3);
   svg+=portArt(p,draw,direction);
  }
  return art(type,svg);
 }
+// These original plan-view illustrations are driven by the review batch. Drawings
+// use existing CAD anchors where present; model-less COTS devices are representative.
+export const illustrationReferences={
+ "catalog-koors40": "https://andymark.com/products/koors40-brushed-dc-motor-controller",
+ "catalog-koors40-can": "https://www.chiefdelphi.com/t/andymark-2026-2027-product-releases-updates/524211",
+ "catalog-spark": "https://www.revrobotics.com/content/docs/REV-11-1200-UM.pdf",
+ "sparkmax": "https://www.revrobotics.com/rev-11-2158/",
+ "sparkflex": "https://docs.revrobotics.com/brushless/spark-flex/spark-flex-feature-description",
+ "catalog-spark-lite": "https://www.revrobotics.com/categories?page=3&sort=alphadesc",
+ "catalog-talon-fxs": "https://store.ctr-electronics.com/products/talon-fxs",
+ "catalog-thrifty-nova": "https://www.thethriftybot.com/products/thrifty-nova",
+ "catalog-digit-board": "https://www.revrobotics.com/content/docs/REV-11-1113-UM.pdf",
+ "catalog-huskie-2-0-board": "https://www.playingwithfusion.com/products/88%26catid%3D1007",
+ "catalog-navx-mxp": "https://pdocs.kauailabs.com/navx-mxp/wp-content/uploads/2019/02/navx-mxp_robotics_navigation_sensor_user_guide.pdf",
+ "catalog-navx2-mxp": "https://andymark.com/products/navx2-mxp-robotics-navigation-sensor",
+ "catalog-rioduino": "https://www.revrobotics.com/content/docs/REV-11-1104-UM.pdf",
+ "catalog-spartan-sensor-board": "https://manuals.plus/m/6896ac778d571044a798c4d5585e3d4056acc5024209d0ed6b7a7cf32d7e037c",
+ "catalog-analog-pressure-sensor": "https://www.revrobotics.com/rev-11-1107/",
+ "catalog-nason-pressure-switch": "https://www.nasonptc.com/wp-content/uploads/2022/04/NAS_4329-Switches-Catalog-R14-WEB.pdf",
+ "ph": "https://www.revrobotics.com/rev-11-1852/",
+ "catalog-viair-c-series-compressor": "https://viaircorp.com/products/100c-compressor?variant=43749528797345",
+ "catalog-power-distribution-panel": "https://store.ctr-electronics.com/products/power-distribution-panel",
+ "catalog-power-distribution-panel-2-0": "https://store.ctr-electronics.com/products/pdp-2",
+ "catalog-thrifty-powerhub": "https://www.thethriftybot.com/products/thrifty-powerhub",
+ "rpm": "https://docs.revrobotics.com/ion-control",
+ "catalog-6v-servo-power-injector": "https://www.gobilda.com/6v-servo-power-injector-6-channel-8-15v-input/",
+ "catalog-servo-hub": "https://www.revrobotics.com/rev-11-1855/",
+ "catalog-servo-power-block": "https://www.studica.com/Servo-Power-Block",
+ "catalog-servo-power-module": "https://www.revrobotics.com/content/docs/REV-11-1144-QS.pdf",
+ "canivore": "https://store.ctr-electronics.com/products/canivore",
+ "pigeon": "https://store.ctr-electronics.com/products/pigeon-2",
+ "cancoder": "https://wcproducts.com/products/ctre-sensors",
+ "catalog-talon": "https://docs.wpilib.org/en/stable/docs/controls-overviews/control-system-hardware.html",
+ "catalog-talon-srx": "https://docs.wpilib.org/en/stable/docs/controls-overviews/control-system-hardware.html",
+ "catalog-victor-sp": "https://docs.wpilib.org/en/stable/docs/controls-overviews/control-system-hardware.html",
+ "catalog-victor-spx": "https://docs.wpilib.org/en/stable/docs/controls-overviews/control-system-hardware.html",
+ "catalog-venom-integral-controller": "https://docs.wpilib.org/en/stable/docs/controls-overviews/control-system-hardware.html",
+ "catalog-pneumatics-control-module": "https://docs.wpilib.org/en/stable/docs/controls-overviews/control-system-hardware.html",
+ "catalog-voltage-regulator-module": "https://docs.wpilib.org/en/stable/docs/controls-overviews/control-system-hardware.html",
+ "catalog-andymark-power-distribution-ampd-": "https://docs.wpilib.org/en/stable/docs/controls-overviews/control-system-hardware.html",
+ "catalog-motor-power-adapter-board-rf-4003": "https://refiresolutions.com/RF-4003/",
+ "catalog-motor-power-adapter-board-rf-4004": "https://refiresolutions.com/RF-4004/",
+ "catalog-motor-power-adapter-board-rf-4005": "https://refiresolutions.com/RF-4005/",
+ "catalog-motor-power-adapter-board-wcp-1380": "https://docs.wcproducts.com/welcome/electronics/kraken-x60/accessories/powerpole-adapter-board",
+ "catalog-motor-power-adapter-board-wcp-1903": "https://wcproducts.com/products/wcp-1903",
+ "catalog-automation-direct-relay-12a": "https://cdn.automationdirect.com/static/catalog/images/product-pdf/RL-Relays-and-Timers.pdf#page=44",
+ "catalog-automation-direct-relay-25a": "https://cdn.automationdirect.com/static/catalog/images/product-pdf/RL-Relays-and-Timers.pdf#page=44",
+ "catalog-automation-direct-relay-40a": "https://cdn.automationdirect.com/static/catalog/images/product-pdf/RL-Relays-and-Timers.pdf#page=44",
+ "catalog-arduino": "https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf",
+ "catalog-cots-computing-device": "https://www.raspberrypi.com/products/raspberry-pi-4-model-b/"
+};
+const reviewProfiles={
+ 'catalog-electric-solenoid-actuator':'solenoid','catalog-electromagnet':'magnet',
+ 'catalog-arduino':'arduino','catalog-cots-cooling-fan':'fan',
+ 'catalog-koors40':'koors','catalog-koors40-can':'koors','catalog-spark':'spark',
+ sparkmax:'max',sparkflex:'flex','catalog-spark-lite':'lite',
+ 'catalog-talon':'talon','catalog-talon-fxs':'fxs','catalog-talon-srx':'srx',
+ 'catalog-thrifty-nova':'nova','catalog-venom-integral-controller':'venom',
+ 'catalog-victor-sp':'victor','catalog-victor-spx':'victorx',
+ 'catalog-cots-linear-actuator':'actuator','catalog-digit-board':'digit',
+ 'catalog-huskie-2-0-board':'huskie','catalog-mxp-daughterboard':'mxp',
+ 'catalog-navx-mxp':'navx','catalog-navx2-mxp':'navx2','catalog-rioduino':'rioduino',
+ 'catalog-spartan-sensor-board':'spartan','catalog-cots-poe-injector':'poe',
+ 'catalog-ethernet-switch':'switch','catalog-passive-poe-injector':'passive',
+ 'catalog-analog-pressure-sensor':'transducer','catalog-nason-pressure-switch':'pressure-switch',
+ ph:'ph','catalog-pneumatic-solenoid-valve':'valve','catalog-pneumatics-control-module':'pcm',
+ 'catalog-viair-c-series-compressor':'compressor','catalog-andymark-power-distribution-ampd-':'ampd',
+ 'catalog-power-distribution-panel':'pdp','catalog-power-distribution-panel-2-0':'pdp2',
+ 'catalog-thrifty-powerhub':'powerhub','catalog-motor-power-adapter-board-rf-4003':'rf',
+ 'catalog-motor-power-adapter-board-rf-4004':'rf','catalog-motor-power-adapter-board-rf-4005':'rf',
+ 'catalog-motor-power-adapter-board-wcp-1380':'wcp','catalog-motor-power-adapter-board-wcp-1903':'wcp',
+ 'catalog-motor-power-adapter-board-wcp-1904':'wcp',rpm:'rpm','catalog-voltage-regulator-module':'vrm',
+ 'catalog-automation-direct-relay-12a':'relay','catalog-automation-direct-relay-25a':'relay','catalog-automation-direct-relay-40a':'relay',
+ 'catalog-beam-break-ir-sensor':'beam','catalog-pressure-transducer':'transducer','catalog-rfid-nfc-system':'rfid',
+ 'catalog-cots-linear-pwm-servo':'linear-servo','catalog-cots-rotational-pwm-servo':'rotary-servo',
+ 'catalog-6v-servo-power-injector':'injector','catalog-servo-hub':'servo-hub','catalog-servo-power-block':'servo-block',
+ 'catalog-servo-power-module':'servo-module','catalog-cots-computing-device':'computer'
+};
+function reviewArt(def,type,angle){
+ const profile=reviewProfiles[type],{w,h}=def,m=Math.min(w,h),x=w/2,y=h/2;
+ const board=(color='#253f39')=>r(0,0,w,h,color,1.2);
+ const plate=(color='#30363a')=>r(0,0,w,h,color,Math.min(3,m*.08));
+ const rr=(a,b,c,d,color,rx=1)=>r(w*a,h*b,w*c,h*d,color,rx);
+ const cc=(a,b,rad,color)=>circle(w*a,h*b,m*rad,color);
+ const text=(a,b,name,size=.11,color='#e2e6e7')=>label(w*a,h*b,name,Math.min(m*size,w*1.4/Math.max(name.length,1)),angle,color);
+ const holes=()=>[.09,.91].flatMap(a=>[.1,.9].map(b=>cc(a,b,.035,'#151c21')+cc(a,b,.022,'#a4aaac'))).join('');
+ const row=(a,b,n,spacing=.07)=>Array.from({length:n},(_,i)=>rr(a+i*spacing,b,spacing*.82,.13,'#171d21',.3)+rr(a+i*spacing+spacing*.28,b+.045,spacing*.25,.04,'#c2a66d',.13)).join('');
+ const chip=(a,b,c,d)=>rr(a,b,c,d,'#161b20',.5)+Array.from({length:8},(_,i)=>rr(a+c*i/8,b-.023,c*.07,.023,'#a6a7a0',.1)+rr(a+c*i/8,b+d,c*.07,.023,'#a6a7a0',.1)).join('');
+ const led=(a,b,color='#91be48')=>cc(a,b,.018,color);
+ let svg='',caption=def.short||def.name,captionY=.55,captionColor='#e2e6e7';
+ if(['max','lite','spark','koors','talon','fxs','srx','victor','victorx','flex','nova','venom'].includes(profile)){
+  const white=['max','spark','lite'].includes(profile);
+  const color=white?'#dedfdc':profile==='fxs'?'#a9b6b5':'#282d32';
+  captionColor=white?'#283136':'#f1f3f4';
+  if(profile==='flex'||profile==='nova'||profile==='venom'){
+   const radius=profile==='flex'?Math.min(h/2,w*.46):m*.49,center=profile==='flex'?w*.455:x;
+   svg=circle(center,y,radius,'#262b30')+circle(center,y,radius*.9,'#444b50')+circle(center,y,radius*.77,'#22282c');
+   if(profile==='flex'){
+    svg+=rr(.74,.36,.26,.28,'#343b40',1)+text(.43,.31,'REV',.11)+text(.43,.65,'SPARK FLEX',.12);
+    for(let i=0;i<6;i++){const a=i*Math.PI/3;svg+=circle(center+radius*.83*Math.cos(a),y+radius*.83*Math.sin(a),m*.039,'#9ea4a7');}
+   }else if(profile==='nova')svg+=text(.5,.35,'THRIFTY',.13,'#8bd24e')+text(.5,.51,'nova',.22)+text(.5,.67,'CYPRESS',.08)+led(.5,.79);
+   else svg+=text(.5,.36,'VENOM',.16,'#75bace')+circle(center,y,radius*.26,'#888e91')+circle(center,y,radius*.15,'#282d32')+text(.5,.75,'Playing With Fusion',.075);
+   caption='';
+  }else if(profile==='fxs'){
+   svg=plate('#303539')+rr(.13,.06,.74,.88,'#8f9b9f',2)+rr(.17,.13,.66,.74,'#30413c',1)+rr(.44,.18,.21,.64,'#151b1e',.7)+text(.55,.32,'FXS',.16)+text(.55,.67,'CTR',.12,'#9aca4d');
+   caption='';
+  }else{
+   svg=plate(color)+rr(.06,.08,.88,.84,white?'#f4f4ee':'#42494d',2);
+   const strip=profile==='koors'?'#166893':profile==='srx'?'#c64137':profile==='victor'||profile==='victorx'?'#837b86':profile==='talon'?'#af302c':'#252b30';
+   svg+=rr(.14,.17,.72,.17,strip,1)+text(.5,.255,white?'REV ROBOTICS':profile==='koors'?'AndyMark':'CTR ELECTRONICS',.09,'#f3f4f5');
+   if(['srx','talon','victor','victorx'].includes(profile))for(let i=0;i<7;i++)svg+=rr(.14+i*.105,.72,.057,.13,'#21262a',.25);
+   if(profile==='spark'||profile==='koors')svg+=text(.21,.76,'MODE',.075,captionColor)+cc(.21,.64,.05,'#1c2327');
+   else svg+=led(.2,.64)+text(.2,.74,'STATUS',.065,captionColor);
+  }
+ }else if(['pdp','pdp2','ampd','powerhub'].includes(profile)){
+  svg=plate('#202629')+rr(.025,.04,.95,.92,profile==='pdp'?'#254d37':'#252b2d',2);
+  const rows=def.ports.filter(p=>/^ch\d+$/.test(p.id));
+  const slotWidth=profile==='pdp'?12:9;
+  for(const p of rows){const [dx,dy]=nearestEdgeDirection(p,def),cx=p.x-dx*19,cy=p.y-dy*19;
+   svg+=`<g transform="translate(${cx} ${cy}) rotate(${dx?90:0})">${r(-slotWidth/2,-6,slotWidth,12,'#101616',.7)}${r(-slotWidth/2+1,-4,slotWidth-2,2,'#aa9867',.3)}${r(-slotWidth/2+1,2,slotWidth-2,2,'#aa9867',.3)}</g>`+label(cx-dx*13,cy-dy*13,p.id.slice(2),3.2,angle);
+  }
+  if(profile==='pdp')svg+=rr(.42,.42,.16,.16,'#11171b',2)+led(.48,.60)+led(.52,.60);
+  if(profile==='ampd'||profile==='powerhub'){
+   // Additional breaker count is visual only until a measured footprint is available.
+   for(let i=0;i<12;i++)for(const b of [.15,.76])svg+=rr(.075+i*.071,b,.047,.10,'#141a1d',.3);
+  }
+  caption=profile==='pdp'?'CTRE PDP':profile==='pdp2'?'CTR PDP 2.0':profile==='ampd'?'AndyMark AMPD':'THRIFTY PowerHub';captionY=.5;
+ }else if(['ph','pcm','vrm','rpm','servo-hub','servo-module','servo-block','injector'].includes(profile)){
+  const rev=profile==='servo-module';
+  svg=plate(rev?'#dedfdd':profile==='servo-block'?'#1869a0':'#282e32')+rr(.06,.06,.88,.88,rev?'#f1f1e9':profile==='servo-block'?'#2177ae':'#343b40',2);
+  captionColor=rev?'#252e34':'#e2e6e7';
+  if(profile==='ph'||profile==='pcm'){
+   const n=profile==='ph'?8:4;
+   for(let i=0;i<n;i++)for(const a of [.08,.82])svg+=rr(a,.10+i*.10,.1,.075,'#bb4239',.5)+rr(a+.03,.12+i*.10,.04,.035,'#292d31',.25);
+   svg+=rr(.35,.12,.3,.17,'#20282c',1)+led(.39,.34)+led(.46,.34)+led(.53,.34)+led(.60,.34);
+   caption=profile==='ph'?'PNEUMATIC HUB':'CTRE PCM';
+  }else if(profile==='rpm'){
+   svg+=rr(.3,.13,.4,.23,'#30383c',1)+led(.4,.43)+led(.6,.43);caption='RADIO POWER';
+  }else if(profile==='vrm'){
+   for(const a of [.08,.77])for(let i=0;i<4;i++)svg+=rr(a,.13+i*.18,.15,.12,'#b94d45',.4);
+   svg+=rr(.37,.17,.26,.22,'#202829',1)+text(.5,.76,'5 V / 12 V',.11);caption='CTRE VRM';
+  }else{
+   const n=profile==='servo-block'?8:6;
+   for(let i=0;i<n;i++)for(const b of [.12,.72])svg+=rr(.1+i*.8/n,b,.65/n,.14,'#20272b',.4)+rr(.1+i*.8/n+.02,b+.04,.35/n,.06,'#baa372',.3);
+   svg+=led(.20,.40)+led(.28,.40);caption=profile==='servo-hub'?'SERVO HUB':profile==='servo-module'?'SERVO POWER':profile==='servo-block'?'SERVO POWER BLOCK':'6 V SERVO INJECTOR';
+  }
+ }else if(['arduino','rioduino','digit','huskie','mxp','navx','navx2','spartan','computer','rf','wcp'].includes(profile)){
+  const color=profile==='arduino'?'#197f91':profile.startsWith('navx')?'#594071':profile==='computer'?'#326b45':['digit','rioduino','wcp'].includes(profile)?'#22292d':'#315345';
+  svg=board(color)+holes();
+  if(profile==='digit'){
+   for(let i=0;i<4;i++){const a=.13+i*.19;svg+=rr(a,.13,.16,.35,'#171b1d',.6)+text(a+.08,.30,'8',.28,'#c73b35');}
+   svg+=cc(.20,.66,.075,'#b0b1a3')+cc(.20,.66,.038,'#474a48')+cc(.78,.63,.043,'#17191b')+cc(.78,.78,.043,'#17191b')+row(.19,.82,10,.06);caption='DIGIT';captionY=.59;
+  }else if(type==='catalog-motor-power-adapter-board-rf-4005'){
+   svg+=rr(.08,.2,.32,.6,'#d8d8d3',1)+rr(.6,.2,.32,.6,'#d8d8d3',1)+rr(.43,.15,.14,.22,'#b7c3ab',.5)+rr(.43,.53,.14,.24,'#161c20',.5);caption='RF-4005';captionY=.91;
+  }else if(profile==='rf'||profile==='wcp'){
+   svg+=rr(.12,.18,.35,.38,'#b93c37',1)+rr(.12,.37,.35,.19,'#202527',.5)+rr(.55,.12,.32,.23,'#1a1f23',.5)+rr(.55,.45,.32,.23,'#1a1f23',.5)+row(.57,.17,3,.085)+row(.57,.50,3,.085)+cc(.17,.79,.07,'#c4a66d')+cc(.42,.79,.07,'#c4a66d');
+   caption=type.match(/(?:rf|wcp)-\d+$/)[0].toUpperCase();captionY=.91;
+  }else if(profile.startsWith('navx')){
+   svg+=row(.16,.11,10,.068)+row(.16,.75,10,.068)+chip(.32,.33,.35,.31)+cc(.77,.45,.04,'#b6ad8d')+led(.19,.50)+text(.5,.18,profile==='navx2'?'navX2':'navX',.14);caption='MXP';captionY=.69;
+  }else if(profile==='computer'){
+   svg+=row(.12,.09,12,.061)+chip(.30,.34,.32,.38)+rr(.72,.12,.25,.22,'#b7bdbd',.5)+rr(.72,.40,.25,.22,'#b7bdbd',.5)+rr(.72,.68,.25,.23,'#a2a9ab',.5)+rr(.16,.77,.17,.16,'#b2b8b8',.4)+rr(.38,.79,.12,.13,'#b2b8b8',.4)+rr(.54,.79,.12,.13,'#b2b8b8',.4);caption='SBC';captionY=.25;
+  }else if(profile==='spartan'||profile==='huskie'||profile==='mxp'){
+   svg+=row(.14,.12,9,.08)+row(.14,.73,9,.08)+chip(.32,.37,.35,.25)+rr(.11,.34,.15,.28,'#adafa7',.6);captionY=.68;
+  }else{
+   svg+=row(.20,.08,10,.065)+row(.20,.79,10,.065)+chip(.35,.32,.35,.30)+rr(.02,.23,.2,.24,'#a9afb1',.4)+rr(.02,.58,.18,.18,'#151c1f',.5)+cc(.75,.25,.045,'#abb2b0')+led(.75,.68);captionY=.70;
+  }
+ }else if(['poe','passive','switch'].includes(profile)){
+  svg=plate('#30383f')+rr(.06,.10,.88,.80,profile==='passive'?'#bfc3c3':'#20282e',2)+rr(.12,.18,.76,.17,'#434c50',.5);
+  caption=profile==='switch'?'ETHERNET SWITCH':profile==='poe'?'PoE INJECTOR':'PASSIVE PoE';
+  if(profile==='switch')for(let i=0;i<5;i++)svg+=led(.22+i*.14,.72);
+  else svg+=led(.5,.72);
+ }else if(profile==='fan'){
+  svg=plate('#30363a')+holes()+circle(x,y,m*.43,'#11171b');
+  for(let i=0;i<7;i++)svg+=`<path d="M${x} ${y} Q${x+m*.37} ${y-m*.36} ${x+m*.38} ${y-m*.04} Q${x+m*.24} ${y+m*.12} ${x} ${y}" transform="rotate(${i*360/7} ${x} ${y})" fill="#53606a"/>`;
+  svg+=circle(x,y,m*.15,'#252e34');caption='';
+ }else if(profile==='magnet'){
+  svg=rr(.17,.12,.66,.76,'#a6a8a6',3)+circle(x,y,m*.36,'#62696b')+circle(x,y,m*.28,'#c3c6c2')+circle(x,y,m*.14,'#6b7070');caption='';
+ }else if(['solenoid','actuator','linear-servo','rotary-servo','valve','compressor','pressure-switch','transducer'].includes(profile)){
+  if(profile==='compressor'){
+   svg=rr(.05,.22,.64,.56,'#858b8e',3)+rr(.66,.14,.28,.72,'#313a40',2);
+   for(let i=0;i<7;i++)svg+=rr(.12+i*.075,.23,.028,.54,'#c1c4c4',.3);
+   svg+=cc(.80,.5,.13,'#abb3b5')+cc(.80,.5,.08,'#444b4d');caption='VIAIR';captionY=.18;
+  }else if(profile==='pressure-switch'||profile==='transducer'){
+   svg=rr(.05,.37,.26,.26,'#b7bbbc',.5)+rr(.30,.24,.17,.52,'#9ca2a3',.2)+rr(.46,.28,.37,.44,profile==='pressure-switch'?'#242b30':'#a6acad',1)+rr(.82,.38,.15,.24,'#20282c',.5);
+   for(let i=0;i<5;i++)svg+=rr(.055+i*.045,.37,.018,.26,'#777e81',.1);
+   caption=profile==='pressure-switch'?'NASON':'PRESSURE';captionY=.14;
+  }else if(profile==='valve'){
+   svg=rr(.12,.23,.53,.54,'#a7aeb0',1)+rr(.65,.26,.26,.48,'#232a30',1);
+   for(const a of [.25,.49])svg+=cc(a,.5,.10,'#535d62')+cc(a,.5,.06,'#131a1e');caption='VALVE';captionY=.12;
+  }else if(profile==='rotary-servo'){
+   svg=rr(0,.25,1,.5,'#4b545a',.7)+rr(.13,.1,.74,.8,'#252d32',1)+cc(.30,.5,.26,'#a8adb0')+cc(.30,.5,.14,'#626a6e')+cc(.30,.5,.05,'#33393b');caption='SERVO';captionY=.78;
+  }else{
+   svg=rr(.12,.35,.76,.30,'#aeb6b9',.8)+rr(.06,.20,.45,.60,profile==='linear-servo'?'#262e33':'#545c60',1)+rr(.51,.43,.43,.14,'#d2d5d5',.5)+cc(.94,.5,.09,'#8f9799')+cc(.94,.5,.04,'#323a3f');
+   if(profile==='solenoid')for(let i=0;i<8;i++)svg+=rr(.12+i*.04,.24,.018,.52,'#a16d48',.15);
+   caption=profile==='solenoid'?'SOLENOID':profile==='actuator'?'LINEAR ACTUATOR':'LINEAR SERVO';captionY=.14;
+  }
+ }else if(profile==='relay'){
+  svg=plate('#aab1b0')+rr(.11,.12,.78,.76,'#e0e2dd',2)+rr(.29,.25,.42,.50,'#252e32',1);
+  for(const a of [.2,.8])for(const b of [.28,.72])svg+=cc(a,b,.075,'#92999b')+cc(a,b,.045,'#545b5d');
+  caption=type.match(/\d+a$/)[0].toUpperCase()+' SSR';captionY=.5;
+ }else if(profile==='beam'){
+  svg=rr(.06,.2,.37,.6,'#252b31',2)+rr(.57,.2,.37,.6,'#252b31',2)+cc(.37,.5,.13,'#ae2729')+cc(.63,.5,.13,'#351e20')+`<path d="M${w*.42} ${y} H${w*.58}" stroke="#df5b51" stroke-width=".7" stroke-dasharray="2 1"/>`;caption='';
+ }else if(profile==='rfid'){
+  svg=board('#32665b')+holes()+chip(.33,.38,.34,.25);
+  for(let i=0;i<4;i++)svg+=`<rect x="${w*(.12+i*.045)}" y="${h*(.13+i*.045)}" width="${w*(.76-i*.09)}" height="${h*(.74-i*.09)}" rx="1" stroke="#c9a85f" stroke-width=".75" fill="none"/>`;
+  caption='RFID / NFC';captionY=.76;
+ }
+ if(caption)svg+=text(.5,captionY,caption,.13,captionColor);
+ // Only functional, modeled terminals get art anchors. Preserve extracted pin axes.
+ for(const p of def.ports){
+  if(p.unresolved)continue;
+  const direction=nearestEdgeDirection(p,def),width=Math.min(9,m*.23),depth=Math.min(6,m*.15);
+  if(p.pins?.length){
+   svg+=`<g data-art-port="${esc(p.id)}" transform="translate(${p.x} ${p.y})">${p.pins.map(pin=>circle(pin.x-p.x,pin.y-p.y,Math.min(2,m*.05),'#b9b8a7')+circle(pin.x-p.x,pin.y-p.y,Math.min(.9,m*.024),'#454b4d')).join('')}</g>`;
+  }else{
+   const terminal=p.kind==='ethernet'?jack(true):/usb/i.test(p.id)?usb():leverPair(width,depth,p.kind==='can'?['#d3b44f','#548b58']:['#b74c45','#262c30'],'#999e9c');
+   const drawing=p.kind==='signal'&&!/usb/i.test(p.id)?r(-width/2,0,width,depth,'#232a30',.4)+r(-width*.32,depth*.3,width*.64,depth*.35,'#bca879',.25):terminal;
+   svg+=portArt(p,drawing,direction);
+  }
+ }
+ return art(type,svg);
+}
+export const revisedIllustrationIds=Object.freeze([...Object.keys(reviewProfiles),'canivore','pigeon','cancoder']);
 export function renderComponentArt(def,type='',angle=0){
  if(type==='can-termination-resistor')return art(type,r(0,1.7,10,.6,'#aab2b7',.2)+r(1.75,.75,6.5,2.5,'#d9c29e',.65)+[2.5,3.4,4.3,7.2].map((x,i)=>r(x,.75,.5,2.5,['#754526','#a83632','#754526','#b89a48'][i],0)).join(''));
  if(def.beacon){
@@ -379,6 +604,7 @@ export function renderComponentArt(def,type='',angle=0){
  if(type==='brainboxes-sw-005')return brainboxesSwitchArt(def,angle);
  if(type==='pdh')return pdhArt(def,angle);
  if(['pigeon','canivore','ctre-candle'].includes(type))return ctreModuleArt(def,type,angle);
+ if(reviewProfiles[type])return reviewArt(def,type,angle);
  if(def.motorRear==='kraken')return krakenRearArt(def,type,angle);
  if(def.motorRear==='round')return motorRearArt(def,type,angle);
  if(type==='rev-mini-power-module')return miniPowerArt(def,angle);
