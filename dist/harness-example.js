@@ -1,6 +1,6 @@
-import {library} from './library.js?v=72';
-import {rectangle} from './geometry.js?v=55';
-import {buildConnections} from './connections.js?v=12';
+import {library} from './library.js?v=73';
+import {rectangle} from './geometry.js?v=56';
+import {buildConnections} from './connections.js?v=55';
 import {createConnectorBank,createTrunk} from './harness.js?v=14';
 import {prepopulatePower} from './power-policies.js?v=12';
 export function makeHarnessExample(){

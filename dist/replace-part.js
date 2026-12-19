@@ -1,4 +1,4 @@
-import {connectionClasses,portsCompatible} from './connections.js?v=12';
+import {connectionClasses,portsCompatible} from './connections.js?v=55';
 import {canCapabilities} from './can-devices.js?v=16';
 
 function role(port){

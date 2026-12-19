@@ -8,10 +8,10 @@ const TYPES=[
  ['micro-usb',/\bmicro[ -]?usb\b|\busb[ -]?micro\b/i],
  ['jst-ph',/\bjst[ -]?ph\b/i],
  ['molex-sl',/\bmolex[ -]?sl\b/i],
- ['wago',/\bwago\b|\blever[ -]?terminal(?:[ -]?pair|[ -]?block)?\b/i],
+ ['wago',/\bwago\b|weidmüller|toolless angled lever|\blever[ -]?terminal(?:[ -]?pair|[ -]?block)?\b/i],
  ['anderson-powerpole',/\b(?:anderson[ -]?)?power[ -]?pole\b|\banderson\s+pp(?:15|30|45)\b/i],
  ['servo-header',/\bservo[ -]?(?:header|connector)\b/i],
- ['ring-terminal',/\bring[ -]?terminal\b/i],
+ ['ring-terminal',/\bring[ -]?terminal\b|\bM6 screw terminal\b/i],
  ['can-socket',/\b4-pin CAN socket\b/i],
  ['pigtail',/\bpigtail\b|\bwire[ -]?tail\b/i]
 ];

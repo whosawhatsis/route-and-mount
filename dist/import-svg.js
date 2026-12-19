@@ -1,4 +1,4 @@
-import {groupContours} from './geometry.js?v=55';
+import {groupContours} from './geometry.js?v=56';
 export function parseSVG(text,scale=1){
  const doc=new DOMParser().parseFromString(text,'image/svg+xml');if(doc.querySelector('parsererror')||doc.documentElement.localName!=='svg')throw Error('Invalid SVG file.');
  const ns='http://www.w3.org/2000/svg',root=document.createElementNS(ns,'svg');root.setAttribute('width','1000');root.setAttribute('height','1000');root.style.cssText='position:fixed;left:-10000px;top:0;opacity:0;pointer-events:none';

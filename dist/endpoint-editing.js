@@ -1,9 +1,9 @@
 import {batteryEndpointError,batteryConnectorGauges} from './battery-feeds.js?v=3';
-import {endpoint} from './orthogonal.js?v=57';
-import {gaugeAllowed,protectionType} from './fuse-rules.js?v=12';
+import {endpoint} from './orthogonal.js?v=58';
+import {gaugeAllowed,protectionType} from './fuse-rules.js?v=13';
 import {rawDefinition} from './custom-parts.js?v=12';
 import {bankDefinition} from './harness.js?v=51';
-import {connectionClasses,portsCompatible} from './connections.js?v=51';
+import {connectionClasses,portsCompatible} from './connections.js?v=55';
 const same=(a,b)=>a?.part===b?.part&&a?.port===b?.port;
 function info(project,library,end){const part=project.parts.find(p=>p.id===end?.part);if(!part)return{};const def=part.type==='connector-bank'?bankDefinition(part):rawDefinition(part,library),port=def.ports.find(p=>p.id===end.port);return{part,def,port,cls:connectionClasses(def).find(c=>c.kind==='power'&&c.ports.includes(end.port))};}
 export function endpointOccupants(project,end,exclude){return project.wires.flatMap(w=>w.id===exclude?[]:['from','to'].filter(k=>same(w[k],end)).map(k=>({wire:w.id,end:k})));}

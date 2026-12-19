@@ -1,15 +1,15 @@
 import {rawDefinition} from './custom-parts.js?v=12';
-import {swapEquivalentPort} from './port-swaps.js?v=13';
+import {swapEquivalentPort} from './port-swaps.js?v=14';
 import {updateTrunkCircuits} from './harness.js?v=51';
 import {attachPartToBoard} from './board-placement.js?v=12';
 import {moveBoardWithRoutes,rotateBoardWithRoutes} from './board-routing.js?v=24';
-import {duplicateBoard,suggestExternalConnections,validateCopyAssignments} from './board-duplication.js?v=28';
+import {duplicateBoard,suggestExternalConnections,validateCopyAssignments} from './board-duplication.js?v=29';
 import {validateCANSettings,canCapabilities,syncCANSettings} from './can-devices.js?v=16';
 import {createConnectorBank,createTrunk,reorderTrunk,detachTrunk,validateHarnesses} from './harness.js?v=51';
-import {validateProject,rectangle} from './geometry.js?v=55';
-import {definition} from './library.js?v=72';
-import {buildConnections,reassignClassOutputs,connectionClasses} from './connections.js?v=51';
-import {autorouteProject} from './orthogonal.js?v=57';
+import {validateProject,rectangle} from './geometry.js?v=56';
+import {definition} from './library.js?v=73';
+import {buildConnections,reassignClassOutputs,connectionClasses} from './connections.js?v=55';
+import {autorouteProject} from './orthogonal.js?v=58';
 
 const object=v=>v&&typeof v==='object'&&!Array.isArray(v);
 function finite(v,label){if(!Number.isFinite(v)||Math.abs(v)>20000)throw Error(`${label} must be a finite number within ±20,000 mm.`);return v;}

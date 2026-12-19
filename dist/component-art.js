@@ -1,4 +1,4 @@
-import {nearestEdgeDirection} from './orthogonal.js?v=57';
+import {nearestEdgeDirection} from './orthogonal.js?v=58';
 
 // Original schematic illustrations; no copied Fritzing assets or runtime photographs.
 // Device geometry and functional connectors come exclusively from the footprint.
@@ -29,7 +29,7 @@ function protectionSlot(port,mini=false){
  const channel=/^ch(\d+)$/.exec(port.id);
  if(!channel)return null;
  const index=Number(channel[1]),fuse=mini||index>=20;
- return {index,fuse,depth:fuse?11:16,center:fuse?19.5:31,innerWidth:fuse?3.6:6.8,innerLength:fuse?9:18};
+ return {index,fuse,depth:fuse?11:16,center:mini?(index%2?27:32):fuse?19.5:31,innerWidth:fuse?3.6:6.8,innerLength:fuse?9:18};
 }
 export function distributionProtectionArt(port,angle,badge,amps,wireName,mini=false){
  const slot=protectionSlot(port,mini);
@@ -59,6 +59,8 @@ function pdhArt(def,angle){
    svg+=label(p.x,p.y-p.dy*(depth+(low?20:33)),n,low?2.5:3,angle,'#bdc2bf');
   }else if(p.kind==='can'){
    svg+=portArt(p,leverPair(6.2,7.6,p.id==='can'?'#c7ad39':'#598052'));
+  }else if(p.id==='usb'){
+   svg+=portArt(p,usb());
   }else if(p.id==='battery'){
    svg+=portArt(p,leverPair(20,19,['#303034','#d44b33'])+r(-1,1,2,18,'#303034',.3));
   }
@@ -72,15 +74,15 @@ function pdhArt(def,angle){
 function miniPowerArt(def,angle){
  const {w,h}=def;
  let svg=r(0,0,w,h,'#282b2f',2)+r(1.5,1.5,w-3,h-3,'#3c4145',1.5);
- svg+=label(w/2,10,'REV MINI POWER MODULE',4.5,angle);
+ svg+=label(13,12,'REV MPM',4.5,angle);
  for(const p of def.ports){
   const slot=protectionSlot(p,true);
   if(!slot){
    svg+=portArt(p,leverPair(15,9,'#bd4531')+circle(0,12,1,'#8fbe80'));
    continue;
   }
-  svg+=portArt(p,leverPair(9,11,'#bc4c36')+r(-2.75,14,5.5,11,'#a0a198',1)+r(-1.8,15,3.6,9,'#14171a',1)+circle(0,28,1,'#a1796c'));
-  svg+=label(p.x,p.y-31,slot.index,2.9,angle);
+  svg+=portArt(p,leverPair(6.9,11,['#bc4c36','#24262b'])+r(-2.75,slot.center-5.5,5.5,11,'#a0a198',1)+r(-1.8,slot.center-4.5,3.6,9,'#14171a',1)+circle(0,18,1,'#a1796c'));
+  svg+=label(p.x,p.y-15,slot.index,2.9,angle);
  }
  return art('rev-mini-power-module',svg);
 }
@@ -487,10 +489,6 @@ function reviewArt(def,type,angle){
    svg+=`<g transform="translate(${cx} ${cy}) rotate(${dx?90:0})">${r(-slotWidth/2,-6,slotWidth,12,'#101616',.7)}${r(-slotWidth/2+1,-4,slotWidth-2,2,'#aa9867',.3)}${r(-slotWidth/2+1,2,slotWidth-2,2,'#aa9867',.3)}</g>`+label(cx-dx*13,cy-dy*13,p.id.slice(2),3.2,angle);
   }
   if(profile==='pdp')svg+=rr(.42,.42,.16,.16,'#11171b',2)+led(.48,.60)+led(.52,.60);
-  if(profile==='ampd'||profile==='powerhub'){
-   // Additional breaker count is visual only until a measured footprint is available.
-   for(let i=0;i<12;i++)for(const b of [.15,.76])svg+=rr(.075+i*.071,b,.047,.10,'#141a1d',.3);
-  }
   caption=profile==='pdp'?'CTRE PDP':profile==='pdp2'?'CTR PDP 2.0':profile==='ampd'?'AndyMark AMPD':'THRIFTY PowerHub';captionY=.5;
  }else if(['ph','pcm','vrm','rpm','servo-hub','servo-module','servo-block','injector'].includes(profile)){
   const rev=profile==='servo-module';
@@ -584,7 +582,7 @@ function reviewArt(def,type,angle){
    }else svg+=portArt(p,'');
    continue;
   }
-  const direction=nearestEdgeDirection(p,def),width=Math.min(9,m*.23),depth=Math.min(6,m*.15);
+  const direction=nearestEdgeDirection(p,def),branch=/^ch\d+$/.test(p.id)&&['pdp','pdp2','ampd','powerhub'].includes(profile),width=branch?13.5:Math.min(9,m*.23),depth=branch?11:Math.min(6,m*.15);
   if(p.pigtail){
    const colors=p.kind==='can'?['#dfc74d','#54a36a']:p.id==='motor'&&p.conductors===3?['#b74c45','#22272b','#eee']:p.kind==='power'?['#b74c45','#22272b']:['#d6d5c9','#25292b'];
    svg+=portArt(p,r(-width/2,0,width,depth,'#1d2428',.6)+colors.map((color,i)=>r(-width/2+width*(i+.15)/colors.length,-depth*.5,width*.7/colors.length,depth*.9,color,.3)).join(''),direction);
@@ -592,7 +590,8 @@ function reviewArt(def,type,angle){
    svg+=`<g data-art-port="${esc(p.id)}" transform="translate(${p.x} ${p.y})">${p.pins.map(pin=>circle(pin.x-p.x,pin.y-p.y,Math.min(2,m*.05),'#b9b8a7')+circle(pin.x-p.x,pin.y-p.y,Math.min(.9,m*.024),'#454b4d')).join('')}</g>`;
   }else{
    const socket=/JST|socket|header/i.test(p.connector||'');
-   const terminal=p.kind==='ethernet'?jack(true):/usb/i.test(p.id)?usb():socket?r(-width/2,0,width,depth,'#d0d3cb',.5)+r(-width*.37,depth*.2,width*.74,depth*.6,'#30373a',.3):leverPair(width,depth,p.kind==='can'?['#d3b44f','#548b58']:['#b74c45','#262c30'],'#999e9c');
+   const stud=/Ring terminal|M6 screw terminal/i.test(p.connector||'');
+   const terminal=stud?circle(0,0,4.5,'#a9aa9d')+circle(0,0,2.2,'#444a4b'):p.kind==='ethernet'?jack(true):/usb/i.test(p.id)?usb():socket?r(-width/2,0,width,depth,'#d0d3cb',.5)+r(-width*.37,depth*.2,width*.74,depth*.6,'#30373a',.3):leverPair(width,depth,p.kind==='can'?['#d3b44f','#548b58']:['#b74c45','#262c30'],'#999e9c');
    const drawing=p.kind==='signal'&&!/usb/i.test(p.id)&&!socket?r(-width/2,0,width,depth,'#232a30',.4)+r(-width*.32,depth*.3,width*.64,depth*.35,'#bca879',.25):terminal;
    svg+=portArt(p,drawing,direction);
   }

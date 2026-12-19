@@ -1,5 +1,5 @@
 import {batteryEndpointError,applyBatteryFeed} from './battery-feeds.js?v=3';
-import {minimumGauge,protectionType,gaugeAllowed} from './fuse-rules.js?v=12';
+import {minimumGauge,protectionType,gaugeAllowed} from './fuse-rules.js?v=13';
 import {rawDefinition} from './custom-parts.js?v=12';
 import {bankDefinition} from './harness.js?v=14';
 const KINDS=['power','can','ethernet','signal'];
