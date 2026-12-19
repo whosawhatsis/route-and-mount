@@ -1,4 +1,4 @@
-import {nearestEdgeDirection} from './orthogonal.js?v=56';
+import {nearestEdgeDirection} from './orthogonal.js?v=57';
 
 // Original schematic illustrations; no copied Fritzing assets or runtime photographs.
 // Device geometry and functional connectors come exclusively from the footprint.
@@ -239,7 +239,7 @@ function krakenRearArt(def,type,angle){
  face+=`<text transform="rotate(${-angle})" y="0" text-anchor="middle" dominant-baseline="central" font-family="system-ui,sans-serif" font-size="8" font-weight="800" font-style="italic" textLength="49" lengthAdjust="spacingAndGlyphs"><tspan fill="#b0d531">TALON</tspan><tspan fill="#e4e7e9"> FX</tspan></text>`;
  face+=label(0,28.1,type.endsWith('44')?'KRAKEN X44':'KRAKEN X60',3.7,angle,'#86a9bd');
  const terminals=def.ports.map(p=>{
-  if(p.sharedTerminal)return portArt(p,'');
+  if(p.sharedTerminal||p.controlAlternative)return portArt(p,'');
   const power=p.kind==='power';
   const pins=p.pins.map(pin=>{
    const tx=pin.x-p.x,ty=pin.y-p.y;
@@ -271,7 +271,7 @@ function motorRearArt(def,type,angle){
  }
  svg+=circle(x,y,radius*.29,'#262b2f')+circle(x,y,radius*.2,'#40474c');
  if(integrated)svg+=circle(x+radius*.49,y,radius*.046,'#8cc48f');
- for(const p of def.ports)svg+=portArt(p,circle(0,0,1.35,p.kind==='can'?'#b4a75d':'#a08273'));
+ for(const p of def.ports)svg+=portArt(p,p.controlAlternative?'':p.pigtail?r(-2.8,-.8,5.6,3.7,'#151a1d',.7)+r(-1.9,0,1.5,3,p.kind==='can'?'#dfc74d':'#bc4944',.2)+r(.4,0,1.5,3,p.kind==='can'?'#54a36a':'#24292b',.2):circle(0,0,1.35,p.kind==='can'?'#b4a75d':'#a08273'));
  svg+=label(x,y+radius*.45,name,Math.min(radius*.21,2.4*radius/Math.max(11,name.length)),angle);
  return art('motor-rear',svg);
 }
@@ -576,12 +576,24 @@ function reviewArt(def,type,angle){
  // Only functional, modeled terminals get art anchors. Preserve extracted pin axes.
  for(const p of def.ports){
   if(p.unresolved)continue;
+  if(p.controlAlternative||p.sharedTerminal){svg+=portArt(p,'');continue;}
+  if(p.physicalSocket){
+   if(p.id==='can'){
+    const socket={...p,x:p.physicalSocket.x,y:p.physicalSocket.y};
+    svg+=portArt(socket,r(-4.4,0,8.8,3.8,'#d3d6ce',.5)+r(-3.8,.5,7.6,2.9,'#262e32',.25)+[-3,-1,1,3].map(x=>circle(x,1.8,.55,'#bca36c')).join(''));
+   }else svg+=portArt(p,'');
+   continue;
+  }
   const direction=nearestEdgeDirection(p,def),width=Math.min(9,m*.23),depth=Math.min(6,m*.15);
-  if(p.pins?.length){
+  if(p.pigtail){
+   const colors=p.kind==='can'?['#dfc74d','#54a36a']:p.id==='motor'&&p.conductors===3?['#b74c45','#22272b','#eee']:p.kind==='power'?['#b74c45','#22272b']:['#d6d5c9','#25292b'];
+   svg+=portArt(p,r(-width/2,0,width,depth,'#1d2428',.6)+colors.map((color,i)=>r(-width/2+width*(i+.15)/colors.length,-depth*.5,width*.7/colors.length,depth*.9,color,.3)).join(''),direction);
+  }else if(p.pins?.length){
    svg+=`<g data-art-port="${esc(p.id)}" transform="translate(${p.x} ${p.y})">${p.pins.map(pin=>circle(pin.x-p.x,pin.y-p.y,Math.min(2,m*.05),'#b9b8a7')+circle(pin.x-p.x,pin.y-p.y,Math.min(.9,m*.024),'#454b4d')).join('')}</g>`;
   }else{
-   const terminal=p.kind==='ethernet'?jack(true):/usb/i.test(p.id)?usb():leverPair(width,depth,p.kind==='can'?['#d3b44f','#548b58']:['#b74c45','#262c30'],'#999e9c');
-   const drawing=p.kind==='signal'&&!/usb/i.test(p.id)?r(-width/2,0,width,depth,'#232a30',.4)+r(-width*.32,depth*.3,width*.64,depth*.35,'#bca879',.25):terminal;
+   const socket=/JST|socket|header/i.test(p.connector||'');
+   const terminal=p.kind==='ethernet'?jack(true):/usb/i.test(p.id)?usb():socket?r(-width/2,0,width,depth,'#d0d3cb',.5)+r(-width*.37,depth*.2,width*.74,depth*.6,'#30373a',.3):leverPair(width,depth,p.kind==='can'?['#d3b44f','#548b58']:['#b74c45','#262c30'],'#999e9c');
+   const drawing=p.kind==='signal'&&!/usb/i.test(p.id)&&!socket?r(-width/2,0,width,depth,'#232a30',.4)+r(-width*.32,depth*.3,width*.64,depth*.35,'#bca879',.25):terminal;
    svg+=portArt(p,drawing,direction);
   }
  }

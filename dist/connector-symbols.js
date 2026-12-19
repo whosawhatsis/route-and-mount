@@ -10,6 +10,9 @@ const TYPES=[
  ['molex-sl',/\bmolex[ -]?sl\b/i],
  ['wago',/\bwago\b|\blever[ -]?terminal(?:[ -]?pair|[ -]?block)?\b/i],
  ['anderson-powerpole',/\b(?:anderson[ -]?)?power[ -]?pole\b|\banderson\s+pp(?:15|30|45)\b/i],
+ ['servo-header',/\bservo[ -]?(?:header|connector)\b/i],
+ ['ring-terminal',/\bring[ -]?terminal\b/i],
+ ['can-socket',/\b4-pin CAN socket\b/i],
  ['pigtail',/\bpigtail\b|\bwire[ -]?tail\b/i]
 ];
 export function connectorType(port={}){
@@ -34,6 +37,9 @@ const silhouettes={
  'molex-sl':'<path d="M-3.8-3.7H1l2.8 2.4v5H-3.8Z"/><path d="M-1.7-1.2v2.7M1-1.2v2.7M-3.8-2h-1.1v3h1.1" class="connector-detail"/>',
  'wago':'<rect x="-4.5" y="-3.8" width="9" height="7.6" rx=".65"/><path d="M-3-3h2v2h-2zM1-3h2v2H1z" fill="#f1973c" stroke="#7d4819" stroke-width=".35"/><circle cx="-2" cy="1.6" r="1" fill="#17212b"/><circle cx="2" cy="1.6" r="1" fill="#17212b"/>',
  'anderson-powerpole':'<path d="M-4.6-3.7h4v1.2H.6v-1.2h4v7.4h-4V2.5H-.6v1.2h-4Z"/><path d="M0-2.5v5M-3-1.5h1v3h-1zM2-1.5h1v3H2z" class="connector-detail"/>',
+ 'servo-header':'<rect x="-4.5" y="-2" width="9" height="4" rx=".4"/><path d="M-3 0h1m1 0h1m1 0h1" class="connector-detail"/>',
+ 'ring-terminal':'<circle cx="0" cy="0" r="3.5"/><circle cx="0" cy="0" r="1.6" fill="#15202a"/>',
+ 'can-socket':'<rect x="-4.5" y="-2.5" width="9" height="5" rx=".4"/><path d="M-3 0h1m1 0h1m1 0h1m1 0h1" class="connector-detail"/>',
  'pigtail':'<circle cx="0" cy="1.3" r="2.3"/><path d="M-1-1v-3.5M1-1v-3.5" class="connector-detail"/>',
  'unknown':'<path d="M0-4.5L4.5 0 0 4.5-4.5 0Z" fill="none"/><circle cx="0" cy="0" r=".7" stroke="none"/>'
 };
@@ -49,5 +55,5 @@ export function connectorGlyphSVG(port={},options={}){
  return `<g class="connector-symbol" data-connector-type="${type}" data-symbol-scale="illustrative" transform="translate(${finite(port.x)} ${finite(port.y)}) rotate(${rotation}) scale(${size/10})" fill="${color}" stroke="${color}" stroke-width=".75" stroke-linejoin="round" role="img" aria-label="${escapeXML(label)}"><title>${escapeXML(label)} · ${type==='unknown'?'connector type unverified':escapeXML(type)}</title><g class="connector-silhouette">${shape}${pinMarks}</g></g>`;
 }
 export const connectorLegend=[
- ['rj45','RJ45'],['usb-c','USB-C'],['usb-a','USB-A'],['micro-usb','Micro USB'],['jst-ph','JST-PH'],['molex-sl','Molex SL'],['wago','WAGO / lever terminal'],['anderson-powerpole','Anderson Powerpole'],['pigtail','Wire / pigtail'],['unknown','Unverified connector']
+ ['rj45','RJ45'],['usb-c','USB-C'],['usb-a','USB-A'],['micro-usb','Micro USB'],['jst-ph','JST-PH'],['molex-sl','Molex SL'],['wago','WAGO / lever terminal'],['anderson-powerpole','Anderson Powerpole'],['servo-header','Servo header'],['ring-terminal','Ring terminal'],['can-socket','4-pin CAN socket'],['pigtail','Wire / pigtail'],['unknown','Unverified connector']
 ].map(([type,label])=>({type,label,svg:connectorGlyphSVG({connector:type==='unknown'?'unknown':label,label,x:0,y:0,kind:'signal'},{size:10})}));

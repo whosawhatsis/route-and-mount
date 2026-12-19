@@ -1,5 +1,5 @@
 import {connectionClasses,portsCompatible} from './connections.js?v=12';
-import {canCapabilities} from './can-devices.js?v=14';
+import {canCapabilities} from './can-devices.js?v=16';
 
 function role(port){
  if(port.role)return port.role;

@@ -1,44 +1,44 @@
 import {installGithubPilot} from './github-pilot.js?v=4';
 import {readLocalProjects,storeLocalProject} from './local-projects.js?v=1';
-import {boardDrillDxf,fasteners,mountingHoles,readMountPattern,validateMounting} from './mounting.js?v=1';
+import {boardDrillDxf,fasteners,mountingHoles,readMountPattern,validateMounting} from './mounting.js?v=2';
 import {applyBatteryFeed,batteryFeed,batteryConnectorGauges} from './battery-feeds.js?v=3';
 import {bundleRadiusOverrides} from './bundle-radius.js?v=51';
 import {leadBundleGeometry} from './lead-bundling.js?v=43';
-import {replacementPorts,replacePart} from './replace-part.js?v=40';
-import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector,reshapeInlineConnector,changeBundlePointType,syncBundlePoints} from './inline-bundles.js?v=52';
+import {replacementPorts,replacePart} from './replace-part.js?v=41';
+import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector,reshapeInlineConnector,changeBundlePointType,syncBundlePoints} from './inline-bundles.js?v=53';
 import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=51';
 import {minimumGauge,gaugeAllowed,selectFuse,protectionType,fuseAppearance} from './fuse-rules.js?v=12';
-import {moveWireEnd,relocateWireEnd,terminationError,endpointOccupants} from './endpoint-editing.js?v=55';
-import {conductorTrace,fanThroughInlineBank} from './conductor-geometry.js?v=50';
+import {moveWireEnd,relocateWireEnd,terminationError,endpointOccupants} from './endpoint-editing.js?v=56';
+import {conductorTrace,fanThroughInlineBank} from './conductor-geometry.js?v=55';
 import {moveCorner} from './corner-editing.js?v=36';
 import {buildCornerRoute,connectorLeadPreview,endpointEscape,nextCornerPath} from './corner-routing.js?v=38';
-import {equivalentPorts,swapEquivalentPort} from './port-swaps.js?v=12';
+import {equivalentPorts,swapEquivalentPort} from './port-swaps.js?v=13';
 import {rawDefinition} from './custom-parts.js?v=12';
 import {twistedPairGeometry} from './twisted-pair.js?v=12';
 import {rotationRingRadius,rotationAtPointer,nextRotationSnap} from './rotation.js?v=12';
 import {attachPartToBoard} from './board-placement.js?v=23';
 import {collapseRouteLoops,materializeRouteRun,moveRouteWithParts,simplifyRoutePoints} from './route-editing.js?v=52';
 import {eraseRouteLoops,snapRouteCorner} from './route-loops.js';
-import {completeCopiedTrunks} from './board-duplication.js?v=27';
+import {completeCopiedTrunks} from './board-duplication.js?v=28';
 import {moveBoardWithRoutes,rotateBoardWithRoutes} from './board-routing.js?v=24';
 import {findWireBundles} from './wire-bundles.js?v=25';
-import {installModuleUI,renderExternalList} from './module-ui.js?v=25';
-import {canCapabilities,validateCANSettings,canIdIssues,canNetworks,syncCANSettings,canBadgePositions} from './can-devices.js?v=14';
-import {makeHarnessExample} from './harness-example.js?v=12';
+import {installModuleUI,renderExternalList} from './module-ui.js?v=26';
+import {canCapabilities,validateCANSettings,canIdIssues,canNetworks,syncCANSettings,canBadgePositions,motorUsesPWM} from './can-devices.js?v=16';
+import {makeHarnessExample} from './harness-example.js?v=13';
 import {canUsePowerpole,circuitBreakouts,createTrunk,reorderTrunk,updateTrunkCircuits,detachTrunk,validateHarnesses} from './harness.js?v=51';
-import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=53';
-import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts,matingPose,renderTrunkLabelSVG,trunkLabelAnchor,trunkLabelPlacement} from './harness-ui.js?v=57';
-import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=12';
+import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=54';
+import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts,matingPose,renderTrunkLabelSVG,trunkLabelAnchor,trunkLabelPlacement} from './harness-ui.js?v=58';
+import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=14';
 import {prepopulatePower} from './power-policies.js?v=12';
-import {library,kinds,demo,definition} from './library.js?v=70';
-import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject as validateLayout} from './geometry.js?v=53';
+import {library,kinds,demo,definition} from './library.js?v=72';
+import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject as validateLayout} from './geometry.js?v=55';
 import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=45';
-import {nearestEdgeDirection,portExitDirections,autorouteProject,handRouteConflict} from './orthogonal.js?v=56';
-import {renderComponentArt,renderFixedJumper,distributionProtectionArt} from './component-art.js?v=60';
-import {makeExample} from './examples.js?v=15';
+import {nearestEdgeDirection,portExitDirections,autorouteProject,handRouteConflict} from './orthogonal.js?v=57';
+import {renderComponentArt,renderFixedJumper,distributionProtectionArt} from './component-art.js?v=62';
+import {makeExample} from './examples.js?v=16';
 import {reassignClassOutputs,portsCompatible} from './connections.js?v=54';
-import {registerAgentTools} from './agent-control.js?v=58';
-import {parseSVG} from './import-svg.js?v=12';
+import {registerAgentTools} from './agent-control.js?v=59';
+import {parseSVG} from './import-svg.js?v=13';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),id=()=>crypto.randomUUID();
 import {migratePdhChannelNumbering} from './rev-footprints.js?v=14';
 function validateProject(data,parts){
@@ -607,14 +607,14 @@ function renderCanvas(alignment=null,exporting=false){
 
  out+=renderFixedJumper(def);
  const fuseLabels=portFuseLabels(p,def),portLabels=[];
- for(const port of def.ports){if(port.id==='battery'&&def.ports.some(t=>t.id==='battery-positive')&&!project.wires.some(w=>[w.from,w.to].some(e=>e.part===p.id&&e.port==='battery')))continue;if(p.bank?.connectionType==='zip-tie'&&port.bankRole!=='trunk')continue;for(const pin of port.fixedExit?[]:port.pins||[])out+=`<circle class="terminal-pin" cx="${pin.x}" cy="${pin.y}" r="1.2"><title>${esc(port.label)} · ${esc(pin.label||'terminal')}</title></circle>`;const markup=`<g class="port ${portTargetState(p,port)} ${draft?.from.part===p.id&&draft?.from.port===port.id?'start':''}" data-port="${esc(port.id)}" data-part="${esc(p.id)}"><title>${esc(p.name)} · ${esc(port.label)} · ${kinds[port.kind].label}</title><circle cx="${port.x}" cy="${port.y}" r="${port.hitRadius??(def.verifiedPorts?3.5:7)}" fill="transparent" stroke="none"/>${p.bank?.connectionType==='zip-tie'?'':connectorGlyphSVG(port,{size:port.fixedExit?3:7})}${fuseLabels.get(port.id)||''}${portMarking(p,def,port,fuseLabels.has(port.id),portLabels)}</g>`;
+ for(const port of def.ports){if(port.id==='battery'&&def.ports.some(t=>t.id==='battery-positive')&&!project.wires.some(w=>[w.from,w.to].some(e=>e.part===p.id&&e.port==='battery')))continue;if(p.bank?.connectionType==='zip-tie'&&port.bankRole!=='trunk')continue;for(const pin of port.fixedExit?[]:port.pins||[])out+=`<circle class="terminal-pin" cx="${pin.x}" cy="${pin.y}" r="1.2"><title>${esc(port.label)} · ${esc(pin.label||'terminal')}</title></circle>`;const markup=`<g class="port ${portTargetState(p,port)} ${draft?.from.part===p.id&&draft?.from.port===port.id?'start':''}" data-port="${esc(port.id)}" data-part="${esc(p.id)}"><title>${esc(p.name)} · ${esc(port.label)} · ${kinds[port.kind].label}</title><circle cx="${port.x}" cy="${port.y}" r="${port.hitRadius??(def.verifiedPorts?3.5:7)}" fill="transparent" stroke="none"/>${p.bank?.connectionType==='zip-tie'?'':connectorGlyphSVG(port,{size:port.fixedExit?3:port.hitRadius?Math.min(7,port.hitRadius*2):7})}${fuseLabels.get(port.id)||''}${portMarking(p,def,port,fuseLabels.has(port.id),portLabels)}</g>`;
  if(port.protocol==='trunk'&&bankTrunk(p.id)){
   const active=bankTrunk(p.id).id===draft?.trunkId;
   if(!otherFace||active)trunkPorts+=`<g transform="translate(${g.x} ${g.y}) rotate(${p.angle})">${markup}</g>`;
  }else out+=markup;}out+='</g>';
  }
  out+=trunkLabels+trunkPorts;
- const badgeParts=partsInPaintOrder.filter(p=>(layer==='both'||(p.side||'front')===layer)&&canCapabilities(definition(p),p.type).addressable);
+ const badgeParts=partsInPaintOrder.filter(p=>(layer==='both'||(p.side||'front')===layer)&&canCapabilities(definition(p),p.type).addressable&&!motorUsesPWM(project,p,library));
  const boxes=partsInPaintOrder.map(p=>({id:p.id,box:bounds(partPoly(p))}));
  const badges=canBadgePositions(boxes.filter(b=>badgeParts.some(p=>p.id===b.id)),boxes.map(b=>b.box));
  for(const p of badgeParts){
@@ -776,7 +776,7 @@ function startPort(part,port){placing=null;const p=partBy(part),t=definition(p).
   else status(retry?'Wire routed. Drag corners to adjust it.':'Wire end moved; fuse and route corners retained.');
  }catch(error){toast(error.message);}
  return;
-}if(!draft){draft={from:{part,port},kind:t.kind,construction:t.construction??(t.conductors===1?'single':t.conductors===3?'triple':undefined),awg:batteryConnectorGauges[p.type]||(t.cornerExit?'4':kinds[t.kind].awg),...(t.protocol==='cannect'?{cable:{protocol:'cannect'}}:{}),side:p.side||'front',posture:Math.abs(portDirection({part,port})[0])>.5?'vertical-first':'horizontal-first',points:[]};status(`Routing ${kinds[t.kind].label}: choose a destination port.`);}else{
+}if(!draft){draft={from:{part,port},kind:t.kind,construction:t.construction??(t.conductors===1?'single':t.conductors===3?'triple':t.conductors===2&&t.kind==='signal'?'pair':undefined),awg:batteryConnectorGauges[p.type]||(t.cornerExit?'4':kinds[t.kind].awg),...(t.protocol==='cannect'?{cable:{protocol:'cannect'}}:{}),side:p.side||'front',posture:Math.abs(portDirection({part,port})[0])>.5?'vertical-first':'horizontal-first',points:[]};status(`Routing ${kinds[t.kind].label}: choose a destination port.`);}else{
  if(draft.from.part===part&&draft.from.port===port)return;
  const sourcePort=definition(partBy(draft.from.part)).ports.find(p=>p.id===draft.from.port);const error=terminationError(project,library,draft,'to',{part,port});if(error){toast(error);return;}
  const protectionError=manualFeedOutputError(draft.from,{part,port});if(protectionError){toast(protectionError);return;}

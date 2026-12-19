@@ -1,0 +1,355 @@
+{
+  "basis": "Vendor control documents and product photos. Existing CAD port-group centers retained where available; adjacent logical landings may be derived from a group center. Photo-estimated axes and unverified envelopes are marked provisional. Single-pair Venom and Koors40 CAN should use an external splice for through-routing. PWM-only stale CAN terminals retain a retired anchor for repair.",
+  "photos": {
+    "koors40-can-reference.jpg": "https://andymark.com/cdn/shop/files/am-5600_CAN_xTrF9WG2UYnoqT3NjiwA2A_700x700.jpg?v=1791576129",
+    "koors40-pwm-reference.jpg": "https://andymark.com/cdn/shop/files/am-5600_45c93897-e19d-4709-83a3-565393aa64da_700x700.jpg?v=1772135421",
+    "nova-reference.png": "https://www.thethriftybot.com/cdn/shop/files/IMG_0936_1024x.png?v=1729790007"
+  },
+  "devices": {
+    "sparkmax": {
+      "source": "https://docs.revrobotics.com/brushless/spark-max/specs/control-connections",
+      "interfaces": [
+        "can",
+        "pwm",
+        "usb"
+      ],
+      "canLandings": [
+        {
+          "id": "can",
+          "connector": "JST-PH",
+          "x": 12.1101,
+          "y": 8.9554
+        },
+        {
+          "id": "can-out",
+          "connector": "JST-PH",
+          "x": 12.1101,
+          "y": 12.9554
+        }
+      ],
+      "accuracy": "Vendor STEP full envelope and connector-group centers; includes modeled lead stubs",
+      "geometrySource": "https://www.revrobotics.com/content/cad/REV-11-2158.STEP"
+    },
+    "sparkflex": {
+      "source": "https://docs.revrobotics.com/brushless/spark-flex/spark-flex-feature-description/control-connections",
+      "interfaces": [
+        "can",
+        "pwm",
+        "usb"
+      ],
+      "canLandings": [
+        {
+          "id": "can",
+          "connector": "pigtail",
+          "x": 65.91,
+          "y": 23.775
+        },
+        {
+          "id": "can-out",
+          "connector": "pigtail",
+          "x": 65.91,
+          "y": 27.025
+        }
+      ],
+      "accuracy": "Vendor STEP rigid envelope and connector/lead-exit groups; flexible cable lengths excluded",
+      "geometrySource": "https://revrobotics.com/content/cad/NEO-Vortex-Moter-and-SPARK-Flex-Motor-Controller-with-8mm-Shaft.STEP"
+    },
+    "catalog-koors40": {
+      "source": "https://andymark.com/products/koors40-brushed-dc-motor-controller",
+      "interfaces": [
+        "pwm"
+      ],
+      "canLandings": [],
+      "accuracy": "Vendor photo · pigtail exits estimated; envelope provisional",
+      "geometrySource": null
+    },
+    "catalog-spark": {
+      "source": "https://www.revrobotics.com/content/docs/REV-11-1200-QS.pdf",
+      "interfaces": [
+        "pwm"
+      ],
+      "canLandings": [],
+      "accuracy": "Vendor nominal body dimensions · PWM connector positions estimated from vendor drawing/photo",
+      "geometrySource": null
+    },
+    "catalog-talon-fx-integral-controller-": {
+      "source": "https://ctre.download/files/user-manual/Falcon%20500%20v3%20User%27s%20Guide.pdf",
+      "interfaces": [
+        "can",
+        "pwm"
+      ],
+      "canLandings": [
+        {
+          "id": "can",
+          "connector": "pigtail",
+          "x": 37,
+          "y": 56
+        },
+        {
+          "id": "can-out",
+          "connector": "pigtail",
+          "x": 33,
+          "y": 56
+        }
+      ],
+      "accuracy": "Vendor 60 mm diameter · rear pigtail exits estimated from photos",
+      "geometrySource": null
+    },
+    "catalog-talon-fxs": {
+      "source": "https://ctre.download/files/user-manual/Talon%20FXS%20User%27s%20Guide.pdf",
+      "interfaces": [
+        "can",
+        "pwm"
+      ],
+      "canLandings": [
+        {
+          "id": "can",
+          "connector": "ring terminal",
+          "x": 89.14899619999998,
+          "y": 18.1864
+        },
+        {
+          "id": "can-out",
+          "connector": "ring terminal",
+          "x": 89.14899619999998,
+          "y": 23.1864,
+          "sharedTerminal": "can"
+        }
+      ],
+      "accuracy": "Vendor STEP mounting envelope, holes and terminal axes",
+      "geometrySource": "https://github.com/CrossTheRoadElec/Device-CADs/raw/refs/heads/master/Talon_FXS_CAD/Talon%20FXS%20CAD.zip"
+    },
+    "catalog-talon": {
+      "source": "https://team358.org/files/programming/ControlSystem2009-/Talon_User_Manual_1_2.pdf",
+      "interfaces": [
+        "pwm"
+      ],
+      "canLandings": [],
+      "accuracy": "Vendor nominal body dimensions · PWM connector positions estimated from vendor drawing/photo",
+      "geometrySource": null
+    },
+    "catalog-talon-srx": {
+      "source": "https://store.ctr-electronics.com/products/talon-srx",
+      "interfaces": [
+        "can",
+        "pwm"
+      ],
+      "canLandings": [
+        {
+          "id": "can",
+          "connector": "pigtail",
+          "x": 24.779,
+          "y": 0
+        },
+        {
+          "id": "can-out",
+          "connector": "pigtail",
+          "x": 28.279,
+          "y": 0
+        }
+      ],
+      "accuracy": "Vendor STEP body envelope and pigtail exits",
+      "geometrySource": "https://github.com/CrossTheRoadElec/Device-CADs/raw/refs/heads/master/TALON_SRX_CAD/Talon_SRX_14-838288.zip"
+    },
+    "catalog-victor-sp": {
+      "source": "https://team358.org/files/programming/ControlSystem2015-2019/specs/VictorSPX-InfoSheet-20171129.pdf",
+      "interfaces": [
+        "pwm"
+      ],
+      "canLandings": [],
+      "accuracy": "Vendor nominal body dimensions · PWM connector positions estimated from vendor drawing/photo",
+      "geometrySource": null
+    },
+    "catalog-victor-spx": {
+      "source": "https://store.ctr-electronics.com/products/victor-spx",
+      "interfaces": [
+        "can",
+        "pwm"
+      ],
+      "canLandings": [
+        {
+          "id": "can",
+          "connector": "pigtail",
+          "x": 23,
+          "y": 0
+        },
+        {
+          "id": "can-out",
+          "connector": "pigtail",
+          "x": 26.5,
+          "y": 0
+        }
+      ],
+      "accuracy": "Vendor nominal envelope · pigtail positions estimated from drawing",
+      "geometrySource": null
+    },
+    "catalog-thrifty-nova": {
+      "source": "https://docs.thethriftybot.com/electrical/thrifty-nova/1.0.0/electrical-resources--wiring-the-thrifty-nova",
+      "interfaces": [
+        "can",
+        "usb"
+      ],
+      "canLandings": [
+        {
+          "id": "can",
+          "connector": "4-pin CAN socket",
+          "x": 38,
+          "y": 4.8
+        },
+        {
+          "id": "can-out",
+          "connector": "4-pin CAN socket",
+          "x": 34,
+          "y": 4.8
+        }
+      ],
+      "accuracy": "Vendor photos · estimated round envelope and connector positions",
+      "geometrySource": null
+    },
+    "catalog-venom-integral-controller": {
+      "source": "https://www.playingwithfusion.com/include/getfile.php?fileid=7086",
+      "interfaces": [
+        "can",
+        "pwm"
+      ],
+      "canLandings": [
+        {
+          "id": "can",
+          "connector": "pigtail",
+          "x": 40,
+          "y": 58
+        }
+      ],
+      "accuracy": "Vendor 2.5 inch diameter · single CAN/PWM pigtail exit estimated from photos",
+      "geometrySource": null
+    },
+    "catalog-falcon-500": {
+      "source": "https://ctre.download/files/user-manual/Falcon%20500%20v3%20User%27s%20Guide.pdf",
+      "interfaces": [
+        "can",
+        "pwm"
+      ],
+      "canLandings": [
+        {
+          "id": "can",
+          "connector": "pigtail",
+          "x": 37,
+          "y": 56
+        },
+        {
+          "id": "can-out",
+          "connector": "pigtail",
+          "x": 33,
+          "y": 56
+        }
+      ],
+      "accuracy": "Vendor 60 mm diameter · rear pigtail exits estimated from photos",
+      "geometrySource": null
+    },
+    "catalog-venom-motor": {
+      "source": "https://www.playingwithfusion.com/include/getfile.php?fileid=7086",
+      "interfaces": [
+        "can",
+        "pwm"
+      ],
+      "canLandings": [
+        {
+          "id": "can",
+          "connector": "pigtail",
+          "x": 40,
+          "y": 58
+        }
+      ],
+      "accuracy": "Vendor 2.5 inch diameter · single CAN/PWM pigtail exit estimated from photos",
+      "geometrySource": null
+    },
+    "catalog-kraken-x44": {
+      "source": "https://docs.wcproducts.com/welcome/electronics/kraken-x60/kraken-x60-%2B-talonfx/overview-and-features/wiring-and-modularity",
+      "interfaces": [
+        "can",
+        "pwm"
+      ],
+      "canLandings": [
+        {
+          "id": "can",
+          "connector": "ring terminal",
+          "x": 23.7,
+          "y": 49.96666666666667
+        },
+        {
+          "id": "can-out",
+          "connector": "ring terminal",
+          "x": 28.246666666666666,
+          "y": 49.96666666666667,
+          "sharedTerminal": "can"
+        }
+      ],
+      "accuracy": "Vendor envelope · rear terminal positions estimated from illustration",
+      "geometrySource": "https://docs.wcproducts.com/welcome/electronics/kraken-x44/kraken-x44-motor/overview-and-features/physical-specifications"
+    },
+    "catalog-kraken-x60": {
+      "source": "https://docs.wcproducts.com/welcome/electronics/kraken-x60/kraken-x60-%2B-talonfx/overview-and-features/wiring-and-modularity",
+      "interfaces": [
+        "can",
+        "pwm"
+      ],
+      "canLandings": [
+        {
+          "id": "can",
+          "connector": "ring terminal",
+          "x": 31.75,
+          "y": 54.5
+        },
+        {
+          "id": "can-out",
+          "connector": "ring terminal",
+          "x": 37.95,
+          "y": 54.5,
+          "sharedTerminal": "can"
+        }
+      ],
+      "accuracy": "Vendor envelope · rear terminal positions estimated from illustration",
+      "geometrySource": "https://docs.wcproducts.com/welcome/electronics/kraken-x60/kraken-x60-motor/overview-and-features/physical-specifications"
+    },
+    "catalog-koors40-can": {
+      "source": "https://andymark.com/products/koors40-brushed-dc-motor-controller?variant=47684864835756",
+      "interfaces": [
+        "can",
+        "pwm"
+      ],
+      "canLandings": [
+        {
+          "id": "can",
+          "connector": "pigtail",
+          "x": 60,
+          "y": 7.199999999999999
+        }
+      ],
+      "accuracy": "Vendor CAN-version photograph · control pair adjacent to power leads; envelope provisional",
+      "geometrySource": null
+    },
+    "catalog-spark-lite": {
+      "source": "https://www.revrobotics.com/rev-11-3350/",
+      "interfaces": [
+        "can",
+        "pwm"
+      ],
+      "canLandings": [
+        {
+          "id": "can",
+          "connector": "JST-PH",
+          "x": 62.4125,
+          "y": 16.55
+        },
+        {
+          "id": "can-out",
+          "connector": "JST-PH",
+          "x": 62.4125,
+          "y": 12.55
+        }
+      ],
+      "accuracy": "Vendor STEP full envelope and named connector-group centers; rectangular clearance envelope",
+      "geometrySource": "https://www.revrobotics.com/content/cad/REV-11-3350.STEP"
+    }
+  }
+}

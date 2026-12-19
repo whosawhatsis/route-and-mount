@@ -10,7 +10,7 @@ const known=[
  [/power\s*distribution\s*panel|\bpdp\b/,'ctre:power-distribution','CTRE power distribution'],
  [/pneumatic\s*hub|\bph\b/,'rev:pneumatics','REV pneumatics'],[/pneumatics?\s*control\s*module|\bpcm\b/,'ctre:pneumatics','CTRE pneumatics'],
  [/servo\s*hub/,'rev:servo-hub','REV Servo Hub'],[/pigeon\s*2/,'ctre:pigeon2','CTRE Pigeon2'],[/pigeon/,'ctre:pigeon','CTRE Pigeon'],[/cancoder|can\s*coder/,'ctre:cancoder','CTRE CANcoder'],[/candi\b|can\s*di\b/,'ctre:candi','CTRE CANdi'],[/canrange|can\s*range/,'ctre:canrange','CTRE CANrange'],[/canifier/,'ctre:canifier','CTRE CANifier'],
- [/thrifty\s*nova/,'thrifty:motor-controller','Thrifty Nova'],[/venom/,'playingwithfusion:venom','Venom integral controller']
+ [/koors\s*40\s*can/,'andymark:koors40-can','AndyMark Koors40 CAN'],[/thrifty\s*nova/,'thrifty:motor-controller','Thrifty Nova'],[/venom/,'playingwithfusion:venom','Venom integral controller']
 ];
 export function canCapabilities(def={},type=''){
  const name=text(def,type),no=reason=>({...defaults,addressable:false,addressNamespace:null,reason});
@@ -47,6 +47,7 @@ export function canNetworks(project,library){
   const part=parts.get(end?.part);
   if(!part||!end.port)return;
   const def=definition(part,library),name=text(def,part.type);
+  if(def?.controlInterfaces&&!def.controlInterfaces.includes('can'))return;
   const systemcore=/system\s*core/.test(name),canivore=/canivore/.test(name);
   const host=systemcore||canivore;
   const port=def?.ports?.find(port=>port.id===end.port);
@@ -95,9 +96,14 @@ export function syncCANSettings(project,library){
    else if(part.canId===undefined&&cap.defaultCanId!==undefined)part.canId=cap.defaultCanId;
    if(network)part.canBus=network.label;
    else delete part.canBus;
-  }else delete part.canBus;
+  }else{delete part.canBus;if(definition(part,library)?.controlInterfaces)delete part.canId;}
  }
  return project;
+}
+
+export function motorUsesPWM(project,part,library){
+ if(!definition(part,library)?.controlInterfaces?.includes('pwm'))return false;
+ return (project.wires||[]).some(w=>w.kind==='signal'&&[w.from,w.to].some(e=>e?.part===part.id&&e.port==='pwm'));
 }
 
 export function canIdIssues(project,library){
@@ -106,6 +112,10 @@ export function canIdIssues(project,library){
   try{validateCANSettings(part,library);}catch(error){issues.push({severity:'error',code:'invalid-can-settings',part:part.id,partIds:[part.id],message:error.message});continue;}
   const cap=canCapabilities(definition(part,library),part.type);
   if(!cap.addressable)continue;
+  if(motorUsesPWM(project,part,library)){
+   if(networks.has(part.id))issues.push({severity:'error',code:'motor-control-conflict',partIds:[part.id],message:`${part.name||part.id}: PWM and CAN share the motor control interface. Disconnect one control mode.`});
+   else continue;
+  }
   const id=cap.fixedCanId??part.canId??cap.defaultCanId;
   if(id===undefined){
    issues.push({severity:'error',code:'missing-can-id',part:part.id,partIds:[part.id],message:`${part.name||definition(part,library)?.name||part.id}: CAN ID is missing.`});continue;
