@@ -175,5 +175,11 @@
     "canSTEPZ": 1.670386149468272,
     "transform": "appX=(STEP X+3.9628239260702802)*25.4; appY=(STEP Z+2.380574925577804)*25.4",
     "polarityLimit": "Auxiliary pair terminal polarity remains unspecified: CAD contact positions verified, printed+/-mapping not asserted. CAN pins are H,L,H,L according to vendor guide orientation."
+  },
+  "ctreModuleIllustrations": {
+    "pigeon": "https://store.ctr-electronics.com/products/pigeon-2",
+    "canivore": "https://store.ctr-electronics.com/products/canivore",
+    "ctre-candle": "https://store.ctr-electronics.com/products/candle",
+    "basis": "Original simplified top illustrations based on manufacturer product references. Existing routing anchors and provisional footprint confidence retained."
   }
 }

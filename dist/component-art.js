@@ -341,6 +341,28 @@ export function renderFixedJumper(def){
   <polyline points="${points}" fill="none" stroke="#ed625e" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
   <circle cx="${x*def.w}" cy="${y*def.h}" r="1.2" fill="#d4ad59"/></g>`;
 }
+// CTRE product photographs: clear housing, black legends and visible status/LED details.
+function ctreModuleArt(def,type,angle){
+ const {w,h}=def,m=Math.min(w,h),x=w/2,y=h/2;
+ let svg=r(0,0,w,h,'#899ca0',m*.07)+r(2,2,w-4,h-4,'#293e36',m*.04);
+ if(type==='pigeon'){
+  svg+=r(5,5,w-10,h-10,'#181b20',2)+label(x,h*.25,'PIGEON 2.0',m*.12,angle)+label(x,h*.72,'CTR ELECTRONICS',m*.075,angle,'#8fc73a');
+  svg+=`<path d="M${x-4} ${y+4} v-8 m0 8 h9 m-9 0 l-5 5" stroke="#d9e1de" stroke-width=".7" fill="none"/>`;
+  svg+=label(x+6,y+4,'X',2.8,angle)+label(x-4,y-6,'Y',2.8,angle)+label(x-10,y+10,'Z',2.8,angle);
+ }else if(type==='canivore'){
+  svg+=r(4,4,w-8,h-8,'#171c20',2)+label(x,h*.34,'CANivore',m*.14,angle)+label(x,h*.54,'CTR ELECTRONICS',m*.075,angle,'#8fc73a');
+  for(const [i,name] of ['CAN','BT','WiFi','STAT'].entries()){const lx=w*(.23+i*.18);svg+=circle(lx,h*.73,m*.025,'#8fc73a')+label(lx,h*.82,name,m*.055,angle);}
+ }else{
+  svg=r(0,0,w,h,'#383e43',2)+r(2,2,w-4,h-4,'#22282c',1);
+  for(let i=0;i<8;i++){const lx=w*(.18+i*.09);svg+=r(lx-1.4,h*.22,2.8,2.8,'#d8d7bc',.3)+circle(lx,h*.22+1.4,.7,'#fff4c8');}
+  svg+=label(x,h*.58,'CANdle',m*.19,angle)+label(x,h*.77,'CTR ELECTRONICS',m*.085,angle,'#8fc73a');
+ }
+ for(const p of def.ports||[]){
+  const direction=nearestEdgeDirection(p,def),draw=p.id==='usb'?usb():p.kind==='can'||p.kind==='power'?leverPair(Math.min(6,m*.18),3.5,p.kind==='can'?['#d8c54e','#528e58']:['#b94d46','#20272b'],'#aeb2a9'):r(-2,0,4,3,'#a8aeb1',.3);
+  svg+=portArt(p,draw,direction);
+ }
+ return art(type,svg);
+}
 export function renderComponentArt(def,type='',angle=0){
  if(type==='can-termination-resistor')return art(type,r(0,1.7,10,.6,'#aab2b7',.2)+r(1.75,.75,6.5,2.5,'#d9c29e',.65)+[2.5,3.4,4.3,7.2].map((x,i)=>r(x,.75,.5,2.5,['#754526','#a83632','#754526','#b89a48'][i],0)).join(''));
  if(def.beacon){
@@ -356,6 +378,7 @@ export function renderComponentArt(def,type='',angle=0){
  if(['breaker','catalog-120a-main-breaker-253120'].includes(type))return mainBreakerArt(def,type,angle);
  if(type==='brainboxes-sw-005')return brainboxesSwitchArt(def,angle);
  if(type==='pdh')return pdhArt(def,angle);
+ if(['pigeon','canivore','ctre-candle'].includes(type))return ctreModuleArt(def,type,angle);
  if(def.motorRear==='kraken')return krakenRearArt(def,type,angle);
  if(def.motorRear==='round')return motorRearArt(def,type,angle);
  if(type==='rev-mini-power-module')return miniPowerArt(def,angle);

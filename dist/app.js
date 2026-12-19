@@ -34,7 +34,7 @@ import {library,kinds,demo,definition} from './library.js?v=69';
 import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject as validateLayout} from './geometry.js?v=53';
 import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=45';
 import {nearestEdgeDirection,portExitDirections,autorouteProject,handRouteConflict} from './orthogonal.js?v=56';
-import {renderComponentArt,renderFixedJumper,distributionProtectionArt} from './component-art.js?v=58';
+import {renderComponentArt,renderFixedJumper,distributionProtectionArt} from './component-art.js?v=59';
 import {makeExample} from './examples.js?v=15';
 import {reassignClassOutputs,portsCompatible} from './connections.js?v=54';
 import {registerAgentTools} from './agent-control.js?v=58';
@@ -531,12 +531,22 @@ function portMarking(part,def,port,hasFuse,labels=[]){
  const i2c=port.marking&&port.id.startsWith('i2c');
  const [dx,dy]=i2c?[0,1]:port.marking&&(port.dx||port.dy)?[port.dx||0,port.dy||0]:nearestEdgeDirection(port,def);
  const offset=port.polarity?5:def.fixedJumper?12:7;
- let x=port.x-dx*(offset+label.length*.95),y=port.y-dy*(offset+(i2c&&port.id==='i2c1'?4:0));
- const bbox=()=>{const [cx,cy]=transform([x,y],0,0,part.angle);return {minX:cx-label.length*1.35,maxX:cx+label.length*1.35,minY:cy-2.8,maxY:cy+2.8};};
- const overlaps=(a,b)=>a.minX<b.maxX&&a.maxX>b.minX&&a.minY<b.maxY&&a.maxY>b.minY;
- for(let i=0;i<5&&labels.some(b=>overlaps(bbox(),b));i++){x-=dx*5;y-=dy*5;}
- labels.push(bbox());
- return `<text class="port-role" transform="rotate(${-part.angle} ${x} ${y})" x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central">${esc(label)}</text>`;
+ const [px,py]=transform([port.x,port.y],0,0,part.angle);
+ const [nx,ny]=transform([dx,dy],0,0,part.angle);
+ const candidates=[];
+ for(const size of [4,3.5,3])for(const extra of [0,4,8])for(const shift of [0,-4,4,-8,8]){
+  const depth=offset+Math.abs(nx)*label.length*size*.29+extra;
+  const cx=px-nx*depth-ny*shift,cy=py-ny*depth+nx*shift;
+  const box={minX:cx-label.length*size*.32,maxX:cx+label.length*size*.32,minY:cy-size*.7,maxY:cy+size*.7};
+  candidates.push({cx,cy,box,size,shift,extra,distance:Math.hypot(cx-px,cy-py)+(4-size)*5});
+ }
+ const overlap=(a,b)=>a.minX<b.maxX&&a.maxX>b.minX&&a.minY<b.maxY&&a.maxY>b.minY;
+ candidates.sort((a,b)=>a.distance-b.distance);
+ const chosen=candidates.find(c=>!labels.some(b=>overlap(c.box,b)))||candidates[0];
+ labels.push(chosen.box);
+ const [x,y]=transform([chosen.cx,chosen.cy],0,0,-part.angle);
+ const leader=chosen.shift||chosen.extra?`<path class="port-label-leader" d="M${port.x} ${port.y} L${x} ${y}"/>`:'';
+ return `${leader}<text class="port-role" style="font-size:${chosen.size}px" transform="rotate(${-part.angle} ${x} ${y})" x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central">${esc(label)}</text>`;
 }
 
 function renderCanvas(alignment=null,exporting=false){

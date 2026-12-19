@@ -1,5 +1,5 @@
 import {library} from './library.js?v=69';
-import {renderComponentArt,renderFixedJumper} from './component-art.js?v=58';
+import {renderComponentArt,renderFixedJumper} from './component-art.js?v=59';
 
 const entries=Object.entries(library).sort(([,a],[,b])=>a.category.localeCompare(b.category)||a.name.localeCompare(b.name));
 const categories=[...new Set(entries.map(([,part])=>part.category))];

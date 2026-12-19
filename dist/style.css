@@ -73,3 +73,5 @@
 .can-id-badge path{stroke:#8bcdbb;stroke-width:.55;fill:none}
 .can-id-badge.missing rect{stroke:#ef835f;fill:#382422}
 .can-id-badge.missing text{fill:#ffb8a4}
+
+.port-label-leader{stroke:#94a8ba;stroke-width:.45;fill:none;pointer-events:none}
