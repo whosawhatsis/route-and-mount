@@ -1,7 +1,7 @@
-import {validateSource} from './cad-source.js?v=4';
+import {validateSource} from './cad-source.js?v=5';
 import {applyBatteryFeed,batteryEndpointError} from './battery-feeds.js?v=3';
 import {rawDefinition} from './custom-parts.js?v=12';
-import {validateExternalConnections} from './board-duplication.js?v=32';
+import {validateExternalConnections} from './board-duplication.js?v=33';
 import {validateCANSettings} from './can-devices.js?v=16';
 import {bankDefinition,validateHarnesses} from './harness.js?v=51';
 import {connectionClasses,portsCompatible} from './connections.js?v=55';
@@ -57,7 +57,7 @@ export function parseDXF(text,unitScale=1){
 function validFabrication(settings){
  if(!settings||!['lighten','etch','channels'].every(k=>typeof settings[k]==='boolean'))return false;
  if(!['diameter','web','margin'].every(k=>Number.isFinite(settings[k])&&settings[k]>=1&&settings[k]<=200))return false;
- if(['laser','laminate'].some(k=>settings[k]!==undefined&&typeof settings[k]!=='boolean'))return false;
+ if(['laser','laminate','diagram'].some(k=>settings[k]!==undefined&&typeof settings[k]!=='boolean'))return false;
  if(settings.kerf!==undefined&&(!Number.isFinite(settings.kerf)||settings.kerf<0||settings.kerf>5))return false;
  if(settings.face!==undefined&&!['front','back'].includes(settings.face))return false;
  const widths=settings.widths;

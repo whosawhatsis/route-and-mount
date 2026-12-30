@@ -63,3 +63,15 @@ test('laser kerf compensates the sheet once and reduces channel width',()=>{
  assert.equal(bounds(sheet.items.at(-1).points).maxX,120.1);
  assert.throws(()=>make([wire],{kerf:4},[],[{x:20,y:15,d:3,mode:'tap',name:'Mount'}]),/kerf/);
 });
+
+test('placement diagram retains the physical board scale and registration across faces',async()=>{
+ const {placementDiagram}=await import('../dist/placement-diagram.js');
+ const pan={name:'Front & back',x:250,y:100,outline:[[-10,0],[110,0],[110,90],[-10,90]],holes:[rectangle(10,10).map(([x,y])=>[x+10,y+20])]};
+ const svg=placementDiagram(pan,{side:'back',components:'<g id="controller"/>',wires:'<path d="M250 110L320 110"/>',drills:[{x:40,y:55,d:4}]});
+ assert.match(svg,/width="120mm" height="90mm" viewBox="-10 0 120 90"/);
+ assert.match(svg,/Front &amp; back · back · 1:1/);
+ assert.match(svg,/clip-rule="evenodd"/);
+ assert.match(svg,/id="wires" transform="translate\(-250 -100\)"/);
+ assert.match(svg,/translate\(40 55\).*<circle r="2"/);
+ assert.doesNotMatch(svg,/grid-pattern|route-handle|metadata/);
+});

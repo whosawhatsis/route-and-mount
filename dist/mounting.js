@@ -1,4 +1,4 @@
-import {bounds,contains,pointSegment,transform} from './geometry.js?v=59';
+import {bounds,contains,pointSegment,transform} from './geometry.js?v=60';
 
 // Millimeters. Standard-fit clearance and cut-tap starting sizes.
 export const fasteners={

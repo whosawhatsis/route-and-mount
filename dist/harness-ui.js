@@ -1,5 +1,5 @@
 import {twistedPairGeometry} from './twisted-pair.js?v=13';
-import {conductorTrace} from './conductor-geometry.js?v=59';
+import {conductorTrace} from './conductor-geometry.js?v=60';
 import {powerpole,bankDefinition,createConnectorBank,createTrunk,detachTrunk,updateTrunkCircuits,validateHarnesses} from './harness.js?v=51';
 import {roundedRoute,wireSpec,resolveNode,offsetPolyline} from './routing.js?v=45';
 import {buildCornerRoute} from './corner-routing.js?v=38';
