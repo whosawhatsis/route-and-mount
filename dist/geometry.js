@@ -1,7 +1,7 @@
-import {validateSource} from './cad-source.js?v=6';
+import {validateSource} from './cad-source.js?v=7';
 import {applyBatteryFeed,batteryEndpointError} from './battery-feeds.js?v=3';
 import {rawDefinition} from './custom-parts.js?v=12';
-import {validateExternalConnections} from './board-duplication.js?v=34';
+import {validateExternalConnections} from './board-duplication.js?v=35';
 import {validateCANSettings} from './can-devices.js?v=16';
 import {bankDefinition,validateHarnesses} from './harness.js?v=51';
 import {connectionClasses,portsCompatible} from './connections.js?v=55';
@@ -79,6 +79,14 @@ export function validateProject(data,library){
  for(const b of data.boards)b.thickness??=3.2;for(const p of data.parts)p.side??='front';for(const w of data.wires)w.breaks??=[];
  for(const w of data.wires){const error=batteryEndpointError(data,w.from,w.to,{allowLegacyBreaker:true});if(error)throw Error(error);applyBatteryFeed(data,w);}
  validateHarnesses(data,library);
+ // Older autoroutes saved coordinates without distinguishing guides from pins.
+ for(const w of data.wires){
+  for(const [routing,points] of [[w.routing,w.points],[w.bankBreakout?.routing,w.bankBreakout?.points],
+   [w.harness?.fromRouting,w.harness?.fromPoints],[w.harness?.toRouting,w.harness?.toPoints]]){
+   if(routing!=='orthogonal')continue;
+   for(const n of points||[])if(n.type==='waypoint'&&!n.explicit&&!n.bundlePoint&&!n.leadMerge)n.implicit=true;
+  }
+ }
  const paired=new Set((data.trunks||[]).flatMap(t=>[t.fromBank,t.toBank]));
  for(const part of data.parts){
   const bank=part.bank;

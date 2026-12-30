@@ -58,7 +58,16 @@ test('initial routing uses two bends for a clear offset pair of facing connector
  const {project:r,report}=autorouteProject(p,lib,{direct:true,bundle:false,grid:10,clearance:2});
  assert.deepEqual(report.routed,['w']);
  assert.equal(r.wires[0].points.length,2);
- assert.deepEqual(r.wires[0].points.map(({x,y})=>[x,y]),[[120,60],[120,110]]);
+ const w=r.wires[0];
+ assert.deepEqual(w.points.map(({x,y})=>[x,y]),[[120,60],[120,110]]);
+ const a=endpoint(r,lib,w.from),b=endpoint(r,lib,w.to);
+ const controls=()=>routePlan(w,a.position,b.position,r.boards,'front','front',{
+  fromDirection:a.direction,toDirection:b.direction,grid:10
+ }).runs[0].controls.slice(1,-1);
+ assert.ok(w.points.every(n=>n.implicit&&!n.explicit));
+ assert.deepEqual(controls().map(c=>c.generated),[true,true]);
+ delete w.routing;
+ assert.deepEqual(controls().map(c=>c.generated),[true,true]);
 });
 test('an obstructed connector stays unrouted when there is no safe initial path',()=>{
  const p=project();

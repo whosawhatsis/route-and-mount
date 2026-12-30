@@ -96,9 +96,12 @@ export function collapseIntent(wire,index,run,controlIndex){
 export function materializeRouteRun(wire,run,controlIndex){
  const {startIndex,endIndex,controls}=run;
  const oldCount=endIndex-startIndex-1;
+ const implicit=wire.routing==='orthogonal'||wire.points.some(p=>p.implicit);
  const interior=controls.slice(1,-1).map(control=>{
   const source=control.sourceIndex===null?null:wire.points[control.sourceIndex-1];
-  return {...source,type:'waypoint',x:control.point[0],y:control.point[1]};
+  const point={...source,type:'waypoint',x:control.point[0],y:control.point[1]};
+  if(implicit&&!point.explicit)point.implicit=true;
+  return point;
  });
  const slot=controlIndex-1;
  if(slot<0||slot>=interior.length)throw Error('Choose a corner inside the route run.');

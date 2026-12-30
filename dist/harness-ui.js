@@ -1,7 +1,7 @@
 import {twistedPairGeometry} from './twisted-pair.js?v=13';
-import {conductorTrace} from './conductor-geometry.js?v=62';
+import {conductorTrace} from './conductor-geometry.js?v=63';
 import {powerpole,bankDefinition,createConnectorBank,createTrunk,detachTrunk,updateTrunkCircuits,validateHarnesses} from './harness.js?v=51';
-import {roundedRoute,wireSpec,resolveNode,offsetPolyline} from './routing.js?v=61';
+import {roundedRoute,wireSpec,resolveNode,offsetPolyline} from './routing.js?v=62';
 import {buildCornerRoute} from './corner-routing.js?v=61';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDefault=n=>`${Math.round(n)} mm`,by=(list,id)=>list.find(x=>x.id===id),trunkOf=(p,t)=>typeof t==='string'?by(p.trunks||[],t):t;
@@ -73,7 +73,8 @@ export function trunkRoute(project,value,{grid=project.gridSpacing??12.7}={}){
  const spec={diameter,od:diameter,minRadius,centerRadius:minRadius+diameter/2,assumedRadius:t.bendRadius==null,inline,memberMinimum};
  const delta=b.xy.map((n,i)=>n-a.xy[i]);
  const straight=!nodes.length&&[a.dir,b.dir].every((dir,i)=>Math.abs(delta[0]*dir[1]-delta[1]*dir[0])<1e-6&&(delta[0]*dir[0]+delta[1]*dir[1])*(i?-1:1)>0);
- const route=buildCornerRoute(a.xy,b.xy,nodes,{intent:t.points?.some(p=>p.explicit),fromDirection:straight?undefined:a.dir,toDirection:straight?undefined:b.dir,grid,minRadius:spec.centerRadius,fromClearance:ends[0].bank.connectionType==='powerpole'?5:0,toClearance:ends[1].bank.connectionType==='powerpole'?5:0,pruneLoops:!(t.breaks||[]).length}),curve=roundedRoute(route.controlPoints,spec.centerRadius),violations=[...route.invalidSegments,...curve.violations],warnings=[...route.warnings];
+ const route=buildCornerRoute(a.xy,b.xy,nodes,{intent:t.points?.some(p=>p.explicit||p.implicit),fromDirection:straight?undefined:a.dir,toDirection:straight?undefined:b.dir,grid,minRadius:spec.centerRadius,fromClearance:ends[0].bank.connectionType==='powerpole'?5:0,toClearance:ends[1].bank.connectionType==='powerpole'?5:0,pruneLoops:!(t.breaks||[]).length}),curve=roundedRoute(route.controlPoints,spec.centerRadius),violations=[...route.invalidSegments,...curve.violations],warnings=[...route.warnings];
+ for(const c of route.controls)if(t.points?.[c.sourceIndex]?.implicit)c.generated=true;
  if(curve.violations.length)warnings.push('Some trunk corners have insufficient space for the minimum cable bend radius.');
  const logical=[a.xy,...nodes,b.xy],breakMarkers=(t.breaks||[]).flatMap(i=>{const x=logical[i],y=logical[i+1];return x&&y?[{index:i,point:[(x[0]+y[0])/2,(x[1]+y[1])/2]}]:[];});
  return{...route,curve,spec,members,conductors,tied:ends.some(bank=>bank.bank.connectionType==='zip-tie'),violations,warnings:[...new Set(warnings)],breakMarkers};

@@ -1,6 +1,6 @@
 import C from './clipper-lib.js?v=1';
-import {bounds} from './geometry.js?v=61';
-import {drillHoles} from './mounting.js?v=8';
+import {bounds} from './geometry.js?v=62';
+import {drillHoles} from './mounting.js?v=9';
 
 // Work in integer microns so coincident edges and shared runs can be merged.
 const scale=1000;

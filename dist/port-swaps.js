@@ -1,4 +1,4 @@
-import {relocateWireEnd} from './endpoint-editing.js?v=62';
+import {relocateWireEnd} from './endpoint-editing.js?v=63';
 import {rawDefinition} from './custom-parts.js?v=12';
 import {bankDefinition} from './harness.js?v=14';
 import {connectionClasses,portsCompatible} from './connections.js?v=55';

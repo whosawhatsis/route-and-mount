@@ -177,10 +177,23 @@ export function routePlan(w,fromXY,toXY,boards,fromSide='front',toSide='front',e
  });
  const routed=routeThroughStations(active.points,stations,{fromDirection,toDirection,grid,lead:entry.lead??spec.centerRadius,minRadius:spec.centerRadius,
   fromClearance:active.startIndex===0?entry.fromClearance:0,toClearance:active.endIndex===nodes.length+1?entry.toClearance:0,
-  posture:w.posture,intent:entry.intent||nodes.slice(active.startIndex,active.endIndex-1).some(n=>n.explicit===true)&&!nodes.some(n=>n.leadMerge),
+  posture:w.posture,intent:entry.intent||nodes.slice(active.startIndex,active.endIndex-1).some(n=>n.explicit||n.implicit&&w.routing==='corners')&&!nodes.some(n=>n.leadMerge),
   pruneLoops:w.routing!=='orthogonal'&&!nodes.some(n=>n.bundlePoint),preserveCorners:nodes.some(n=>n.bundlePoint||n.leadMerge)});
 
- const sourceIndices=routed.sourceIndices.map((i,j)=>j===0?active.startIndex:j===routed.points.length-1?active.endIndex:i===null?null:active.startIndex+i+1),controls=routed.controls.map((c,i)=>{const index=sourceIndices[i],sourceOffset=index===null?null:index-active.startIndex,from=sourceOffset>0&&sourceOffset<=fromCount,to=sourceOffset!==null&&sourceOffset>=active.points.length-1-toCount&&sourceOffset<active.points.length-1;return{...c,sourceIndex:index,...(from||to?{generated:false,locked:false,kind:from?(sourceOffset===1?'escape':'grid-join'):(sourceOffset===active.points.length-2?'escape':'grid-join'),endpoint:from?'from':'to'}:{})};}),warnings=routed.warnings.filter(m=>!m.includes('unspecified')&&(!m.includes('diagonal')||routed.invalidSegments.some(s=>!(fromCount&&s.index===0)&&!(toCount&&s.index===routed.points.length-2))));
+ // Keep the coordinate index for editing and board transforms even when
+ // the router, rather than a user, chose the bend.
+ const sourceIndices=routed.sourceIndices.map((i,j)=>j===0?active.startIndex:j===routed.points.length-1?active.endIndex:i===null?null:active.startIndex+i+1);
+ const controls=routed.controls.map((c,i)=>{
+  const index=sourceIndices[i],offset=index===null?null:index-active.startIndex;
+  const from=offset>0&&offset<=fromCount,to=offset!==null&&offset>=active.points.length-1-toCount&&offset<active.points.length-1;
+  const node=nodes[index-1];
+  const implicit=!!node&&!node.explicit&&!node.bundlePoint&&!node.leadMerge&&(node.implicit||w.routing==='orthogonal');
+  const control={...c,sourceIndex:index};
+  if(from||to)Object.assign(control,{generated:false,locked:false,kind:from?(offset===1?'escape':'grid-join'):(offset===active.points.length-2?'escape':'grid-join'),endpoint:from?'from':'to'});
+  if(implicit)control.generated=true;
+  return control;
+ });
+ const warnings=routed.warnings.filter(m=>!m.includes('unspecified')&&(!m.includes('diagonal')||routed.invalidSegments.some(s=>!(fromCount&&s.index===0)&&!(toCount&&s.index===routed.points.length-2))));
  if(fromCount&&fromDirection?.every(n=>Math.abs(n)>EPS)||toCount&&toDirection?.every(n=>Math.abs(n)>EPS))warnings.push('Rotated connector exits preserve an exact-normal segment before the global X/Y grid.');
  if(w.routing==='orthogonal'&&routed.points.length!==3&&active.points.slice(fromCount+1,active.points.length-toCount-1).some(p=>!onGrid(p)))warnings.push('Existing routed controls are off the selected grid; autoroute again to use grid-aligned escapes.');
  const rounded=roundedRoute(routed.points,spec.centerRadius,{cornerRadii:entry.cornerRadii,side:active.side}),checks=rounded.violations.map(v=>({...v,index:sourceIndices[v.index]??active.startIndex,controlIndex:v.index,point:routed.points[v.index]}));runs.push({...active,...rounded,controlPoints:routed.points.map(p=>[...p]),controls,sourceIndices,routingWarnings:warnings,violations:checks});violations.push(...checks);active=null;};

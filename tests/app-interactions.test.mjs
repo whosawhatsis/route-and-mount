@@ -394,6 +394,38 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
 
  const canvas=get('#canvas'),blank=new Element();
  const send=(type,target,x,y)=>{for(const fn of canvas.listeners[type]||[])fn({...event,target,clientX:x,clientY:y});};
+ assert.ok(detour.points.every(n=>n.implicit&&!n.explicit));
+ selectWire.dataset.chooseWire=detour.id;
+ {
+  for(const fn of get('document').listeners.click||[])await fn({target:selectWire});
+  const handles=routeHandles();
+  assert.equal(handles.length,detour.points.length);
+  assert.equal(canvas.innerHTML.split('Implicit bend · drag to pin').length-1,handles.length);
+  const bend=handles[1],target=new Element();
+  target.dataset=bend;
+  send('pointerdown',target,bend.x,bend.y);
+  send('pointermove',target,bend.x+15,bend.y+20);
+  send('pointerup',target,bend.x+15,bend.y+20);
+  const edited=await window.FIRSTWiring.execute('wiring_get_project');
+  const points=(edited.project||edited).wires.find(w=>w.id===detour.id).points;
+  assert.equal(points.filter(p=>p.explicit).length,1);
+  assert.ok(points.every(p=>!!p.explicit!==!!p.implicit));
+  assert.equal(canvas.innerHTML.split('Explicit point · drag to move').length-1,1);
+  for(const fn of get('document').listeners.keydown||[])fn({key:'z',metaKey:true,target:new Element(),preventDefault(){}});
+ }
+ // Clicking through a detour during initial placement creates guides only.
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[{op:'remove_wire',id:detour.id}]});
+ clickPort('route-check-a','eth3');
+ send('pointerdown',blank,1030,200);
+ send('pointerdown',blank,1220,200);
+ clickPort('route-check-b','eth3');
+ const drawn=await window.FIRSTWiring.execute('wiring_get_project');
+ const manual=(drawn.project||drawn).wires.find(w=>w.from.part==='route-check-a'&&w.to.part==='route-check-b');
+ assert.ok(manual, get('#toast').textContent);
+ assert.equal(manual.points.length,2);
+ assert.ok(manual.points.every(n=>n.implicit&&!n.explicit));
+ assert.doesNotMatch(canvas.innerHTML,/Explicit point · drag to move/);
+ assert.match(canvas.innerHTML,/Implicit bend · drag to pin/);
  const originalView=canvas.getAttribute('viewBox');
  send('pointerdown',blank,920,225);
  send('pointermove',blank,1320,370);

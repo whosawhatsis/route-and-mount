@@ -1,4 +1,4 @@
-import {transform} from './geometry.js?v=61';
+import {transform} from './geometry.js?v=62';
 import {findWireBundles} from './wire-bundles.js?v=25';
 import {createConnectorBank,createTrunk,bankDefinition,powerpole,canUsePowerpole} from './harness.js?v=51';
 

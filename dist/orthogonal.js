@@ -3,9 +3,9 @@ import {eraseRouteLoops} from './route-loops.js?v=1';
 import {directConnectorCorner,directConnectorStraight,endpointEscape} from './corner-routing.js?v=61';
 import {rawDefinition} from './custom-parts.js?v=12';
 import {bankDefinition} from './harness.js?v=49';
-import {harnessWirePieces} from './harness-routing.js?v=61';
-import {bounds,contains,rectangle,transform} from './geometry.js?v=61';
-import {resolveNode,routePlan,roundedRoute,wireSpec} from './routing.js?v=61';
+import {harnessWirePieces} from './harness-routing.js?v=62';
+import {bounds,contains,rectangle,transform} from './geometry.js?v=62';
+import {resolveNode,routePlan,roundedRoute,wireSpec} from './routing.js?v=62';
 const EPS=1e-7;
 const equal=(a,b)=>Math.abs(a[0]-b[0])<EPS&&Math.abs(a[1]-b[1])<EPS;
 const norm=d=>{const l=Math.hypot(...(d||[0,0]));return l>EPS?d.map(n=>Math.abs(n/l)<EPS?0:n/l):[0,0];};
@@ -282,7 +282,7 @@ export function autorouteProject(input,library,options={}){
     }
    }
    if(!result){failRoute(lastReason);continue;}
-   w.points=result.points.slice(1,-1).map(([x,y])=>({type:'waypoint',x,y}));w.breaks=[];w.routing='orthogonal';
+   w.points=result.points.slice(1,-1).map(([x,y])=>({type:'waypoint',x,y,implicit:true}));w.breaks=[];w.routing='orthogonal';
    report.routed.push(w.id);report.warnings.push(...result.warnings.map(message=>({id:w.id,message})));
    if(!sameBoard)report.warnings.push({id:w.id,message:'Inter-board layout distance is a plan estimate; use a schematic length break if panels are not physically registered.'});
    for(let i=1;i<result.points.length;i++){
