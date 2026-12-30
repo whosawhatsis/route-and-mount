@@ -93,3 +93,9 @@
 #fabrication-preview g[id=LIGHTENING]{color:#9be4bc}
 #fabrication-preview g:is([id=ZIP_TIE],[id=TAP_DRILL],[id=CLEARANCE],[id=CUSTOM_MOUNT],[id=WIRE_PASS_THROUGH]){color:#ff9578}
 @media(max-width:710px){.fabrication-layout{grid-template-columns:1fr}}
+#channel-widths{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
+#channel-widths label{margin:2px 0}
+#fabrication-preview g[id=LAMINATE_OPENING]{color:#9be4bc}
+#fabrication-preview g[id=LAMINATE_OUTLINE]{color:#c9d9ea}
+
+.fabrication-layout [hidden]{display:none}

@@ -1,4 +1,4 @@
-import {groupContours} from './geometry.js?v=58';
+import {groupContours} from './geometry.js?v=59';
 // Retain exact vertices on rectilinear and polygonal sketches. Sample curves separately.
 function straightPath(d){
  if(!/^[\s,0-9.eE+\-mMlLhHvVzZ]+$/.test(d))return null;

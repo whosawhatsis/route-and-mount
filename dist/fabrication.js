@@ -1,6 +1,6 @@
-import {laserCuts} from './laser-cut.js?v=2';
-import {bounds,contains,pointSegment} from './geometry.js?v=58';
-import {drillHoles,writeBoardDxf,drillLayers} from './mounting.js?v=5';
+import {laserCuts} from './laser-cut.js?v=3';
+import {bounds,contains,pointSegment} from './geometry.js?v=59';
+import {drillHoles,writeBoardDxf,drillLayers} from './mounting.js?v=6';
 
 const edges=poly=>poly.map((p,i)=>[p,poly[(i+1)%poly.length]]);
 const near=(p,segments,r)=>segments.some(([a,b])=>pointSegment(p,a,b)<r);
@@ -87,7 +87,8 @@ export function fabricationSvg(board,items,preview=false,laser=false){
   const tag=p.open?'polyline':'polygon';
   return '<'+tag+' points="'+p.points.map(q=>q.map(n).join(',')).join(' ')+'"'+(p.open?' data-width-mm="'+n(p.width)+'"'+(preview?' stroke-width="'+n(p.width)+'" stroke-opacity=".5"':''):'')+'/>';
  };
- return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="'+w+'mm" height="'+h+'mm" viewBox="'+[b.minX,b.minY,w,h].map(n).join(' ')+'" '+stroke+' fill="none">'+Object.entries(groups).map(([layer,list])=>'<g id="'+layer+'" inkscape:groupmode="layer" inkscape:label="'+layer+'">'+list.map(shape).join('')+'</g>').join('')+'</svg>';
+ const material=preview&&groups.LAMINATE_OUTLINE?'<path fill="#263b4b" fill-rule="evenodd" stroke="none" d="'+items.map(p=>'M'+p.points.map(q=>q.map(n).join(',')).join('L')+'Z').join(' ')+'"/>':'';
+ return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="'+w+'mm" height="'+h+'mm" viewBox="'+[b.minX,b.minY,w,h].map(n).join(' ')+'" '+stroke+' fill="none">'+material+Object.entries(groups).map(([layer,list])=>'<g id="'+layer+'" inkscape:groupmode="layer" inkscape:label="'+layer+'">'+list.map(shape).join('')+'</g>').join('')+'</svg>';
 }
 export function fabricationDxf(board,items){
  const outline=items.find(p=>p.layer==='BOARD_OUTLINE')?.points||board.outline;

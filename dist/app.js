@@ -1,46 +1,47 @@
-import {cadGeometry,validPath} from './cad-source.js?v=3';
-import {fabrication,fabricationDxf,fabricationSvg} from './fabrication.js?v=4';
+import {laminate,defaultChannelWidth} from './laminate.js?v=2';
+import {cadGeometry,validPath} from './cad-source.js?v=4';
+import {fabrication,fabricationDxf,fabricationSvg} from './fabrication.js?v=5';
 import {installGithubPilot} from './github-pilot.js?v=5';
 import {readLocalProjects,storeLocalProject} from './local-projects.js?v=1';
-import {drillHoles,fasteners,mountingHoles,readMountPattern,validateMounting} from './mounting.js?v=5';
+import {drillHoles,fasteners,mountingHoles,readMountPattern,validateMounting} from './mounting.js?v=6';
 import {applyBatteryFeed,batteryFeed,batteryConnectorGauges} from './battery-feeds.js?v=3';
 import {bundleRadiusOverrides} from './bundle-radius.js?v=51';
 import {leadBundleGeometry} from './lead-bundling.js?v=43';
 import {replacementPorts,replacePart} from './replace-part.js?v=42';
-import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector,reshapeInlineConnector,changeBundlePointType,syncBundlePoints} from './inline-bundles.js?v=56';
+import {addInlineConnector,applyLaneOrder,bundleHit,setLaneOrder,slideInlineConnector,reshapeInlineConnector,changeBundlePointType,syncBundlePoints} from './inline-bundles.js?v=57';
 import {rectilinearLanes,snapBundleCoordinate,bundleLaneSign} from './rectilinear-lanes.js?v=51';
 import {minimumGauge,gaugeAllowed,selectFuse,protectionType,fuseAppearance} from './fuse-rules.js?v=13';
-import {moveWireEnd,relocateWireEnd,terminationError,endpointOccupants} from './endpoint-editing.js?v=59';
-import {conductorTrace,fanThroughInlineBank} from './conductor-geometry.js?v=58';
+import {moveWireEnd,relocateWireEnd,terminationError,endpointOccupants} from './endpoint-editing.js?v=60';
+import {conductorTrace,fanThroughInlineBank} from './conductor-geometry.js?v=59';
 import {moveCorner} from './corner-editing.js?v=36';
 import {buildCornerRoute,connectorLeadPreview,endpointEscape,nextCornerPath} from './corner-routing.js?v=38';
-import {equivalentPorts,swapEquivalentPort} from './port-swaps.js?v=16';
+import {equivalentPorts,swapEquivalentPort} from './port-swaps.js?v=17';
 import {rawDefinition} from './custom-parts.js?v=12';
 import {twistedPairGeometry} from './twisted-pair.js?v=12';
 import {rotationRingRadius,rotationAtPointer,nextRotationSnap} from './rotation.js?v=12';
 import {attachPartToBoard} from './board-placement.js?v=23';
 import {collapseRouteLoops,materializeRouteRun,moveRouteWithParts,simplifyRoutePoints} from './route-editing.js?v=52';
 import {eraseRouteLoops,snapRouteCorner} from './route-loops.js';
-import {completeCopiedTrunks} from './board-duplication.js?v=31';
+import {completeCopiedTrunks} from './board-duplication.js?v=32';
 import {moveBoardWithRoutes,rotateBoardWithRoutes} from './board-routing.js?v=25';
 import {findWireBundles} from './wire-bundles.js?v=25';
-import {installModuleUI,renderExternalList} from './module-ui.js?v=29';
+import {installModuleUI,renderExternalList} from './module-ui.js?v=30';
 import {canCapabilities,validateCANSettings,canIdIssues,canNetworks,syncCANSettings,canBadgePositions,motorUsesPWM} from './can-devices.js?v=16';
-import {makeHarnessExample} from './harness-example.js?v=16';
+import {makeHarnessExample} from './harness-example.js?v=17';
 import {canUsePowerpole,circuitBreakouts,createTrunk,reorderTrunk,updateTrunkCircuits,detachTrunk,validateHarnesses} from './harness.js?v=51';
-import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=57';
-import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts,matingPose,renderTrunkLabelSVG,trunkLabelAnchor,trunkLabelPlacement} from './harness-ui.js?v=61';
+import {harnessRoutePlan,harnessWirePieces} from './harness-routing.js?v=58';
+import {installHarnessUI,renderTrunkList,trunkInspector,renderBankArt,renderTrunkSVG,trunkRoute,powerpoleContacts,matingPose,renderTrunkLabelSVG,trunkLabelAnchor,trunkLabelPlacement} from './harness-ui.js?v=62';
 import {connectorGlyphSVG,connectorType,connectorLegend} from './connector-symbols.js?v=15';
 import {prepopulatePower} from './power-policies.js?v=12';
 import {library,kinds,demo,definition} from './library.js?v=73';
-import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject as validateLayout} from './geometry.js?v=58';
+import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject as validateLayout} from './geometry.js?v=59';
 import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=45';
-import {nearestEdgeDirection,portExitDirections,autorouteProject,handRouteConflict} from './orthogonal.js?v=60';
-import {renderComponentArt,renderFixedJumper,distributionProtectionArt} from './component-art.js?v=65';
-import {makeExample} from './examples.js?v=19';
+import {nearestEdgeDirection,portExitDirections,autorouteProject,handRouteConflict} from './orthogonal.js?v=61';
+import {renderComponentArt,renderFixedJumper,distributionProtectionArt} from './component-art.js?v=66';
+import {makeExample} from './examples.js?v=20';
 import {reassignClassOutputs,portsCompatible} from './connections.js?v=55';
-import {registerAgentTools} from './agent-control.js?v=62';
-import {parseSVG} from './import-svg.js?v=16';
+import {registerAgentTools} from './agent-control.js?v=63';
+import {parseSVG} from './import-svg.js?v=17';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),id=()=>crypto.randomUUID();
 import {migratePdhChannelNumbering} from './rev-footprints.js?v=14';
 function validateProject(data,parts){
@@ -1798,6 +1799,31 @@ $('#inspector').addEventListener('submit',event=>{
   snapshot();part.mounting=mounting;update();
  }catch(error){toast(error.message);}
 });
+function laminateControls(form,routes){
+ const side=form.elements.face.value;
+ const widths={...chosen().fabrication?.widths};
+ const fields=$('#channel-widths');
+ for(const input of fields.querySelectorAll('input'))if(input.value&&input.validity.valid)widths[input.dataset.gauge]=Number(input.value);
+ const gauges=new Map();
+ for(const route of routes.filter(r=>r.side===side)){
+  const defaultWidth=defaultChannelWidth(route);
+  gauges.set(route.gauge,Math.max(defaultWidth,gauges.get(route.gauge)||0));
+ }
+ const keys=[...gauges.keys()].sort((a,b)=>(Number(a)||100)-(Number(b)||100));
+ const signature=side+':'+keys.join(',');
+ if(fields.dataset.keys!==signature){
+  fields.dataset.keys=signature;
+  fields.innerHTML=keys.map(key=>{
+   const label=key==='trunk'?'Trunk':key==='cable'?'Ethernet / CANnect':key+' AWG';
+   return '<label>'+label+'<input type="number" min=".1" max="100" step=".01" data-gauge="'+esc(key)+'" value="'+(widths[key]??Number(gauges.get(key).toFixed(2)))+'"></label>';
+  }).join('')||'<p class="muted">No routed wires on this face.</p>';
+ }
+ for(const input of fields.querySelectorAll('input')){
+  if(!input.value||!input.validity.valid)throw Error('Set every channel width to 0.1–100 mm.');
+  widths[input.dataset.gauge]=Number(input.value);
+ }
+ return widths;
+}
 function fabricationPreview(){
  const board=chosen(),form=$('#fabrication-form');
  const parts=project.parts.filter(p=>p.board===board.id&&overlap(partPoly(p,true),board.outline));
@@ -1805,24 +1831,44 @@ function fabricationPreview(){
  const mounts=project.parts.filter(p=>p.board===board.id).flatMap(p=>mountingHoles(p,definition(p)));
  const vias=viaNodes().filter(v=>v.board===board.id);
  const routes=[],unresolved=[],local=points=>points.map(([x,y])=>[x-board.x,y-board.y]);
+ const sheet=form.elements.laminate.checked;
+ const laser=form.elements.laser.checked;
+ $('#laminate-options').hidden=!sheet;
+ $('#board-options').hidden=sheet;
+ $('#layer-preview').hidden=sheet;
+ $('#laser-options').hidden=!laser;
+ $('#channel-option').hidden=$('#channel-note').hidden=laser;
+ $('#fab-export-note').textContent=sheet?'Cut this sheet separately. Openings combine channels, existing cutouts and mounting holes.':laser?'Laser exports omit component outlines and channel guides.':'Exports include all enabled layers. Component outlines are references.';
  for(const w of [...project.wires,...(project.externalConnections||[]).map(externalStubWire).filter(Boolean)]){
   const route=plan(w),s=route.spec;
   if(!route.runs.length&&[w.from,w.to].some(e=>partBy(e.part)?.board===board.id))unresolved.push(w.name);
-  for(const run of route.runs)routes.push({points:local(run.samples),width:s.od*s.count+s.gap*(s.count-1),side:run.side||'front'});
+  for(const run of route.runs)routes.push({points:local(run.samples),width:s.od*s.count+s.gap*(s.count-1),count:s.count,gap:s.gap,gauge:w.kind==='ethernet'||w.cable?.protocol==='cannect'?'cable':String(w.awg),side:run.side||'front'});
  }
  for(const t of project.trunks||[]){
   const route=trunkRoute(project,t);
-  routes.push({points:local(route.curve.samples),width:route.spec.diameter,side:'front'});
+  routes.push({points:local(route.curve.samples),width:route.spec.diameter,side:partBy(t.fromBank)?.side||'front',gauge:'trunk'});
  }
- const laser=form.elements.laser.checked;
+ if(laser&&!form.elements.kerf.value.trim())throw Error('Enter the full measured kerf, or zero for nominal dimensions.');
+ if(sheet){
+  const side=form.elements.face.value,kerf=laser?Number(form.elements.kerf.value):0;
+  const bb=bounds(board.outline);
+  const localRoutes=routes.filter(route=>{
+   if(!route.points.length)return false;
+   const b=bounds(route.points),margin=route.width/2+.5;
+   return b.maxX+margin>=bb.minX&&b.minX-margin<=bb.maxX&&b.maxY+margin>=bb.minY&&b.minY-margin<=bb.maxY;
+  });
+  const widths=laminateControls(form,localRoutes);
+  if(unresolved.length)throw Error('Finish routing '+unresolved.join(', ')+' before cutting this sheet.');
+  const result=laminate(board,footprints,mounts,vias,localRoutes,{widths,side,kerf});
+  const frame=result.frame;
+  $('#fabrication-preview').innerHTML=fabricationSvg(frame,result.items,true);
+  $('#fabrication-count').textContent=result.pieces+' laminate '+(result.pieces===1?'piece':'pieces')+' · '+result.channels.length+' channel contours'+(result.pieces>1?' · Align the separate pieces during lamination.':'');
+  return {board:frame,items:result.items,laser,side,widths};
+ }
  form.elements.view.querySelector('[value=channels]').disabled=laser;
  if(laser&&form.elements.view.value==='channels')form.elements.view.value='all';
  const view=form.elements.view.value;
- $('#laser-options').hidden=!laser;
- $('#channel-option').hidden=$('#channel-note').hidden=laser;
- $('#fab-export-note').textContent=laser?'Laser exports omit component outlines and channel guides.':'Exports include all enabled layers. Component outlines are references.';
  const options={laser,kerf:Number(form.elements.kerf.value),etch:form.elements.etch.checked,lighten:form.elements.lighten.checked,channels:form.elements.channels.checked};
- if(laser&&!form.elements.kerf.value.trim())throw Error('Enter the full measured kerf, or zero for nominal dimensions.');
  for(const key of ['diameter','web','margin'])options[key]=Number(form.elements[key].value);
  if(options.lighten&&unresolved.length)throw Error('Finish routing '+unresolved.join(', ')+' before generating lightening holes on this board.');
  const items=fabrication(board,footprints,mounts,vias,routes,options);
@@ -1847,10 +1893,12 @@ function refreshPreview(){
 function openFabrication(){
  const form=$('#fabrication-form');
  form.reset();
+ $('#channel-widths').replaceChildren();
+ delete $('#channel-widths').dataset.keys;
  for(const [key,value] of Object.entries(chosen().fabrication||{})){
   const input=form.elements.namedItem(key);
   if(input?.type==='checkbox')input.checked=value;
-  if(input?.type==='number')input.value=value;
+  if(input?.type==='number'||key==='face')input.value=value;
  }
  $('#fabrication-title').textContent=chosen().name+' · Fabrication';
  $('#fabrication-dialog').showModal();refreshPreview();
@@ -1860,10 +1908,12 @@ $('#fabrication-form').addEventListener('change',event=>{
  if(!result||event.target.name==='view')return;
  const form=event.currentTarget;
  const settings={};
- for(const key of ['lighten','etch','channels','laser'])settings[key]=form.elements[key].checked;
+ for(const key of ['lighten','etch','channels','laser','laminate'])settings[key]=form.elements[key].checked;
+ settings.face=form.elements.face.value;
+ settings.widths=result.widths||chosen().fabrication?.widths||{};
  settings.kerf=Number(form.elements.kerf.value);
  for(const key of ['diameter','web','margin'])settings[key]=Number(form.elements[key].value);
- snapshot();result.board.fabrication=settings;save();
+ snapshot();chosen().fabrication=settings;save();
 });
 $('#fabrication-form').addEventListener('submit',event=>event.preventDefault());
 $('#fabrication-form').addEventListener('click',event=>{
@@ -1873,7 +1923,7 @@ $('#fabrication-form').addEventListener('click',event=>{
  if(!data)return;
  const {board,items,laser}=data,content=format==='dxf'?fabricationDxf(board,items):fabricationSvg(board,items,false,laser);
  const url=URL.createObjectURL(new Blob([content],{type:format==='dxf'?'application/dxf':'image/svg+xml'})),link=document.createElement('a');
- link.href=url;link.download=(board.name.replace(/[^a-z0-9_-]+/gi,'-')||'board')+(laser?'-laser.':'-fabrication.')+format;link.click();
+ link.href=url;link.download=(board.name.replace(/[^a-z0-9_-]+/gi,'-')||'board')+(data.side?'-'+data.side+'-laminate.':laser?'-laser.':'-fabrication.')+format;link.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 for(const key of ['wires','components']){

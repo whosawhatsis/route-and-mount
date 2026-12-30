@@ -1,5 +1,5 @@
 import {library} from './library.js?v=73';
-import {rectangle} from './geometry.js?v=58';
+import {rectangle} from './geometry.js?v=59';
 import {buildConnections} from './connections.js?v=55';
 import {createConnectorBank,createTrunk} from './harness.js?v=14';
 import {prepopulatePower} from './power-policies.js?v=12';

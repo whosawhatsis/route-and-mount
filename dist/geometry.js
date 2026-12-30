@@ -1,7 +1,7 @@
-import {validateSource} from './cad-source.js?v=3';
+import {validateSource} from './cad-source.js?v=4';
 import {applyBatteryFeed,batteryEndpointError} from './battery-feeds.js?v=3';
 import {rawDefinition} from './custom-parts.js?v=12';
-import {validateExternalConnections} from './board-duplication.js?v=31';
+import {validateExternalConnections} from './board-duplication.js?v=32';
 import {validateCANSettings} from './can-devices.js?v=16';
 import {bankDefinition,validateHarnesses} from './harness.js?v=51';
 import {connectionClasses,portsCompatible} from './connections.js?v=55';
@@ -54,12 +54,21 @@ export function parseDXF(text,unitScale=1){
  while(segments.length){let path=segments.shift();while(distance(path[0],path.at(-1))>0.01){let index=segments.findIndex(p=>distance(p[0],path.at(-1))<0.01||distance(p.at(-1),path.at(-1))<0.01);if(index<0)throw Error('DXF contains open contours. Join and close sketch outlines before export.');let next=segments.splice(index,1)[0];if(distance(next.at(-1),path.at(-1))<0.01)next.reverse();path.push(...next.slice(1));}paths.push(path);}
  return groupContours(paths.map(p=>p.map(([x,y])=>[x*unitScale,-y*unitScale||0])));
 }
+function validFabrication(settings){
+ if(!settings||!['lighten','etch','channels'].every(k=>typeof settings[k]==='boolean'))return false;
+ if(!['diameter','web','margin'].every(k=>Number.isFinite(settings[k])&&settings[k]>=1&&settings[k]<=200))return false;
+ if(['laser','laminate'].some(k=>settings[k]!==undefined&&typeof settings[k]!=='boolean'))return false;
+ if(settings.kerf!==undefined&&(!Number.isFinite(settings.kerf)||settings.kerf<0||settings.kerf>5))return false;
+ if(settings.face!==undefined&&!['front','back'].includes(settings.face))return false;
+ const widths=settings.widths;
+ return widths===undefined||!!widths&&typeof widths==='object'&&!Array.isArray(widths)&&Object.entries(widths).every(([k,v])=>/^(?:4|6|10|12|14|16|18|20|22|24|cable|trunk)$/.test(k)&&Number.isFinite(v)&&v>=.1&&v<=100);
+}
 export function validateProject(data,library){
  const fail=()=>{throw Error('Invalid project file. Current layout has been preserved.');};
  if(!data||![1,2].includes(data.version)||!Array.isArray(data.boards)||!Array.isArray(data.parts)||!Array.isArray(data.wires)||!data.boards.length||data.boards.length>100||data.parts.length>1000||data.wires.length>3000)fail();
  const ids=new Set(),id=o=>{if(typeof o.id!=='string'||ids.has(o.id))fail();ids.add(o.id);};const num=n=>{if(!Number.isFinite(n)||Math.abs(n)>1e6)fail();};const point=p=>{if(!Array.isArray(p)||p.length!==2)fail();p.forEach(num);};
  const name=n=>{if(typeof n!=='string'||n.length>120)fail();};
- data.boards.forEach(b=>{id(b);name(b.name);num(b.x);num(b.y);if(b.thickness!==undefined){num(b.thickness);if(b.thickness<=0||b.thickness>100)fail();}if(!['rectangle','cad'].includes(b.shape))fail();if(b.cadSource!==undefined&&!validateSource(b.cadSource))fail();if(b.fabrication!==undefined&&(!b.fabrication||b.fabrication.laser!==undefined&&typeof b.fabrication.laser!=='boolean'||b.fabrication.kerf!==undefined&&(!Number.isFinite(b.fabrication.kerf)||b.fabrication.kerf<0||b.fabrication.kerf>5)||!['lighten','etch','channels'].every(k=>typeof b.fabrication[k]==='boolean')||!['diameter','web','margin'].every(k=>Number.isFinite(b.fabrication[k])&&b.fabrication[k]>=1&&b.fabrication[k]<=200)))fail();if(!Array.isArray(b.holes))fail();groupContours([b.outline,...b.holes]);if(b.shape==='rectangle'&&(!Number.isFinite(b.width)||!Number.isFinite(b.height)||b.width<=0||b.height<=0))fail();});
+ data.boards.forEach(b=>{id(b);name(b.name);num(b.x);num(b.y);if(b.thickness!==undefined){num(b.thickness);if(b.thickness<=0||b.thickness>100)fail();}if(!['rectangle','cad'].includes(b.shape))fail();if(b.cadSource!==undefined&&!validateSource(b.cadSource))fail();if(b.fabrication!==undefined&&!validFabrication(b.fabrication))fail();if(!Array.isArray(b.holes))fail();groupContours([b.outline,...b.holes]);if(b.shape==='rectangle'&&(!Number.isFinite(b.width)||!Number.isFinite(b.height)||b.width<=0||b.height<=0))fail();});
  data.parts.forEach(p=>{id(p);if(p.breakerTerminals!==undefined&&!['unverified','in-is-line','out-is-line'].includes(p.breakerTerminals))fail();const device=rawDefinition(p,library);if(device.controlInterfaces&&!device.controlInterfaces.includes('can')){delete p.canId;delete p.canBus;}validateCANSettings(p,library);name(p.name);if(!rawDefinition(p,library)||!data.boards.some(b=>b.id===p.board))fail();if(p.legacyPortIds!==undefined&&(!Array.isArray(p.legacyPortIds)||p.legacyPortIds.some(k=>!rawDefinition(p,library).retiredPorts?.some(t=>t.id===k))))fail();num(p.x);num(p.y);num(p.angle);if(p.side!==undefined&&!['front','back'].includes(p.side))fail();for(const k of['w','h'])if(p[k]!==undefined){num(p[k]);if(p[k]<=0)fail();}});
  data.wires.forEach(w=>{id(w);name(w.name);if(!['power','can','ethernet','signal'].includes(w.kind)||!['4','6','10','12','14','16','18','20','22','24'].includes(String(w.awg))||!Array.isArray(w.points)||w.points.length>1000)fail();w.points.forEach(n=>{if(data.version===1){point(n);return;}if(!n||!['waypoint','via'].includes(n.type))fail();num(n.x);num(n.y);if(n.type==='via'){if(!data.boards.some(b=>b.id===n.board))fail();num(n.diameter);if(n.diameter<=0||n.diameter>500)fail();}});
  if(w.bankBreakout!==undefined){const b=w.bankBreakout;if(!b||w.harness||!['from','to'].includes(b.direction)||!Array.isArray(b.points)||!Array.isArray(b.breaks)||b.points.length>1000)fail();const bank=data.parts.find(p=>p.id===b.bank),local=data.parts.find(p=>p.id===w[b.direction]?.part);if(!bank||bank.type!=='connector-bank'||!local||bank.board!==local.board)fail();const port=bankDefinition(bank).ports.find(p=>p.id===b.port&&p.bankRole==='internal');if(!port||port.kind!==w.kind)fail();for(const n of b.points){if(!n||!['waypoint','via'].includes(n.type))fail();num(n.x);num(n.y);if(n.type==='via'){if(!data.boards.some(x=>x.id===n.board))fail();num(n.diameter);if(n.diameter<=0||n.diameter>500)fail();}}if(b.breaks.some(i=>!Number.isInteger(i)||i<0||i>b.points.length))fail();}

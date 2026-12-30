@@ -1,4 +1,4 @@
-import {contains,intersects,pointSegment} from './geometry.js?v=58';
+import {contains,intersects,pointSegment} from './geometry.js?v=59';
 
 const error=()=>new Error('The kerf would collapse or intersect a contour. Reduce the kerf or check the drawing for narrow features.');
 const cross=(a,b)=>a[0]*b[1]-a[1]*b[0];

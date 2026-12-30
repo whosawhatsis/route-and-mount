@@ -1,15 +1,15 @@
 import {rawDefinition} from './custom-parts.js?v=12';
-import {swapEquivalentPort} from './port-swaps.js?v=16';
+import {swapEquivalentPort} from './port-swaps.js?v=17';
 import {updateTrunkCircuits} from './harness.js?v=51';
 import {attachPartToBoard} from './board-placement.js?v=12';
 import {moveBoardWithRoutes,rotateBoardWithRoutes} from './board-routing.js?v=25';
-import {duplicateBoard,suggestExternalConnections,validateCopyAssignments} from './board-duplication.js?v=31';
+import {duplicateBoard,suggestExternalConnections,validateCopyAssignments} from './board-duplication.js?v=32';
 import {validateCANSettings,canCapabilities,syncCANSettings} from './can-devices.js?v=16';
 import {createConnectorBank,createTrunk,reorderTrunk,detachTrunk,validateHarnesses} from './harness.js?v=51';
-import {validateProject,rectangle} from './geometry.js?v=58';
+import {validateProject,rectangle} from './geometry.js?v=59';
 import {definition} from './library.js?v=73';
 import {buildConnections,reassignClassOutputs,connectionClasses} from './connections.js?v=55';
-import {autorouteProject} from './orthogonal.js?v=60';
+import {autorouteProject} from './orthogonal.js?v=61';
 
 const object=v=>v&&typeof v==='object'&&!Array.isArray(v);
 function finite(v,label){if(!Number.isFinite(v)||Math.abs(v)>20000)throw Error(`${label} must be a finite number within ±20,000 mm.`);return v;}
