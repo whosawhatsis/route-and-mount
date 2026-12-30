@@ -4,7 +4,7 @@ const axis=(a,b)=>Math.abs(a[1]-b[1])<EPS&&Math.abs(a[0]-b[0])>=EPS?0:
  Math.abs(a[0]-b[0])<EPS&&Math.abs(a[1]-b[1])>=EPS?1:-1;
 const within=(n,a,b)=>n>=Math.min(a,b)-EPS&&n<=Math.max(a,b)+EPS;
 
-function intersection(a,b,c,d){
+export function routeIntersection(a,b,c,d){
  const u=axis(a,b),v=axis(c,d);
  if(u<0||v<0)return null;
  if(u!==v){
@@ -31,7 +31,7 @@ export function eraseRouteLoops(entries,{preserveStart=false,preserveEnd=false,c
    const c=kept.at(-1).point;
    let cut=false;
    for(let i=0;i<kept.length-1;i++){
-    const a=kept[i].point,b=kept[i+1].point,p=intersection(a,b,c,d);
+    const a=kept[i].point,b=kept[i+1].point,p=routeIntersection(a,b,c,d);
     if(!p||near(p,c)&&i===kept.length-2||
       preserveStart&&i===0&&near(p,a)||
       preserveEnd&&index===entries.length-1&&near(p,d)||

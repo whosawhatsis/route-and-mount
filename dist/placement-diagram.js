@@ -1,4 +1,4 @@
-import {bounds} from './geometry.js?v=60';
+import {bounds} from './geometry.js?v=61';
 
 const escapeText=value=>String(value).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const contour=points=>'M'+points.map(p=>p.join(',')).join('L')+'Z';

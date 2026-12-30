@@ -1,4 +1,4 @@
-import {buildCornerRoute} from './corner-routing.js?v=38';
+import {buildCornerRoute} from './corner-routing.js?v=61';
 const EPS=1e-8;
 const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
 const add=(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s];
@@ -177,6 +177,7 @@ export function routePlan(w,fromXY,toXY,boards,fromSide='front',toSide='front',e
  });
  const routed=routeThroughStations(active.points,stations,{fromDirection,toDirection,grid,lead:entry.lead??spec.centerRadius,minRadius:spec.centerRadius,
   fromClearance:active.startIndex===0?entry.fromClearance:0,toClearance:active.endIndex===nodes.length+1?entry.toClearance:0,
+  posture:w.posture,intent:entry.intent||nodes.slice(active.startIndex,active.endIndex-1).some(n=>n.explicit===true)&&!nodes.some(n=>n.leadMerge),
   pruneLoops:w.routing!=='orthogonal'&&!nodes.some(n=>n.bundlePoint),preserveCorners:nodes.some(n=>n.bundlePoint||n.leadMerge)});
 
  const sourceIndices=routed.sourceIndices.map((i,j)=>j===0?active.startIndex:j===routed.points.length-1?active.endIndex:i===null?null:active.startIndex+i+1),controls=routed.controls.map((c,i)=>{const index=sourceIndices[i],sourceOffset=index===null?null:index-active.startIndex,from=sourceOffset>0&&sourceOffset<=fromCount,to=sourceOffset!==null&&sourceOffset>=active.points.length-1-toCount&&sourceOffset<active.points.length-1;return{...c,sourceIndex:index,...(from||to?{generated:false,locked:false,kind:from?(sourceOffset===1?'escape':'grid-join'):(sourceOffset===active.points.length-2?'escape':'grid-join'),endpoint:from?'from':'to'}:{})};}),warnings=routed.warnings.filter(m=>!m.includes('unspecified')&&(!m.includes('diagonal')||routed.invalidSegments.some(s=>!(fromCount&&s.index===0)&&!(toCount&&s.index===routed.points.length-2))));

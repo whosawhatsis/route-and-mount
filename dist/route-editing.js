@@ -1,4 +1,4 @@
-import {eraseRouteLoops} from './route-loops.js';
+import {eraseRouteLoops} from './route-loops.js?v=1';
 
 const EPS=1e-6;
 const finiteXY=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
@@ -11,7 +11,7 @@ export function simplifyRoutePoints(wire,fromXY,toXY,boards=[]){
  const coordinates=nodes.map(n=>resolveNode(n,boards)),breaks=wire.breaks||[];if(!Array.isArray(breaks)||breaks.some(i=>!Number.isInteger(i)||i<0||i>nodes.length))throw Error('Route breaks must refer to valid route segments.');
  const remaining=[...nodes],positions=[...coordinates];let remapped=[...breaks],removed=0,index=0;
  while(index<remaining.length){
-  const node=remaining[index];if(node.type==='via'||node.bundlePoint||node.leadMerge||node.locked||node.generated||remapped.includes(index)||remapped.includes(index+1)||ownershipBoundary(remaining,index)){index++;continue;}
+  const node=remaining[index];if(node.explicit||node.type==='via'||node.bundlePoint||node.leadMerge||node.locked||node.generated||remapped.includes(index)||remapped.includes(index+1)||ownershipBoundary(remaining,index)){index++;continue;}
   const a=index?positions[index-1]:fromXY,b=positions[index],c=index+1<positions.length?positions[index+1]:toXY,u=[b[0]-a[0],b[1]-a[1]],v=[c[0]-b[0],c[1]-b[1]],first=Math.hypot(...u),second=Math.hypot(...v),duplicate=first<=EPS||second<=EPS,collinear=Math.abs(u[0]*v[1]-u[1]*v[0])<=EPS*Math.max(1,first+second),forward=u[0]*v[0]+u[1]*v[1]>0;
   if(!duplicate&&!(collinear&&forward)){index++;continue;}
   remaining.splice(index,1);positions.splice(index,1);remapped=remapped.map(edge=>edge>index?edge-1:edge);removed++;index=Math.max(0,index-1);
@@ -49,6 +49,47 @@ export function collapseRouteLoops(wire,from,to,boards=[]){
   wire.breaks=breaks;
  }
  return cuts;
+}
+
+// Only the point the user picked is saved. The segment index refers to
+// its second rendered control, including generated connector escapes.
+export function insertIntent(wire,run,segment,position){
+ const next=run.controls.slice(segment).find(c=>c.sourceIndex!==null);
+ const index=Math.min(run.endIndex-1,Math.max(run.startIndex,(next?.sourceIndex??run.endIndex)-1));
+ if(wire.points.length>=1000)throw Error('This route has reached its corner limit.');
+ const [x,y]=position;
+ wire.points.splice(index,0,{type:'waypoint',x,y,explicit:true});
+ wire.breaks=(wire.breaks||[]).map(i=>i>index?i+1:i);
+ return index;
+}
+
+// A point deliberately dropped on its own run shortens that run. Never
+// remove a pass-through, connector station or a schematic break.
+export function collapseIntent(wire,index,run,controlIndex){
+ const node=wire.points[index];
+ if(!node?.explicit||!run)return 0;
+ const points=run.controls,position=[node.x,node.y];
+ let best=null;
+ for(let i=1;i<points.length;i++){
+  if(i===controlIndex||i===controlIndex+1)continue;
+  const a=points[i-1].point,b=points[i].point;
+  const vertical=Math.abs(a[0]-b[0])<EPS,k=vertical?1:0;
+  if(!vertical&&Math.abs(a[1]-b[1])>=EPS)continue;
+  if(Math.abs(position[1-k]-a[1-k])>=EPS||position[k]<Math.min(a[k],b[k])-EPS||position[k]>Math.max(a[k],b[k])+EPS)continue;
+  const before=i<controlIndex;
+  const boundary=before?points.slice(0,i).reverse().find(c=>c.sourceIndex!==null):points.slice(i).find(c=>c.sourceIndex!==null);
+  if(!boundary)continue;
+  const neighbor=boundary.sourceIndex-1;
+  const start=before?neighbor+1:index+1,end=before?index:neighbor;
+  if(end<=start||wire.points.slice(start,end).some(p=>p.type==='via'||p.bundlePoint||p.leadMerge||p.locked||p.board!==node.board))continue;
+  if((wire.breaks||[]).some(b=>b>=start&&b<=end))continue;
+  if(!best||end-start>best.end-best.start)best={start,end};
+ }
+ if(!best)return 0;
+ const count=best.end-best.start;
+ wire.points.splice(best.start,count);
+ wire.breaks=(wire.breaks||[]).map(b=>b>best.end?b-count:b);
+ return count;
 }
 
 // Turn the visible controls of one continuous run into editable waypoints.

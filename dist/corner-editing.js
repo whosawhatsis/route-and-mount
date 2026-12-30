@@ -12,6 +12,10 @@ export function moveCorner(points,index,globalXY,{boards=[],fromAnchor,toAnchor,
   const t=grid?Math.min(...dir.map((v,i)=>((v>0?Math.ceil((a[i]+reach*v)/grid):Math.floor((a[i]+reach*v)/grid))*grid-a[i])/v)):reach;
   target.splice(0,2,...a.map((n,i)=>n+dir[i]*t));
  }};
+ if(points[index]?.explicit&&!points[index].bundlePoint&&!points[index].locked&&!points[index].generated&&!locked.has(index)){
+  result[index]={...result[index],x:target[0],y:target[1]};
+  return {points:result,index};
+ }
  if(index===0)constrain(fromAnchor,fromDirection);if(index===points.length-1)constrain(toAnchor,toDirection);
  if(grid&&index===0&&fromDirection&&fromDirection.some(n=>Math.abs(n)<EPS)){const axis=Math.abs(fromDirection[0])<EPS?1:0,sign=Math.sign(fromDirection[axis]);target[axis]=(sign>0?Math.ceil(target[axis]/grid):Math.floor(target[axis]/grid))*grid;}
  if(grid&&index===points.length-1&&toDirection&&toDirection.some(n=>Math.abs(n)<EPS)){const axis=Math.abs(toDirection[0])<EPS?1:0,sign=Math.sign(toDirection[axis]);target[axis]=(sign>0?Math.ceil(target[axis]/grid):Math.floor(target[axis]/grid))*grid;}

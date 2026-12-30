@@ -1,5 +1,5 @@
 import {batteryEndpointError,batteryConnectorGauges} from './battery-feeds.js?v=3';
-import {endpoint} from './orthogonal.js?v=62';
+import {endpoint} from './orthogonal.js?v=63';
 import {gaugeAllowed,protectionType} from './fuse-rules.js?v=13';
 import {rawDefinition} from './custom-parts.js?v=12';
 import {bankDefinition} from './harness.js?v=51';
@@ -44,7 +44,7 @@ export function relocateWireEnd(project,library,wire,end,target){
    const along=axis?'y':'x',across=axis?'x':'y',step=end==='from'?1:-1;
    for(const {points,breaks} of routes){
     const index=end==='from'?0:(points?.length??0)-1,first=points?.[index];
-    if(first?.type!=='waypoint'||breaks?.includes(end==='from'?0:points.length))continue;
+    if(first?.type!=='waypoint'||first.explicit||breaks?.includes(end==='from'?0:points.length))continue;
     if((first[along]-old.position[axis])*old.direction[axis]<=0||
        (first[along]-next.position[axis])*next.direction[axis]<=0)continue;
     if(Math.abs(first[across]-old.position[1-axis])>=1e-6){
@@ -60,7 +60,7 @@ export function relocateWireEnd(project,library,wire,end,target){
     }
     for(let i=index;i>=0&&i<points.length;i+=step){
      const point=points[i];
-     if(point.type!=='waypoint'||Math.abs(point[across]-old.position[1-axis])>=1e-6)break;
+     if(point.type!=='waypoint'||point.explicit||Math.abs(point[across]-old.position[1-axis])>=1e-6)break;
      if(i!==index&&breaks?.includes(end==='from'?i:i+1))break;
      point[across]=next.position[1-axis];
     }
