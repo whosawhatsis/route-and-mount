@@ -1,5 +1,5 @@
 import {batteryEndpointError,batteryConnectorGauges} from './battery-feeds.js?v=3';
-import {endpoint} from './orthogonal.js?v=59';
+import {endpoint} from './orthogonal.js?v=60';
 import {gaugeAllowed,protectionType} from './fuse-rules.js?v=13';
 import {rawDefinition} from './custom-parts.js?v=12';
 import {bankDefinition} from './harness.js?v=51';

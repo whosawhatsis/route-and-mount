@@ -58,6 +58,11 @@
   <div class="fabrication-layout">
    <section>
     <label>Preview<select name="view"><option value="all">All layers</option><option value="source">Board and existing cutouts</option><option value="mounting">Component outlines and mounting</option><option value="cuts">Through-cuts and drills</option><option value="etch">Etch labels</option><option value="channels">Channel guides</option></select></label>
+    <label><input type="checkbox" name="laser"> Laser cutting</label>
+    <div id="laser-options" hidden>
+     <label>Full kerf (mm)<input name="kerf" type="number" min="0" max="5" step="0.01" value="0"></label>
+     <p class="muted">Enter the measured cut width. Export red cuts and optional blue text. Disable cutter offsets.</p>
+    </div>
     <label><input type="checkbox" name="etch"> Etch component names</label>
     <label><input type="checkbox" name="lighten"> Lightening holes</label>
     <div class="fabrication-settings">
@@ -65,12 +70,12 @@
      <label>Web (mm)<input name="web" type="number" min="1" max="200" step="any" value="6"></label>
      <label>Margin (mm)<input name="margin" type="number" min="1" max="200" step="any" value="6"></label>
     </div>
-    <label><input type="checkbox" name="channels"> Wire channel guides</label>
-    <p class="muted">Channel guides are open centerlines. Set width and depth in CAM. Check material strength and clearances before cutting.</p>
+    <label id="channel-option"><input type="checkbox" name="channels"> Wire channel guides</label>
+    <p id="channel-note" class="muted">Channel guides are open centerlines. Set width and depth in CAM. Check material strength and clearances before cutting.</p>
     <div id="fabrication-error" class="error" role="alert"></div>
     <div class="actions"><button type="button" data-format="dxf">Export DXF</button><button type="button" data-format="svg">Export SVG</button></div>
    </section>
-   <section><div id="fabrication-preview"></div><p id="fabrication-count"></p><p class="muted">Exports include all enabled layers. Component outlines are references. Front and back share the same top-view coordinates.</p></section>
+   <section><div id="fabrication-preview"></div><p id="fabrication-count"></p><p class="muted"><span id="fab-export-note">Exports include all enabled layers. Component outlines are references.</span> Front and back share the same top-view coordinates.</p></section>
   </div>
  </form>
 </dialog>
@@ -81,5 +86,5 @@ Intake power,pdh,intake.power,power,12,40'></textarea></label><div class="action
 <dialog id="manual-breaker-dialog"><form id="manual-breaker-form"><div class="dialog-heading"><h2>Branch protection</h2><button type="button" class="close-dialog" aria-label="Cancel branch route">×</button></div><p class="muted">Choose the breaker or fuse protecting this branch. The output you clicked stays fixed. Use Connections to leave an output unassigned.</p><label>Breaker / fuse amperage<select id="manual-breaker" required></select></label><p id="manual-breaker-error" class="error" role="alert"></p><button class="primary full" type="submit">Save protected route</button></form></dialog>
 <dialog id="agent-dialog" class="wide-dialog"><div class="dialog-heading"><h2>Agent controls</h2><button class="close-dialog" aria-label="Close agent controls">×</button></div><p id="agent-status" class="note">Checking browser tool support…</p><p class="muted">Agents can discover parts and real ports, position components, add connections, assign interchangeable outputs and autoroute. Changes use the same validated project and undo history as hand editing. Units are millimeters.</p><label class="field">Action batch (JSON)<textarea id="agent-actions" rows="9" spellcheck="false" aria-label="Agent action batch">[{"op":"autoroute","bundle":true}]</textarea></label><div class="actions"><button id="agent-run" class="primary">Apply actions</button><button id="agent-read-state">Show current project</button><button id="agent-tool-help">Show API tools</button></div><pre id="agent-result" role="status"></pre><p class="note">Live browser tools use WebMCP where supported. Other agents can call <code>window.FIRSTWiring.execute(toolName, input)</code> or use this JSON action interface. This controls the open browser layout; no cloud project sync or remote server is required.</p></dialog>
 <dialog id="examples-dialog"><div class="dialog-heading"><h2>Example electronics layouts</h2><button class="close-dialog" aria-label="Close examples">×</button></div><p class="muted">Loading an example replaces this browser layout and can be undone. Save your project first to keep a separate copy.</p><button data-example="dense" class="full primary">Dense board · 20+ parts</button><button data-example="split-dense" class="full">Dense split boards · front/back</button><button data-example="starter" class="full">Small routing tutorial</button></dialog>
-<input id="project-file" type="file" accept=".json,.svg" hidden><div id="canvas-menu" aria-label="Canvas actions" hidden></div><div id="toast" role="status" aria-live="polite"></div><script type="module" src="app.js?v=113"></script>
+<input id="project-file" type="file" accept=".json,.svg" hidden><div id="canvas-menu" aria-label="Canvas actions" hidden></div><div id="toast" role="status" aria-live="polite"></div><script type="module" src="app.js?v=115"></script>
 </body></html>

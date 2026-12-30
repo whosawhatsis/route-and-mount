@@ -1,5 +1,6 @@
-import {bounds,contains,pointSegment} from './geometry.js?v=57';
-import {drillHoles,writeBoardDxf,drillLayers} from './mounting.js?v=4';
+import {laserCuts} from './laser-cut.js?v=2';
+import {bounds,contains,pointSegment} from './geometry.js?v=58';
+import {drillHoles,writeBoardDxf,drillLayers} from './mounting.js?v=5';
 
 const edges=poly=>poly.map((p,i)=>[p,poly[(i+1)%poly.length]]);
 const near=(p,segments,r)=>segments.some(([a,b])=>pointSegment(p,a,b)<r);
@@ -69,21 +70,26 @@ export function fabrication(board,parts,mounts,vias,routes,options={}){
   }
  }
  if(options.lighten)items.push(...lighteningHoles(board,parts,drills,routes,options));
+ if(options.laser)return laserCuts(items,options.kerf??0);
  if(options.channels)items.push(...channels(board,parts,drills,routes));
  return items;
 }
 const esc=s=>String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,' ').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const n=v=>Number(v.toFixed(5));
-export function fabricationSvg(board,items,preview=false){
- const b=bounds(board.outline),w=n(b.maxX-b.minX),h=n(b.maxY-b.minY);
+export function fabricationSvg(board,items,preview=false,laser=false){
+ const b=bounds(items.find(p=>p.layer==='BOARD_OUTLINE')?.points||board.outline),w=n(b.maxX-b.minX),h=n(b.maxY-b.minY);
  const groups={};
+ const stroke=laser&&!preview?'stroke="#ff0000" stroke-width=".01"':'stroke="currentColor" stroke-width=".15"';
  for(const p of items)(groups[p.layer]??=[]).push(p);
  const shape=p=>{
-  if(p.text!==undefined)return '<text x="'+n(p.x)+'" y="'+n(p.y)+'" font-size="'+n(p.size)+'" text-anchor="middle" dominant-baseline="central" fill="currentColor" stroke="none">'+esc(p.text)+'</text>';
+  if(p.text!==undefined)return '<text x="'+n(p.x)+'" y="'+n(p.y)+'" font-size="'+n(p.size)+'" text-anchor="middle" dominant-baseline="central" fill="'+(laser&&!preview?'#0000ff':'currentColor')+'" stroke="none">'+esc(p.text)+'</text>';
   if(p.d)return '<circle cx="'+n(p.x)+'" cy="'+n(p.y)+'" r="'+n(p.d/2)+'"/>';
   const tag=p.open?'polyline':'polygon';
   return '<'+tag+' points="'+p.points.map(q=>q.map(n).join(',')).join(' ')+'"'+(p.open?' data-width-mm="'+n(p.width)+'"'+(preview?' stroke-width="'+n(p.width)+'" stroke-opacity=".5"':''):'')+'/>';
  };
- return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="'+w+'mm" height="'+h+'mm" viewBox="'+[b.minX,b.minY,w,h].map(n).join(' ')+'" stroke="currentColor" stroke-width=".15" fill="none">'+Object.entries(groups).map(([layer,list])=>'<g id="'+layer+'" inkscape:groupmode="layer" inkscape:label="'+layer+'">'+list.map(shape).join('')+'</g>').join('')+'</svg>';
+ return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="'+w+'mm" height="'+h+'mm" viewBox="'+[b.minX,b.minY,w,h].map(n).join(' ')+'" '+stroke+' fill="none">'+Object.entries(groups).map(([layer,list])=>'<g id="'+layer+'" inkscape:groupmode="layer" inkscape:label="'+layer+'">'+list.map(shape).join('')+'</g>').join('')+'</svg>';
 }
-export function fabricationDxf(board,items){return writeBoardDxf(board,items);}
+export function fabricationDxf(board,items){
+ const outline=items.find(p=>p.layer==='BOARD_OUTLINE')?.points||board.outline;
+ return writeBoardDxf({...board,outline},items);
+}
