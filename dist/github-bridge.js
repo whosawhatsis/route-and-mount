@@ -1,5 +1,5 @@
 const pagesOrigin='https://whosawhatsis.github.io';
-const allowed=new Map([['session','GET'],['repositories','GET'],['branches','GET'],['open','GET'],['commit','POST'],['logout','POST']]);
+const allowed=new Map([['session','GET'],['repositories','GET'],['branches','GET'],['open','GET'],['cad','GET'],['commit','POST'],['logout','POST']]);
 const status=document.querySelector('#connection-status');
 const signIn=document.querySelector('#connect-github');
 

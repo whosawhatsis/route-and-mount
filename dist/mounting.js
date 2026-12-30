@@ -1,4 +1,4 @@
-import {bounds,contains,pointSegment,transform} from './geometry.js?v=56';
+import {bounds,contains,pointSegment,transform} from './geometry.js?v=57';
 
 // Millimeters. Standard-fit clearance and cut-tap starting sizes.
 export const fasteners={
@@ -72,7 +72,7 @@ function distanceToContour(point,contour){
  return Math.min(...contour.map((p,i)=>pointSegment(point,p,contour[(i+1)%contour.length])));
 }
 
-export function boardDrillDxf(board,mounts,vias=[]){
+export function drillHoles(board,mounts,vias=[]){
  const holes=[...mounts,...vias.map(h=>({x:h.x,y:h.y,d:h.diameter,mode:'wire',name:'Wire pass-through'}))]
   .filter((h,i,list)=>!list.slice(0,i).some(p=>p.mode==='wire'&&h.mode==='wire'&&p.x===h.x&&p.y===h.y&&p.d===h.d));
  for(const [i,h] of holes.entries()){
@@ -84,16 +84,25 @@ export function boardDrillDxf(board,mounts,vias=[]){
   if(holes.slice(0,i).some(p=>Math.hypot(h.x-p.x,h.y-p.y)<=(h.d+p.d)/2))
    throw Error(`${h.name}: drill holes touch or overlap.`);
  }
- const layers={clearance:'CLEARANCE',tap:'TAP_DRILL','zip-tie':'ZIP_TIE',custom:'CUSTOM_MOUNT',wire:'WIRE_PASS_THROUGH'};
- const layerNames=['0','BOARD_OUTLINE','BOARD_CUTOUT',...Object.values(layers)];
+ return holes;
+}
+export const drillLayers={clearance:'CLEARANCE',tap:'TAP_DRILL','zip-tie':'ZIP_TIE',custom:'CUSTOM_MOUNT',wire:'WIRE_PASS_THROUGH'};
+export function boardDrillDxf(board,mounts,vias=[]){
+ return writeBoardDxf(board,[{points:board.outline,layer:'BOARD_OUTLINE'},...board.holes.map(points=>({points,layer:'BOARD_CUTOUT'})),...drillHoles(board,mounts,vias).map(h=>({...h,layer:drillLayers[h.mode]}))],Object.values(drillLayers));
+}
+export function writeBoardDxf(board,items,extra=[]){
+ const layerNames=[...new Set(['0','BOARD_OUTLINE','BOARD_CUTOUT',...extra,...items.map(p=>p.layer)])];
  const layerTable=[0,'SECTION',2,'TABLES',0,'TABLE',2,'LAYER',70,layerNames.length,
   ...layerNames.flatMap(name=>[0,'LAYER',100,'AcDbSymbolTableRecord',100,'AcDbLayerTableRecord',2,name,70,0,62,7,6,'CONTINUOUS']),
   0,'ENDTAB',0,'ENDSEC'];
  const {minX,maxY}=bounds(board.outline);
  const position=(x,y)=>[10,x-minX,20,maxY-y];
- const poly=(path,layer)=>[0,'LWPOLYLINE',100,'AcDbEntity',8,layer,100,'AcDbPolyline',90,path.length,70,1,...path.flatMap(([x,y])=>position(x,y))];
- const entities=[poly(board.outline,'BOARD_OUTLINE'),...board.holes.map(h=>poly(h,'BOARD_CUTOUT')),
-  ...holes.map(h=>[0,'CIRCLE',100,'AcDbEntity',8,layers[h.mode],100,'AcDbCircle',...position(h.x,h.y),30,0,40,h.d/2])];
+ const entities=items.map(p=>{
+  const header=[100,'AcDbEntity',8,p.layer];
+  if(p.d)return [0,'CIRCLE',...header,100,'AcDbCircle',...position(p.x,p.y),30,0,40,p.d/2];
+  if(p.text!==undefined)return [0,'TEXT',...header,100,'AcDbText',...position(p.x,p.y),30,0,40,p.size,1,p.text.replace(/[\r\n\x00-\x1f]/g,' '),72,1,11,p.x-minX,21,maxY-p.y,31,0,100,'AcDbText',73,2];
+  return [0,'LWPOLYLINE',...header,100,'AcDbPolyline',90,p.points.length,70,p.open?0:1,...p.points.flatMap(([x,y])=>position(x,y))];
+ });
  return [0,'SECTION',2,'HEADER',9,'$ACADVER',1,'AC1015',9,'$INSUNITS',70,4,0,'ENDSEC',
   ...layerTable,0,'SECTION',2,'ENTITIES',...entities.flat(),0,'ENDSEC',0,'EOF',''].join('\n');
 }

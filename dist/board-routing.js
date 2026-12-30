@@ -61,6 +61,10 @@ export function rotateBoardWithRoutes(project,boardId,turns=1){
   part.angle=((part.angle+90*turn)%360+360)%360;
  }
  Object.assign(board,{x,y,outline:board.outline.map(p=>local(...p)),holes:(board.holes??[]).map(hole=>hole.map(p=>local(...p)))});
+ if(board.cadSource){
+  const source=board.cadSource;
+  source.offset=local(...source.offset);source.angle=(source.angle+90*turn)%360;
+ }
  if(board.shape==='rectangle')Object.assign(board,{width,height});
  return project;
 }

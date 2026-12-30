@@ -1,4 +1,4 @@
-import {nearestEdgeDirection} from './orthogonal.js?v=58';
+import {nearestEdgeDirection} from './orthogonal.js?v=59';
 
 // Original schematic illustrations; no copied Fritzing assets or runtime photographs.
 // Device geometry and functional connectors come exclusively from the footprint.

@@ -1,4 +1,4 @@
-export function installGithubPilot({getDesign,openDesign,flush,notify}){
+export function installGithubPilot({getDesign,openDesign,flush,notify,refreshCad}){
  const dialog=document.querySelector('#github-dialog');
  const find=id=>dialog.querySelector('#github-'+id);
  const opener=document.querySelector('#open-github');
@@ -125,6 +125,7 @@ export function installGithubPilot({getDesign,openDesign,flush,notify}){
    const id=openDesign(value.project);
    saveLink(id,destination,value.oid);
    notify('GitHub layout opened as a local design.');
+   await refreshCad?.();
   }else{
    flush();
    saveLink(current,destination,value.oid);
@@ -147,4 +148,11 @@ export function installGithubPilot({getDesign,openDesign,flush,notify}){
   opener.click();
  }
 
+ return {
+  linked:()=>{const link=links()[getDesign().id];return user&&link?.user===user?link:null;},
+  readCad:async({repo,branch,path,sha})=>{
+   if(!user)throw Error('Connect GitHub to update linked drawings.');
+   return api('cad?'+new URLSearchParams({repo,branch,path,sha:sha||''}));
+  }
+ };
 }

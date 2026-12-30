@@ -21,6 +21,7 @@ test('GitHub pilot signs in, opens a pinned file, commits as the user, and rejec
   if(url.includes('/branches/wiring'))return reply({commit:{sha:head}});
   if(url.includes('/contents/')){
    assert.ok(url.endsWith('?ref='+head));
+   if(url.includes('pan.svg'))return reply({type:'file',encoding:'base64',size:6,sha:'abc',content:Buffer.from('<svg/>').toString('base64')});
    return reply({type:'file',encoding:'base64',size:80,content:Buffer.from(JSON.stringify(project)).toString('base64')});
   }
   if(url.endsWith('/graphql')){
@@ -62,6 +63,11 @@ test('GitHub pilot signs in, opens a pinned file, commits as the user, and rejec
  const target={repo:'team/robot',branch:'wiring',path:'electrical/layout.json'};
  const opened=await request('open?'+new URLSearchParams(target),{headers});
  assert.deepEqual(await opened.json(),{oid:first,project});
+ const cad='cad?'+new URLSearchParams({...target,path:'cad/pan.svg'});
+ assert.deepEqual(await (await request(cad,{headers})).json(),{sha:'abc',text:'<svg/>'});
+ assert.deepEqual(await (await request(cad+'&sha=abc',{headers})).json(),{sha:'abc'});
+ assert.equal((await request('cad?'+new URLSearchParams(target),{headers})).status,400);
+ assert.equal((await request('cad?'+new URLSearchParams({...target,path:'../pan.svg'}),{headers})).status,400);
  const payload=JSON.stringify({...target,oid:first,project,message:'Update wiring'});
  assert.equal((await request('commit',{headers:{...headers,origin:'https://other.example'},body:payload,method:'POST'})).status,403);
  assert.equal((await request('commit',{headers,body:payload,method:'POST'})).status,200);

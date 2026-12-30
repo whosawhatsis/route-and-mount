@@ -11,15 +11,15 @@ function fail(status,message){throw Object.assign(Error(message),{status});}
 function cookie(request,name){
  return request.headers.cookie?.split(';').map(pair=>pair.trim()).find(pair=>pair.startsWith(name+'='))?.slice(name.length+1);
 }
-function target(data){
+function target(data,cad=false){
  const {repo,branch,path}=data;
  if(typeof repo!=='string'||!/^[\w.-]+\/[\w.-]+$/.test(repo)||repo.split('/').some(s=>s==='.'||s==='..'))
   fail(400,'Choose a GitHub repository.');
  if(typeof branch!=='string'||!branch||branch.length>250||/[\u0000-\u001f\u007f]/.test(branch))
   fail(400,'Choose a branch.');
- if(typeof path!=='string'||!path.endsWith('.json')||path.length>500||/[\\\u0000-\u001f\u007f]/.test(path)||
+ if(typeof path!=='string'||!(cad?/\.(svg|dxf)$/i.test(path):path.endsWith('.json'))||path.length>500||/[\\\u0000-\u001f\u007f]/.test(path)||
   path.split('/').some(s=>!s||s==='.'||s==='..')||/^\.(git|github)(\/|$)/i.test(path))
-  fail(400,'Choose a repository-relative .json layout path.');
+  fail(400,cad?'Choose a repository-relative SVG or DXF path.':'Choose a repository-relative .json layout path.');
  return {repo,branch,path};
 }
 async function readJson(request){
@@ -107,6 +107,15 @@ export function githubHandler({origin,clientId,clientSecret,fetcher=fetch}){
    if(path==='branches'&&request.method==='GET'){
     const {repo}=target({repo:url.searchParams.get('repo'),branch:'main',path:'layout.json'});
     return json(response,200,(await pages(token,`/repos/${repo}/branches`)).map(b=>b.name));
+   }
+   if(path==='cad'&&request.method==='GET'){
+    const {repo,branch,path:file}=target(Object.fromEntries(url.searchParams),true);
+    const oid=await head(token,repo,branch);
+    const filePath=file.split('/').map(encodeURIComponent).join('/');
+    const blob=await api(token,'/repos/'+repo+'/contents/'+filePath+'?ref='+oid);
+    if(blob.type!=='file'||blob.encoding!=='base64'||blob.size>1024*1024)fail(422,'Choose an SVG or ASCII DXF file up to 1 MB.');
+    if(blob.sha&&blob.sha===url.searchParams.get('sha'))return json(response,200,{sha:blob.sha});
+    return json(response,200,{sha:blob.sha,text:decoder.decode(fromBase64(blob.content))});
    }
    if(path==='open'&&request.method==='GET'){
     const {repo,branch,path:file}=target(Object.fromEntries(url.searchParams));
