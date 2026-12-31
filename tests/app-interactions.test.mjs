@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 class Element{
  constructor(id=''){this.id=id;this.children=[];this.hidden=id==='#canvas-menu';this.dataset={};this.value='';this.innerHTML='';this.textContent='';this.checked=true;this.style={};this.listeners={};this.classList={toggle(){},add(){},remove(){},contains(){return false;}};}
  append(child){this.children.push(child);}replaceChildren(){this.children=[];}get firstElementChild(){return this.children[0];}
- addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(name,value){(this.attributes??={})[name]=value;}getAttribute(name){return this.attributes?.[name]??null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-resize-board]'&&this.dataset.resizeBoard)return this;if(selector==='[data-wire]'&&this.dataset.wire)return this;if(selector==='[data-trunk]'&&this.dataset.trunk)return this;if(selector==='[data-trunk-label]'&&this.dataset.trunkLabel)return this;if(selector==='[data-can-id]'&&this.dataset.canId)return this;if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-shared-corner]'&&this.dataset.sharedCorner)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='[data-bank-grip]'&&this.dataset.bankGrip)return this;if(selector==='[data-bend-warning]'&&this.dataset.bendWarning)return this;if(selector==='[data-handle]'&&this.dataset.handle!==undefined)return this;if(selector==='[data-midpoint]'&&this.dataset.midpoint!==undefined)return this;if(selector==='button'&&this.button)return this;return null;}
+ addEventListener(name,fn){(this.listeners[name]??=[]).push(fn);}querySelector(){return new Element();}querySelectorAll(){return [];}setAttribute(name,value){(this.attributes??={})[name]=value;}getAttribute(name){return this.attributes?.[name]??null;}getBoundingClientRect(){return{width:900,height:650};}getScreenCTM(){return{inverse(){return{};}};}focus(){}setPointerCapture(){}hasAttribute(){return false;}showModal(){this.open=true;}close(){this.open=false;for(const fn of this.listeners.close||[])fn({target:this});}closest(selector){if(selector==='[data-resize-board]'&&this.dataset.resizeBoard)return this;if(selector==='[data-wire]'&&this.dataset.wire)return this;if(selector==='[data-trunk]'&&this.dataset.trunk)return this;if(selector==='[data-trunk-label]'&&this.dataset.trunkLabel)return this;if(selector==='[data-can-id]'&&this.dataset.canId)return this;if(selector==='[data-port]'&&this.dataset.port)return this;if(selector==='[data-part]'&&this.dataset.part)return this;if(selector==='[data-shared-corner]'&&this.dataset.sharedCorner)return this;if(selector==='[data-bundle]'&&this.dataset.bundle)return this;if(selector==='[data-bank-grip]'&&this.dataset.bankGrip)return this;if(selector==='[data-bend-warning]'&&this.dataset.bendWarning)return this;if(selector==='[data-trunk-handle]'&&this.dataset.trunkHandle!==undefined)return this;if(selector==='[data-trunk-midpoint]'&&this.dataset.trunkMidpoint!==undefined)return this;if(selector==='[data-handle]'&&this.dataset.handle!==undefined)return this;if(selector==='[data-midpoint]'&&this.dataset.midpoint!==undefined)return this;if(selector==='button'&&this.button)return this;return null;}
 }
 test('app renders, highlights valid terminations, picks up occupied ports and selects fuse gauges',async()=>{
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
@@ -325,6 +325,12 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  for(const fn of get('document').listeners.click||[])await fn({target:selectWire});
  const routeHandles=()=>[...get('#canvas').innerHTML.matchAll(/data-handle="([^"]*)" data-route-run="(\d+)" data-route-control="(\d+)" cx="([^"]+)" cy="([^"]+)"/g)]
   .map(([,handle,routeRun,routeControl,x,y])=>({handle,routeRun,routeControl,x:Number(x),y:Number(y)}));
+ const assertCornerOnTop=attribute=>{
+  const markup=get('#canvas').innerHTML,corner=markup.lastIndexOf(attribute);
+  assert.ok(corner>=0,attribute);
+  for(const under of ['class="route-midpoint"','class="bend-warning"','Implicit bend · drag to pin','class="issue-highlight"'])
+   assert.ok(corner>markup.lastIndexOf(under),attribute+' should be above '+under);
+ };
  const first=routeHandles().find(h=>h.handle==='');
  assert.ok(first,'a generated corner must have a visible drag handle');
  const last=routeHandles().find(h=>h.routeControl!==first.routeControl&&Math.abs(h.x-first.x)<1e-6);
@@ -350,6 +356,11 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
   .find(([,id])=>id===cornerWire.id);
  assert.ok(warning,'the tight bend must display a warning ring');
  const [,bendWarning,bendSection,x,y]=warning;
+ selectWire.dataset.chooseWire=cornerWire.id;
+ for(const fn of get('document').listeners.click||[])await fn({target:selectWire});
+ assertCornerOnTop('data-handle="0"');
+ selectWire.dataset.chooseWire=w.id;
+ for(const fn of get('document').listeners.click||[])await fn({target:selectWire});
  const warningTarget=new Element();
  warningTarget.dataset={bendWarning,bendSection};
  const warningEvent={...event,target:warningTarget,clientX:Number(x),clientY:Number(y)};
@@ -412,6 +423,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
   assert.equal(points.filter(p=>p.explicit).length,1);
   assert.equal(points.length,1);
   assert.equal(canvas.innerHTML.split('Explicit point · drag to move').length-1,1);
+  assertCornerOnTop('data-handle="0"');
   const pin=routeHandles().find(h=>h.handle==='0');
   assert.ok(pin);
   target.dataset=pin;
@@ -726,6 +738,28 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
 
 
  const lower=afterReroute.trunks.find(t=>t.id==='lower-trunk');
+ // Move the overlapping banks aside for a clear, straight trunk.
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[
+  {op:'move_part',id:'upper-start',y:180},{op:'move_part',id:'upper-end',y:180}
+ ]});
+ const mid=canvas.innerHTML.match(/data-trunk-midpoint="(\d+)" data-x="([^"]+)" data-y="([^"]+)"/);
+ assert.ok(mid);
+ const [,trunkMidpoint,mx,my]=mid,midTarget=new Element();
+ midTarget.dataset={trunkMidpoint,x:mx,y:my};
+ send('pointerdown',midTarget,+mx,+my);
+ for(const fn of canvas.listeners.pointerup||[])fn({...event,type:'pointerup',target:midTarget,clientX:+mx,clientY:+my});
+ assertCornerOnTop('data-trunk-handle="0"');
+ const trunkPin=new Element();trunkPin.dataset={trunkHandle:'0'};
+ send('pointerdown',trunkPin,+mx,+my);
+ send('pointermove',trunkPin,+mx,+my+30);
+ send('pointerup',trunkPin,+mx,+my+30);
+ const editedTrunk=(await liveProject()).trunks.find(t=>t.id===lower.id);
+ assert.equal(editedTrunk.points.length,1);
+ assert.ok(editedTrunk.points[0].explicit);
+ assert.notEqual(editedTrunk.points[0].y,+my);
+ pressKey('z',{metaKey:true});
+ pressKey('z',{metaKey:true});
+ pressKey('z',{metaKey:true});
  const initialLabel=trunkLabelAnchor(trunkRoute(afterReroute,lower),lower.labelPosition);
  const label=new Element();label.dataset={trunkLabel:lower.id,trunk:lower.id};
  send('pointerdown',label,...initialLabel);

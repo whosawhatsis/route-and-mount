@@ -649,6 +649,9 @@ function renderCanvas(alignment=null,exporting=false){
  }
  if(selected?.kind==='part'){const p=chosen(),d=definition(p),g=globalPart(p),c=transform([d.w/2,d.h/2],g.x,g.y,p.angle),radius=rotationRingRadius(d.w,d.h),h=transform([d.w/2,d.h/2-radius],g.x,g.y,p.angle),active=drag?.kind==='rotate';out+=`<g class="rotation-control ${active?'rotating':''}"><circle class="rotation-ring" cx="${c[0]}" cy="${c[1]}" r="${radius}" pointer-events="none"/>${Array.from({length:8},(_,i)=>{const a=i*Math.PI/4,x=Math.sin(a),y=-Math.cos(a);return `<path class="rotation-tick" d="M${c[0]+x*(radius-4)},${c[1]+y*(radius-4)} L${c[0]+x*(radius+4)},${c[1]+y*(radius+4)}"/>`;}).join('')}<path d="M${c[0]},${c[1]} L${h[0]},${h[1]}"/><circle data-rotate-handle="true" cx="${h[0]}" cy="${h[1]}" r="6"/>${active?`<text class="rotation-readout" x="${c[0]}" y="${c[1]+radius+14}" text-anchor="middle">${p.angle}° · ${drag.step===1?'free 1°':'snap 45°'}</text>`:''}<title>Drag rotation handle: inside ring snaps to absolute 45°; outside rotates by 1°</title></g>`;}
  const canvasRect=svg.getBoundingClientRect(),pixelScale=Math.min(canvasRect.width/view[2],canvasRect.height/view[3]);
+ // SVG paints and hit-tests in document order. Keep editable corners above
+ // every midpoint, generated elbow, warning ring and selection overlay.
+ let cornerHandles='';
  const w=selected?.kind==='wire'?wireBy(selected.id):null;
  if(w&&!pending(w)&&reconnecting?.wire!==w.id){
   const edit=routeEditor(w),runs=editableWireRuns(w);
@@ -660,7 +663,9 @@ function renderCanvas(alignment=null,exporting=false){
     if(edit.points[index]?.bundlePoint)continue;
     if(control.generated&&!displayed[runIndex]?.corners.some(c=>length([c.vertex,point])<1e-6))continue;
     const implicit=control.generated,style=implicit?' stroke="#adc5dc" stroke-dasharray="2 1" stroke-width="1.1"':'';
-    out+=`<circle class="route-handle" data-handle="${index}" data-route-run="${runIndex}" data-route-control="${i}" cx="${point[0]}" cy="${point[1]}" r="4" fill="${implicit?'#1b2c3d':kinds[w.kind].color}"${style}><title>${implicit?'Implicit bend · drag to pin':'Explicit point · drag to move · double-click to remove'}</title></circle>`;
+    const handle=`<circle class="route-handle" data-handle="${index}" data-route-run="${runIndex}" data-route-control="${i}" cx="${point[0]}" cy="${point[1]}" r="4" fill="${implicit?'#1b2c3d':kinds[w.kind].color}"${style}><title>${implicit?'Implicit bend · drag to pin':'Explicit point · drag to move · double-click to remove'}</title></circle>`;
+    if(implicit)out+=handle;
+    else cornerHandles+=handle;
    }
   }
   for(const [i,node] of edit.points.entries()){
@@ -683,13 +688,13 @@ function renderCanvas(alignment=null,exporting=false){
  }
  for(const corner of selected?.corners||[]){
   const [x,y]=corner.point.map((n,i)=>n+(drag?.kind==='move-selection'?(drag.delta?.[i]??0):0));
-  out+=`<circle data-selected-corner="true" class="route-handle" cx="${x}" cy="${y}" r="${Math.max(4,5/pixelScale)}" fill="#9be4bc"><title>Drag selected corners and components</title></circle>`;
+  cornerHandles+=`<circle data-selected-corner="true" class="route-handle" cx="${x}" cy="${y}" r="${Math.max(4,5/pixelScale)}" fill="#9be4bc"><title>Drag selected corners and components</title></circle>`;
  }
  const activeBundle=selected?.kind==='bundle'?wireBundles.find(b=>b.id===selected.id):null;
  if(activeBundle){
   for(const point of activeBundle.points){
    if(sharedCornerEntries(point,activeBundle.side,activeBundle.wireIds).length<2)continue;
-   out+=`<circle data-shared-corner="${point.join(',')}" class="route-handle" cx="${point[0]}" cy="${point[1]}" r="${Math.max(4,6/pixelScale)}" fill="#9be4bc"><title>Drag shared corner</title></circle>`;
+   cornerHandles+=`<circle data-shared-corner="${point.join(',')}" class="route-handle" cx="${point[0]}" cy="${point[1]}" r="${Math.max(4,6/pixelScale)}" fill="#9be4bc"><title>Drag shared corner</title></circle>`;
   }
  }
  if(selected?.kind==='trunk'&&!draft){
@@ -702,7 +707,7 @@ function renderCanvas(alignment=null,exporting=false){
     if(b.generated){
      out+='<circle class="route-handle trunk-handle" data-trunk-handle="'+index+'" data-implicit-x="'+x+'" data-implicit-y="'+y+'" cx="'+x+'" cy="'+y+'" r="4" fill="#1b2c3d" stroke="#adc5dc" stroke-dasharray="2 1"><title>Implicit bend · drag to pin</title></circle>';
     }else{
-     out+='<circle class="route-handle trunk-handle" data-trunk-handle="'+index+'" cx="'+x+'" cy="'+y+'" r="5"><title>Drag trunk point · double-click to remove</title></circle>';
+     cornerHandles+='<circle class="route-handle trunk-handle" data-trunk-handle="'+index+'" cx="'+x+'" cy="'+y+'" r="5"><title>Drag trunk point · double-click to remove</title></circle>';
     }
    }
    if(!route.blocked&&!(a.generated&&b.generated&&a.endpoint&&a.endpoint===b.endpoint))out+=midpointMarkup(a,b,index,true,'#9be4bc',pixelScale);
@@ -737,7 +742,7 @@ function renderCanvas(alignment=null,exporting=false){
   const {paths,markers}=issueGeometry(issue);
   out+=`<g class="issue-highlight" aria-hidden="true">${paths.map(d=>`<path d="${d}"/>`).join('')}${markers.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${Math.max(6,12/(pixelScale||1))}"/>`).join('')}</g>`;
  }else activeIssue=null;
- svg.innerHTML=out;
+ svg.innerHTML=out+cornerHandles;
  $('#zoom-level').textContent=Math.round(892/view[2]*100)+'%';$('#summary').textContent=`${project.boards.length} boards · ${project.parts.length} parts · ${project.wires.length} routes`;
  $('#via-tool').classList.toggle('active',viaMode);$('#mode-hint').textContent=reconnecting?'Click a matching connector to reconnect the selected route':viaMode?'Click a board to add a through-hole and switch route side':placing?`Place ${library[placing].name} · Esc cancels`:draft?'Click a matching port to finish · drag a bend afterward to pin it':'Drag background to select · Space + drag to pan';
  $('#check-count').textContent=problems.length?`${problems.length} issues`:'Clear';
@@ -1006,7 +1011,8 @@ svg.addEventListener('pointerdown',event=>{
 
  if(viaMode){addVia(pos);return;}if(external&&!draft){moduleUI.reviewExternal(undefined,external.dataset.external);return;}
  const warning=event.target.closest('[data-bend-warning]');
- if(!port&&!warning&&!draft&&!reconnecting){
+ const wireHandle=event.target.closest('[data-handle]'),trunkHandle=event.target.closest('[data-trunk-handle]');
+ if(!port&&!warning&&!wireHandle&&!trunkHandle&&!draft&&!reconnecting){
   const bank=nearestTrunkBank(pos,project.parts.filter(p=>p.type==='connector-bank'&&bankTrunk(p.id)&&
    (layer==='both'||layer===(p.side||'front'))));
   if(bank){beginBankDrag(partBy(bank),pos,event,{part:bank,port:'trunk'});return;}
@@ -1117,8 +1123,8 @@ svg.addEventListener('pointerdown',event=>{
   choose('bundle',b.id);return;
  }
  if(draft){commitDraftCorner(pos);renderCanvas();return;}
- const trunkHandle=event.target.closest('[data-trunk-handle]'),trunkMid=event.target.closest('[data-trunk-midpoint]');
- const midpoint=event.target.closest('[data-midpoint]'),handle=midpoint?null:warningHandle||event.target.closest('[data-handle]'),rot=event.target.closest('[data-rotate-handle]');
+ const trunkMid=event.target.closest('[data-trunk-midpoint]');
+ const midpoint=event.target.closest('[data-midpoint]'),handle=midpoint?null:warningHandle||wireHandle,rot=event.target.closest('[data-rotate-handle]');
  if(rot){const p=chosen(),d=definition(p),g=globalPart(p);snapshot();drag={kind:'rotate',id:p.id,center:transform([d.w/2,d.h/2],g.x,g.y,p.angle),radius:rotationRingRadius(d.w,d.h),step:45};svg.setPointerCapture(event.pointerId);return;}
  if(event.button===0&&(handle||midpoint||trunkHandle||trunkMid)){
   const trunk=!!(trunkHandle||trunkMid),owner=chosen(),target=trunk?(trunkHandle||trunkMid):(handle||midpoint);
