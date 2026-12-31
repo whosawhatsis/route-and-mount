@@ -71,7 +71,7 @@ function crosses(previous,path,exit){
 }
 
 // Retain the cheapest approach from each direction to avoid a greedy reversal.
-function joinIntents(anchors,{grid,radius,startDirection=0,endDirection=0,entry=[],exit=[],posture}){
+function joinIntents(anchors,{grid,radius,startDirection=0,endDirection=0,entry=[],exit=[],posture,quality}){
  let states=[{cost:0,last:startDirection,anchor:anchors[0],path:entry}];
  for(let i=1;i<anchors.length;i++){
   const a=anchors[i-1],b=anchors[i];
@@ -85,8 +85,14 @@ function joinIntents(anchors,{grid,radius,startDirection=0,endDirection=0,entry=
     if(previous.last===-choice.first||i===anchors.length-1&&choice.last===-endDirection)continue;
     const loop=crosses(previous,choice.path,exit);
     const wrongPosture=i===1&&posture&&Math.abs(choice.first)!==(posture==='horizontal-first'?1:2);
-    const cost=previous.cost+choice.cost+(loop?1e8:0)+(wrongPosture?0.01:0)+(previous.last&&previous.last!==choice.first?grid:0)
+    let cost=previous.cost+choice.cost+(loop?1e8:0)+(wrongPosture?0.01:0)+(previous.last&&previous.last!==choice.first?grid:0)
      +(i===anchors.length-1&&endDirection&&endDirection!==choice.last?grid:0);
+    if(quality){
+     const points=[...choice.path];
+     for(let state=previous;state;state=state.previous)points.unshift(...state.path.slice(0,-1));
+     if(i===anchors.length-1)points.push(...exit.slice(1));
+     cost=quality(points)+(loop?1e9:0)+(wrongPosture?0.01:0);
+    }
     if(next.has(choice.last)&&next.get(choice.last).cost<=cost)continue;
     next.set(choice.last,{last:choice.last,cost,previous,anchor:b,path:choice.path,elbows:choice.path.slice(1,-1)});
    }
@@ -104,7 +110,7 @@ function joinIntents(anchors,{grid,radius,startDirection=0,endDirection=0,entry=
  return path.reverse();
 }
 
-export function intentControls(from,to,explicit,{grid,minRadius,posture,fromClearance=0,toClearance=0}){
+export function intentControls(from,to,explicit,{grid,minRadius,posture,fromClearance=0,toClearance=0,quality}){
  const endpoint=(point,side)=>({point,kind:'endpoint',endpoint:side,sourceIndex:null,generated:true,locked:true});
  const lead=(p,side)=>({...elbow(p),kind:'escape',endpoint:side});
  const start=from.points[0],end=to.points[0];
@@ -124,6 +130,17 @@ export function intentControls(from,to,explicit,{grid,minRadius,posture,fromClea
    if(last>=minRadius+clearance-EPS)break;
   }
   if(last>=minRadius+clearance-EPS)return saved;
+  // A pin can set the departure line directly. A fixed grid escape here
+  // would overshoot a nearby pin and force a return bend.
+  const neighbor=side==='from'?nodes[0]:nodes.at(-1);
+  if(quality&&neighbor&&Math.abs(unit[0]*unit[1])<EPS){
+   const k=Math.abs(unit[0])>EPS?0:1;
+   const reach=(neighbor.point[k]-origin[k])*unit[k];
+   if(reach>=minRadius+clearance-EPS&&reach>last+EPS){
+    const turn=[...origin];turn[k]=neighbor.point[k];
+    return [...saved,lead(turn,side)];
+   }
+  }
   return [...saved,...escape.points.slice(1).map(p=>lead(p,side))];
  };
  const forward=leadControls(from,'from',fromClearance);
@@ -131,7 +148,7 @@ export function intentControls(from,to,explicit,{grid,minRadius,posture,fromClea
  const a=forward.at(-1)||endpoint(start,'from'),b=backward[0]||endpoint(end,'to');
  const dir=(p,q)=>p&&q&&(Math.abs(p[0]-q[0])<EPS||Math.abs(p[1]-q[1])<EPS)?direction(p,q):0;
  const entry=[start,...forward.map(c=>c.point)],exit=[...backward.map(c=>c.point),end];
- const joined=joinIntents([a,...nodes,b],{grid,radius:minRadius,entry,exit,posture,
+ const joined=joinIntents([a,...nodes,b],{grid,radius:minRadius,entry,exit,posture,quality,
   startDirection:dir(entry.at(-2),a.point),endDirection:dir(b.point,exit[1])});
  if(!joined)return null;
  const controls=[...(forward.length?[endpoint(start,'from'),...forward.slice(0,-1)]:[]),...joined,

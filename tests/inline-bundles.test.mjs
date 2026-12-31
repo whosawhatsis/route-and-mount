@@ -204,3 +204,16 @@ test('adding a Powerpole to the returning power pair keeps the U-shaped trunk vi
   assert.ok(pins.every(pin=>strands.some(trace=>trace.at(index).every((n,i)=>Math.abs(n-pin[i])<1e-7))));
  }
 });
+
+test('an inline trunk does not persist the shared solver elbows',()=>{
+ const initial=structuredClone(project);
+ for(const wire of initial.wires)wire.points=[];
+ const attach=(source,point)=>addInlineConnector(source,{boardId:'board',side:'front',point,direction:[1,0],wireIds:['a','b','c'],routes});
+ const first=attach(initial,[30,20]);
+ const joined=attach(first.project,[110,90]);
+ assert.deepEqual(joined.trunk.points,[]);
+ for(const wire of joined.project.wires){
+  assert.deepEqual(wire.harness.fromPoints,[]);
+  assert.deepEqual(wire.harness.toPoints,[]);
+ }
+});

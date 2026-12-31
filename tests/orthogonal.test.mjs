@@ -28,8 +28,16 @@ test('bundle corridors bias a parallel route without crossing an obstacle',()=>{
 });
 const lib={box:{w:30,h:20,ports:[{id:'right',x:30,y:10,kind:'power'},{id:'left',x:0,y:10,kind:'power'}]}};
 function project(){return{version:2,boards:[{id:'b',x:0,y:0,outline:[[0,0],[300,0],[300,200],[0,200]],holes:[]}],parts:[{id:'a',name:'A',type:'box',board:'b',x:20,y:50,angle:0,side:'front'},{id:'b',name:'B',type:'box',board:'b',x:200,y:100,angle:0,side:'front'},{id:'obstacle',name:'Obstacle',type:'box',board:'b',x:120,y:65,angle:0,side:'front'}],wires:[{id:'w',name:'Power',kind:'power',awg:'18',from:{part:'a',port:'right'},to:{part:'b',port:'left'},points:[],breaks:[]}]};}
+function controls(project,library=lib,grid=10){
+ const w=project.wires[0],a=endpoint(project,library,w.from),b=endpoint(project,library,w.to);
+ const plan=routePlan(w,a.position,b.position,project.boards,'front','front',{
+  project,library,fromDirection:a.direction,toDirection:b.direction,grid
+ });
+ assert.deepEqual(plan.violations,[]);
+ return plan.runs[0].controlPoints;
+}
 test('autorouter respects actual scaled/mirrored connector poses and does not mutate input',()=>{
- const p=project(),original=structuredClone(p),r=autorouteProject(p,lib,{clearance:2});assert.deepEqual(p,original);assert.deepEqual(r.report.routed,['w']);assert.equal(r.report.failed.length,0);assert.ok(r.project.wires[0].points.length);assert.equal(cardinal([[50,60],...r.project.wires[0].points.map(n=>[n.x,n.y]),[200,110]]),true);
+ const p=project(),original=structuredClone(p),r=autorouteProject(p,lib,{clearance:2});assert.deepEqual(p,original);assert.deepEqual(r.report.routed,['w']);assert.equal(r.report.failed.length,0);assert.deepEqual(r.project.wires[0].points,[]);assert.equal(cardinal(controls(r.project,lib,12.7)),true);
 });
 test('vias, breaks and opposite-side connections are preserved and reported',()=>{
  const p=project();p.wires[0].breaks=[0];assert.equal(autorouteProject(p,lib).report.failed.length,1);const {routeFailed,routeDiagnostic,...preserved}=autorouteProject(p,lib).project.wires[0];assert.equal(routeFailed,true);assert.match(routeDiagnostic,/Preserved/);assert.deepEqual(preserved,p.wires[0]);
@@ -46,10 +54,10 @@ test('bundling prefers a separate parallel lane to an occupied centerline',()=>{
 });
 
 test('autorouted control corners use perpendicular exits and grid intersections after their adapters',()=>{
- const p=project(),r=autorouteProject(p,lib,{clearance:2,grid:10});assert.deepEqual(r.report.routed,['w']);const points=[[50,60],...r.project.wires[0].points.map(n=>[n.x,n.y]),[200,110]];assert.equal(points[1][1],60);assert.ok(points[1][0]>50);assert.equal(points.at(-2)[1],110);assert.ok(points.at(-2)[0]<200);assert.ok(points.slice(2,-2).every(p=>p.every(n=>Math.abs(n/10-Math.round(n/10))<1e-5)));assert.equal(cardinal(points),true);
+ const p=project(),r=autorouteProject(p,lib,{clearance:2,grid:10});assert.deepEqual(r.report.routed,['w']);const points=controls(r.project);assert.equal(points[1][1],60);assert.ok(points[1][0]>50);assert.equal(points.at(-2)[1],110);assert.ok(points.at(-2)[0]<200);assert.ok(points.slice(2,-2).every(p=>p.every(n=>Math.abs(n/10-Math.round(n/10))<1e-5)));assert.equal(cardinal(points),true);
 });
 test('rounding preserves a visible perpendicular connector lead outside the component body',async()=>{
- const {roundedRoute,wireSpec}=await import('../dist/routing.js');const p=project(),r=autorouteProject(p,lib,{clearance:2,grid:10});assert.deepEqual(r.report.routed,['w']);const w=r.project.wires[0],rr=roundedRoute([[50,60],...w.points.map(n=>[n.x,n.y]),[200,110]],wireSpec(w).centerRadius);
+ const {roundedRoute,wireSpec}=await import('../dist/routing.js');const p=project(),r=autorouteProject(p,lib,{clearance:2,grid:10});assert.deepEqual(r.report.routed,['w']);const w=r.project.wires[0],rr=roundedRoute(controls(r.project),wireSpec(w).centerRadius);
  assert.equal(rr.violations.length,0);assert.ok(rr.corners[0].start[0]-50>=5);assert.equal(rr.corners[0].start[1],60);assert.ok(200-rr.corners.at(-1).end[0]>=5);
 });
 
@@ -57,17 +65,16 @@ test('initial routing uses two bends for a clear offset pair of facing connector
  const p=project();p.parts.pop();
  const {project:r,report}=autorouteProject(p,lib,{direct:true,bundle:false,grid:10,clearance:2});
  assert.deepEqual(report.routed,['w']);
- assert.equal(r.wires[0].points.length,2);
+ assert.deepEqual(r.wires[0].points,[]);
  const w=r.wires[0];
- assert.deepEqual(w.points.map(({x,y})=>[x,y]),[[120,60],[120,110]]);
+ assert.deepEqual(controls(r).slice(1,-1),[[120,60],[120,110]]);
  const a=endpoint(r,lib,w.from),b=endpoint(r,lib,w.to);
- const controls=()=>routePlan(w,a.position,b.position,r.boards,'front','front',{
+ const handles=()=>routePlan(w,a.position,b.position,r.boards,'front','front',{
   fromDirection:a.direction,toDirection:b.direction,grid:10
  }).runs[0].controls.slice(1,-1);
- assert.ok(w.points.every(n=>n.implicit&&!n.explicit));
- assert.deepEqual(controls().map(c=>c.generated),[true,true]);
+ assert.deepEqual(handles().map(c=>c.generated),[true,true]);
  delete w.routing;
- assert.deepEqual(controls().map(c=>c.generated),[true,true]);
+ assert.deepEqual(handles().map(c=>c.generated),[true,true]);
 });
 test('an obstructed connector stays unrouted when there is no safe initial path',()=>{
  const p=project();
@@ -91,14 +98,14 @@ test('facing ports shift the middle segment to the nearest clear grid line when 
  const p=project();
  Object.assign(p.parts[2],{x:105,y:75});
  const options={direct:true,bundle:false,grid:10,clearance:2};
- const route=()=>autorouteProject(p,lib,options).project.wires[0].points.map(({x,y})=>[x,y]);
+ const route=()=>controls(autorouteProject(p,lib,options).project).slice(1,-1);
  const expected=[[150,60],[150,110]];
  assert.deepEqual(route(),expected);
  [p.wires[0].from,p.wires[0].to]=[p.wires[0].to,p.wires[0].from];
  assert.deepEqual(route(),[...expected].reverse());
 });
 
-test('facing ports with a sub-grid offset get two stored corners and a full-radius S-curve',()=>{
+test('facing ports with a sub-grid offset get two implicit corners and a full-radius S-curve',()=>{
  const p=project();
  p.parts=p.parts.filter(part=>part.id!=='obstacle');
  p.parts[1].y=54;
@@ -106,10 +113,11 @@ test('facing ports with a sub-grid offset get two stored corners and a full-radi
  const result=autorouteProject(p,lib,{grid:10,clearance:2,bundle:false});
  assert.deepEqual(result.report.failed,[]);
  const wire=result.project.wires[0],a=endpoint(p,lib,wire.from),b=endpoint(p,lib,wire.to);
- assert.equal(wire.points.length,2);
- assert.equal(wire.points[0].x,wire.points[1].x);
- assert.equal(wire.points[0].y,a.position[1]);
- assert.equal(wire.points[1].y,b.position[1]);
+ assert.deepEqual(wire.points,[]);
+ const [,first,last]=controls(result.project);
+ assert.equal(first[0],last[0]);
+ assert.equal(first[1],a.position[1]);
+ assert.equal(last[1],b.position[1]);
  const plan=routePlan(wire,a.position,b.position,p.boards,'front','front',{fromDirection:a.direction,toDirection:b.direction,grid:10});
  assert.deepEqual(plan.violations,[]);
  assert.equal(plan.runs[0].controlPoints.length,4);
@@ -130,7 +138,7 @@ test('a 4 AWG breaker circuit can leave the same corner through either adjacent 
   wire.to.port='right';
   const {project:r,report}=autorouteProject(p,parts,options);
   assert.deepEqual(report.failed,[]);
-  const w=r.wires[0],first=[w.points[0].x,w.points[0].y];
+  const w=r.wires[0],first=controls(r,parts)[1];
   const a=endpoint(r,parts,w.from,first),b=endpoint(r,parts,w.to);
   assert.deepEqual(a.direction,direction);
   assert.ok(first.some((n,i)=>(n-start[i])*direction[i]>0));
@@ -141,6 +149,54 @@ test('a 4 AWG breaker circuit can leave the same corner through either adjacent 
  Object.assign(p.parts[2],{x:115,y:82,side:'front'});
  const result=autorouteProject(p,parts,options);
  assert.deepEqual(result.report.failed,[]);
- const first=result.project.wires[0].points[0];
- assert.deepEqual(endpoint(p,parts,wire.from,[first.x,first.y]).direction,[-1,0]);
+ const first=controls(result.project,parts)[1];
+ assert.deepEqual(endpoint(p,parts,wire.from,first).direction,[-1,0]);
+});
+
+test('moving an obstacle recomputes a path without changing the serialized wire',()=>{
+ const p=project(),{project:r}=autorouteProject(p,lib,{grid:10});
+ const saved=JSON.stringify(r),before=controls(r);
+ assert.deepEqual(controls(JSON.parse(saved)),before);
+ r.parts[2].x=155;
+ assert.notDeepEqual(controls(r),before);
+ assert.deepEqual(controls(r).slice(1,-1),[[120,60],[120,110]]);
+ assert.deepEqual(r.wires,JSON.parse(saved).wires);
+});
+
+test('a moving pinned wire shifts the free middle leg without creating a pin',()=>{
+ const p=project();
+ p.parts.pop();
+ p.parts.push({...p.parts[0],id:'c',x:60,y:75},{...p.parts[1],id:'d',x:135,y:75});
+ const peer={...p.wires[0],id:'peer',from:{part:'c',port:'right'},to:{part:'d',port:'left'},
+  points:[{type:'waypoint',x:110,y:85,explicit:true}]};
+ p.wires.push(peer);
+ const before=controls(p);
+ assert.ok(before[1][0]>135);
+ p.parts[2].y=p.parts[3].y=130;
+ peer.points[0].y=140;
+ assert.equal(controls(p)[1][0],120);
+ assert.deepEqual(p.wires[0].points,[]);
+});
+test('an impossible pin remains editable without inventing a tight elbow',()=>{
+ const p=project(),w=p.wires[0],a=endpoint(p,lib,w.from),b=endpoint(p,lib,w.to);
+ w.points=[{type:'waypoint',x:132,y:70,explicit:true}];
+ const plan=routePlan(w,a.position,b.position,p.boards,'front','front',{
+  project:p,library:lib,fromDirection:a.direction,toDirection:b.direction,grid:10
+ });
+ assert.ok(plan.runs[0].blocked);
+ assert.equal(plan.runs[0].controls[1].sourceIndex,1);
+ assert.equal(plan.runs[0].corners.length,0);
+ assert.ok(plan.unknown);
+});
+
+test('autoroute keeps deliberate pins and the file restores only those pins',()=>{
+ const p=project();
+ p.parts.pop();
+ const pin={type:'waypoint',x:120,y:60,explicit:true};
+ p.wires[0].points=[pin];
+ const {project:r,report}=autorouteProject(p,lib,{grid:10});
+ assert.deepEqual(report.failed,[]);
+ assert.deepEqual(r.wires[0].points,[pin]);
+ assert.deepEqual(controls(r),controls(JSON.parse(JSON.stringify(r))));
+ assert.ok(controls(r).some(([x,y])=>x===pin.x&&y===pin.y));
 });

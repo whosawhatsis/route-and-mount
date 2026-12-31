@@ -1,4 +1,5 @@
-import {buildCornerRoute} from './corner-routing.js?v=61';
+import {solveImplicit,solvedControls,endpoint} from './orthogonal.js?v=65';
+import {buildCornerRoute} from './corner-routing.js?v=62';
 const EPS=1e-8;
 const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
 const add=(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s];
@@ -160,7 +161,7 @@ function routeThroughStations(points,stations,options){
 export function routePlan(w,fromXY,toXY,boards,fromSide='front',toSide='front',entry={}){
  const spec=wireSpec(w),nodes=w.points??[],points=[fromXY,...nodes.map(n=>resolveNode(n,boards)),toXY],broken=new Set(w.breaks??[]),segments=[],runs=[],violations=[];
  let side=fromSide,active=null,viaLength=0;
- const flush=()=>{if(!active)return;const fromDirection=active.startIndex===0?entry.fromDirection:undefined,toDirection=active.endIndex===nodes.length+1?entry.toDirection:undefined,grid=entry.grid??12.7;
+ const flush=()=>{if(!active)return;const fromDirection=active.startIndex===0?entry.fromDirection:undefined,toDirection=active.endIndex===nodes.length+1?entry.toDirection:undefined,grid=entry.grid??entry.project?.gridSpacing??12.7;
  const onGrid=p=>p.every(n=>Math.abs(n/grid-Math.round(n/grid))<1e-5),recognize=(list,d)=>{if(!d||Math.hypot(...d)<EPS||list.length<3)return 0;const a=list[0],p=list[1],v=[p[0]-a[0],p[1]-a[1]],l=Math.hypot(...v),dl=Math.hypot(...d);if(l<EPS||Math.abs(v[0]*d[1]-v[1]*d[0])>1e-5*l*dl||v[0]*d[0]+v[1]*d[1]<=0)return 0;if(onGrid(p))return 1;const q=list[2];if(list.length<4||!onGrid(q)||Math.abs(p[0]-q[0])>1e-5&&Math.abs(p[1]-q[1])>1e-5)return 0;return 2;};
  // Recognize saved normal/grid escapes even after editing removes the autorouter
  // marker. They are visible locked controls, never a second generated dogleg.
@@ -175,28 +176,44 @@ export function routePlan(w,fromXY,toXY,boards,fromSide='front',toSide='front',e
   const sign=Math.sign(incoming===undefined?outgoing??1:-incoming);
   return[{index,direction:bank.direction.map(n=>n*sign),clearance:bank.clearance}];
  });
- const routed=routeThroughStations(active.points,stations,{fromDirection,toDirection,grid,lead:entry.lead??spec.centerRadius,minRadius:spec.centerRadius,
-  fromClearance:active.startIndex===0?entry.fromClearance:0,toClearance:active.endIndex===nodes.length+1?entry.toClearance:0,
-  posture:w.posture,intent:entry.intent||nodes.slice(active.startIndex,active.endIndex-1).some(n=>n.explicit||n.implicit&&w.routing==='corners')&&!nodes.some(n=>n.leadMerge),
-  pruneLoops:w.routing!=='orthogonal'&&!nodes.some(n=>n.bundlePoint),preserveCorners:nodes.some(n=>n.bundlePoint||n.leadMerge)});
-
- // Keep the coordinate index for editing and board transforms even when
- // the router, rather than a user, chose the bend.
+ const dynamic=!stations.length&&!w.breaks?.length&&nodes.every(n=>n.explicit)&&fromDirection&&toDirection;
+ let routed;
+ if(dynamic){
+  const pose=(end,position,direction,clearance)=>entry.project&&entry.library&&end?
+   {...endpoint(entry.project,entry.library,end),position,clearance}:{
+    position,direction,clearance,part:{id:end?.part},edgeDistance:0
+   };
+  const start=pose(w.from,fromXY,fromDirection,entry.fromClearance),end=pose(w.to,toXY,toDirection,entry.toClearance);
+  const result=solveImplicit(w,start,end,{...entry,grid,side:active.side});
+  if(result)routed=solvedControls(result,nodes);
+  else{
+   routed=solvedControls({points:active.points,warnings:['No clear path with the required bend radius.']},nodes);
+   routed.blocked=true;
+  }
+ }else{
+  routed=routeThroughStations(active.points,stations,{fromDirection,toDirection,grid,lead:entry.lead??spec.centerRadius,minRadius:spec.centerRadius,
+   fromClearance:active.startIndex===0?entry.fromClearance:0,toClearance:active.endIndex===nodes.length+1?entry.toClearance:0,
+   posture:w.posture,intent:entry.intent||nodes.slice(active.startIndex,active.endIndex-1).some(n=>n.explicit)&&!nodes.some(n=>n.leadMerge),
+   pruneLoops:w.routing!=='orthogonal'&&!nodes.some(n=>n.bundlePoint),preserveCorners:nodes.some(n=>n.bundlePoint||n.leadMerge)});
+ }
  const sourceIndices=routed.sourceIndices.map((i,j)=>j===0?active.startIndex:j===routed.points.length-1?active.endIndex:i===null?null:active.startIndex+i+1);
  const controls=routed.controls.map((c,i)=>{
   const index=sourceIndices[i],offset=index===null?null:index-active.startIndex;
   const from=offset>0&&offset<=fromCount,to=offset!==null&&offset>=active.points.length-1-toCount&&offset<active.points.length-1;
-  const node=nodes[index-1];
-  const implicit=!!node&&!node.explicit&&!node.bundlePoint&&!node.leadMerge&&(node.implicit||w.routing==='orthogonal');
   const control={...c,sourceIndex:index};
-  if(from||to)Object.assign(control,{generated:false,locked:false,kind:from?(offset===1?'escape':'grid-join'):(offset===active.points.length-2?'escape':'grid-join'),endpoint:from?'from':'to'});
-  if(implicit)control.generated=true;
+  if(!dynamic&&(from||to))Object.assign(control,{generated:false,locked:false,kind:from?(offset===1?'escape':'grid-join'):(offset===active.points.length-2?'escape':'grid-join'),endpoint:from?'from':'to'});
   return control;
  });
  const warnings=routed.warnings.filter(m=>!m.includes('unspecified')&&(!m.includes('diagonal')||routed.invalidSegments.some(s=>!(fromCount&&s.index===0)&&!(toCount&&s.index===routed.points.length-2))));
  if(fromCount&&fromDirection?.every(n=>Math.abs(n)>EPS)||toCount&&toDirection?.every(n=>Math.abs(n)>EPS))warnings.push('Rotated connector exits preserve an exact-normal segment before the global X/Y grid.');
- if(w.routing==='orthogonal'&&routed.points.length!==3&&active.points.slice(fromCount+1,active.points.length-toCount-1).some(p=>!onGrid(p)))warnings.push('Existing routed controls are off the selected grid; autoroute again to use grid-aligned escapes.');
- const rounded=roundedRoute(routed.points,spec.centerRadius,{cornerRadii:entry.cornerRadii,side:active.side}),checks=rounded.violations.map(v=>({...v,index:sourceIndices[v.index]??active.startIndex,controlIndex:v.index,point:routed.points[v.index]}));runs.push({...active,...rounded,controlPoints:routed.points.map(p=>[...p]),controls,sourceIndices,routingWarnings:warnings,violations:checks});violations.push(...checks);active=null;};
+ if(!dynamic&&w.routing==='orthogonal'&&routed.points.length!==3&&active.points.slice(fromCount+1,active.points.length-toCount-1).some(p=>!onGrid(p)))warnings.push('Existing routed controls are off the selected grid; autoroute again to use grid-aligned escapes.');
+ const rounded=routed.blocked?{path:'M'+routed.points.map(xy).join(' L'),samples:[],length:0,corners:[],violations:[]}:
+  roundedRoute(routed.points,spec.centerRadius,{cornerRadii:entry.cornerRadii,side:active.side});
+ const checks=rounded.violations.map(v=>({...v,index:sourceIndices[v.index]??active.startIndex,controlIndex:v.index,point:routed.points[v.index]}));
+ runs.push({...active,...rounded,blocked:!!routed.blocked,controlPoints:routed.points.map(p=>[...p]),controls,sourceIndices,routingWarnings:warnings,violations:checks});
+ violations.push(...checks);
+ active=null;
+ };
  for(let i=0;i<points.length-1;i++){
   const isBroken=broken.has(i);segments.push({index:i,from:points[i],to:points[i+1],side,broken:isBroken});
   if(isBroken)flush();
@@ -209,5 +226,5 @@ export function routePlan(w,fromXY,toXY,boards,fromSide='front',toSide='front',e
   }
  }
  flush();
- return{runs,knownLength:runs.reduce((n,r)=>n+r.length,0)+viaLength,unknown:segments.some(s=>s.broken),viaLength,sideMismatch:side!==toSide,segments,spec,violations,hasVias:viaLength>0,lengthBasis:'2D rounded centerline plus board thickness; excludes out-of-plane bends and connector tails'};
+ return{runs,knownLength:runs.reduce((n,r)=>n+r.length,0)+viaLength,unknown:runs.some(r=>r.blocked)||segments.some(s=>s.broken),viaLength,sideMismatch:side!==toSide,segments,spec,violations,hasVias:viaLength>0,lengthBasis:'2D rounded centerline plus board thickness; excludes out-of-plane bends and connector tails'};
 }

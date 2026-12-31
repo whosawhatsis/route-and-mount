@@ -1,4 +1,4 @@
-import {transform} from './geometry.js?v=62';
+import {transform} from './geometry.js?v=63';
 import {findWireBundles} from './wire-bundles.js?v=25';
 import {createConnectorBank,createTrunk,bankDefinition,powerpole,canUsePowerpole} from './harness.js?v=51';
 
@@ -251,14 +251,27 @@ export function addInlineConnector(source,{boardId,side,point,direction,wireIds,
   a.bank.mated=false;b.bank.mated=false;
   placeBank(a,project.boards.find(x=>x.id===a.board),path[0],face(path[1].map((n,i)=>n-path[0][i])),true);
   placeBank(b,project.boards.find(x=>x.id===b.board),path.at(-1),face(path.at(-2).map((n,i)=>n-path.at(-1)[i])),true);
-  const result=createTrunk(project,{name:a.bank.connectionType==='zip-tie'||b.bank.connectionType==='zip-tie'?'Wire bundle':'Inline trunk',fromBank:a.id,toBank:b.id,wireIds:logical,points:path.slice(1,-1).map(node)});
+  // The shared span may contain derived elbows. Only transfer actual
+  // constraints to the trunk and its two breakouts.
+  const saved=wires.flatMap(w=>w.points.filter(n=>!n.bundlePoint&&!n.leadMerge));
+  const constraints=(points,nodes=saved)=>points.flatMap(p=>{
+   const pin=nodes.find(n=>close([n.x,n.y],p));
+   return pin?[structuredClone(pin)]:[];
+  });
+  const result=createTrunk(project,{name:a.bank.connectionType==='zip-tie'||b.bank.connectionType==='zip-tie'?'Wire bundle':'Inline trunk',fromBank:a.id,toBank:b.id,wireIds:logical,points:constraints(path.slice(1,-1))});
   result.trunk.inlineOriginalPoints=structuredClone(result.trunk.points);
   for(let i=0;i<wires.length;i++){
    const wire=result.project.wires.find(w=>w.id===wires[i].id),span=spans[i];
    const fromBank=span.reversed?bank:peer,toBank=span.reversed?peer:bank;
    const fromCut=span.reversed?point:origin,toCut=span.reversed?origin:point;
-   wire.harness.fromPoints=alignBreakout(span.before,fromBank,project.boards.find(b=>b.id===fromBank.board),wire.harness.slot,fromCut,true);
-   wire.harness.toPoints=alignBreakout(span.after,toBank,project.boards.find(b=>b.id===toBank.board),wire.harness.slot,toCut,false);
+   if(wire.points.every(n=>n.explicit||n.bundlePoint)){
+    const pins=wire.points.filter(n=>n.explicit);
+    wire.harness.fromPoints=constraints(span.before,pins);
+    wire.harness.toPoints=constraints(span.after,pins);
+   }else{
+    wire.harness.fromPoints=alignBreakout(span.before,fromBank,project.boards.find(b=>b.id===fromBank.board),wire.harness.slot,fromCut,true);
+    wire.harness.toPoints=alignBreakout(span.after,toBank,project.boards.find(b=>b.id===toBank.board),wire.harness.slot,toCut,false);
+   }
    if(a.board===b.board&&span.reversed!==reverse)wire.harness.inlineReversed=true;
   }
   return{...result,bank};

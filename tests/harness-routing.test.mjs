@@ -33,8 +33,9 @@ test('reversed logical circuits use the bank on the matching endpoint board',()=
 test('autorouting routes both local breakouts without bypassing banks or rewriting saved direct route',()=>{
  const p=fixture(),copy=structuredClone(p),result=autorouteProject(p,library,{clearance:1});
  assert.deepEqual(p,copy);assert.deepEqual(result.report.routed,['w']);assert.equal(result.report.failed.length,0);
- const w=result.project.wires[0];assert.deepEqual(w.points,copy.wires[0].points);assert.ok(w.harness.fromPoints.length);assert.ok(w.harness.toPoints.length);
- assert.ok(w.harness.fromPoints.every(n=>n.x<=300));assert.ok(w.harness.toPoints.every(n=>n.x>=500));
+ const w=result.project.wires[0];assert.deepEqual(w.points,copy.wires[0].points);assert.deepEqual(w.harness.fromPoints,[]);assert.deepEqual(w.harness.toPoints,[]);
+ const [a,b]=harnessRoutePlan(result.project,w,library).runs;
+ assert.ok(a.controlPoints.every(([x])=>x<=300));assert.ok(b.controlPoints.every(([x])=>x>=500));
  assert.equal(w.harness.fromRouting,'orthogonal');assert.equal(w.harness.toRouting,'orthogonal');
  assert.equal(harnessRoutePlan(result.project,w,library).unknown,true);
 });

@@ -1,7 +1,7 @@
-import {validateSource} from './cad-source.js?v=7';
+import {validateSource} from './cad-source.js?v=8';
 import {applyBatteryFeed,batteryEndpointError} from './battery-feeds.js?v=3';
 import {rawDefinition} from './custom-parts.js?v=12';
-import {validateExternalConnections} from './board-duplication.js?v=35';
+import {validateExternalConnections} from './board-duplication.js?v=36';
 import {validateCANSettings} from './can-devices.js?v=16';
 import {bankDefinition,validateHarnesses} from './harness.js?v=51';
 import {connectionClasses,portsCompatible} from './connections.js?v=55';
@@ -66,6 +66,7 @@ function validFabrication(settings){
 export function validateProject(data,library){
  const fail=()=>{throw Error('Invalid project file. Current layout has been preserved.');};
  if(!data||![1,2].includes(data.version)||!Array.isArray(data.boards)||!Array.isArray(data.parts)||!Array.isArray(data.wires)||!data.boards.length||data.boards.length>100||data.parts.length>1000||data.wires.length>3000)fail();
+ if(data.gridSpacing!==undefined&&(!Number.isFinite(data.gridSpacing)||data.gridSpacing<=0||data.gridSpacing>20000))fail();
  const ids=new Set(),id=o=>{if(typeof o.id!=='string'||ids.has(o.id))fail();ids.add(o.id);};const num=n=>{if(!Number.isFinite(n)||Math.abs(n)>1e6)fail();};const point=p=>{if(!Array.isArray(p)||p.length!==2)fail();p.forEach(num);};
  const name=n=>{if(typeof n!=='string'||n.length>120)fail();};
  data.boards.forEach(b=>{id(b);name(b.name);num(b.x);num(b.y);if(b.thickness!==undefined){num(b.thickness);if(b.thickness<=0||b.thickness>100)fail();}if(!['rectangle','cad'].includes(b.shape))fail();if(b.cadSource!==undefined&&!validateSource(b.cadSource))fail();if(b.fabrication!==undefined&&!validFabrication(b.fabrication))fail();if(!Array.isArray(b.holes))fail();groupContours([b.outline,...b.holes]);if(b.shape==='rectangle'&&(!Number.isFinite(b.width)||!Number.isFinite(b.height)||b.width<=0||b.height<=0))fail();});
@@ -79,14 +80,28 @@ export function validateProject(data,library){
  for(const b of data.boards)b.thickness??=3.2;for(const p of data.parts)p.side??='front';for(const w of data.wires)w.breaks??=[];
  for(const w of data.wires){const error=batteryEndpointError(data,w.from,w.to,{allowLegacyBreaker:true});if(error)throw Error(error);applyBatteryFeed(data,w);}
  validateHarnesses(data,library);
- // Older autoroutes saved coordinates without distinguishing guides from pins.
+ // Migrate cached autorouter bends without losing physical stations or
+ // changing the endpoints of a schematic length break.
+ const discardGuides=(points,breaks,routing)=>{
+  if(!points?.length)return;
+  for(let i=points.length-1;i>=0;i--){
+   const n=points[i];
+   if(n.type!=='waypoint'||n.explicit||n.bundlePoint||n.leadMerge||n.locked||breaks?.includes(i)||breaks?.includes(i+1))continue;
+   if(!n.implicit&&routing!=='orthogonal')continue;
+   points.splice(i,1);
+   breaks?.forEach((index,j)=>{if(index>i)breaks[j]--;});
+  }
+ };
  for(const w of data.wires){
-  for(const [routing,points] of [[w.routing,w.points],[w.bankBreakout?.routing,w.bankBreakout?.points],
-   [w.harness?.fromRouting,w.harness?.fromPoints],[w.harness?.toRouting,w.harness?.toPoints]]){
-   if(routing!=='orthogonal')continue;
-   for(const n of points||[])if(n.type==='waypoint'&&!n.explicit&&!n.bundlePoint&&!n.leadMerge)n.implicit=true;
+  discardGuides(w.points,w.breaks,w.routing);
+  const b=w.bankBreakout;
+  if(b)discardGuides(b.points,b.breaks,b.routing);
+  if(w.harness)for(const section of ['from','to']){
+   const h=w.harness;
+   discardGuides(h[section+'Points'],h[section+'Breaks'],h[section+'Routing']);
   }
  }
+ for(const t of data.trunks||[])discardGuides(t.points,t.breaks,t.routing);
  const paired=new Set((data.trunks||[]).flatMap(t=>[t.fromBank,t.toBank]));
  for(const part of data.parts){
   const bank=part.bank;

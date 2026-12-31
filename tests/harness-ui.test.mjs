@@ -62,3 +62,16 @@ test('mixed trunks render alternating CAN twists and keep the physical contact a
  p.wires.find(w=>w.kind==='can').construction='pair';
  assert.doesNotMatch(renderTrunkSVG(p,t,null),/twist-crossing/);
 });
+
+test('a trunk derives its bends again after a bank moves and after a JSON round trip',()=>{
+ const p=fixture(),t=p.trunks[0],bank=p.parts.find(part=>part.id==='bb');
+ bank.y+=80;
+ const before=trunkRoute(p,t,{grid:10});
+ assert.equal(before.controls.length,4);
+ assert.ok(before.controls.every(c=>c.generated));
+ assert.deepEqual(before.violations,[]);
+ assert.deepEqual(trunkRoute(JSON.parse(JSON.stringify(p)),'t',{grid:10}).controlPoints,before.controlPoints);
+ bank.y-=80;
+ assert.equal(trunkRoute(p,t,{grid:10}).controls.length,2);
+ assert.deepEqual(t.points,[]);
+});

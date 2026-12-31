@@ -1,6 +1,6 @@
-import {laserCuts} from './laser-cut.js?v=6';
-import {bounds,contains,pointSegment} from './geometry.js?v=62';
-import {drillHoles,writeBoardDxf,drillLayers} from './mounting.js?v=9';
+import {laserCuts} from './laser-cut.js?v=7';
+import {bounds,contains,pointSegment} from './geometry.js?v=63';
+import {drillHoles,writeBoardDxf,drillLayers} from './mounting.js?v=10';
 
 const edges=poly=>poly.map((p,i)=>[p,poly[(i+1)%poly.length]]);
 const near=(p,segments,r)=>segments.some(([a,b])=>pointSegment(p,a,b)<r);

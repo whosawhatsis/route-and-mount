@@ -215,7 +215,8 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  assert.equal(feeds[0].id,originalFeed.id);
  assert.equal(feeds[0].from.port,'ch3');
  assert.equal(feeds[0].breakerAmps,10);
- assert.ok(feeds[0].points.length);
+ assert.deepEqual(feeds[0].points,[]);
+ assert.equal(feeds[0].routing,'orthogonal');
 
  // Three CAN pairs join and leave a shared grid run at staggered points.
  const stack=[{op:'update_board',id:source.board,height:800}];
@@ -288,12 +289,12 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  // A plain click on a bank port still starts trunk routing.
  clickPort(oldBank.id,'trunk');
  for(const fn of get('#canvas').listeners.pointerup||[])fn();
- assert.match(get('#status').textContent,/route trunk corners/);
+ assert.match(get('#status').textContent,/route the trunk/);
  dragBankPort(oldBank.id,20,0,true);
  const afterActiveDrag=await window.FIRSTWiring.execute('wiring_get_project');
  assert.notEqual((afterActiveDrag.project||afterActiveDrag).parts.find(p=>p.id===oldBank.id).x,
   movedBankProject.parts.find(p=>p.id===oldBank.id).x);
- assert.match(get('#status').textContent,/route trunk corners/);
+ assert.match(get('#status').textContent,/route the trunk/);
 
  for(const fn of get('document').listeners.keydown||[])fn({key:'Escape',target:new Element(),preventDefault(){}});
 
@@ -381,8 +382,9 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  ]});
  const detour=await routePair();
  assert.equal(detour.routing,'orthogonal');
- assert.ok(detour.points.length>0);
- const path=[[990,300],...detour.points.map(p=>[p.x,p.y]),[1270,300]];
+ assert.deepEqual(detour.points,[]);
+ const path=[[990,300],...routeHandles().map(h=>[h.x,h.y]),[1270,300]];
+ assert.ok(path.length>2);
  for(const [i,b] of path.slice(1).entries()){
   const a=path[i],vertical=Math.abs(a[0]-b[0])<1e-6;
   assert.ok(vertical||Math.abs(a[1]-b[1])<1e-6);
@@ -394,12 +396,11 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
 
  const canvas=get('#canvas'),blank=new Element();
  const send=(type,target,x,y)=>{for(const fn of canvas.listeners[type]||[])fn({...event,target,clientX:x,clientY:y});};
- assert.ok(detour.points.every(n=>n.implicit&&!n.explicit));
  selectWire.dataset.chooseWire=detour.id;
  {
   for(const fn of get('document').listeners.click||[])await fn({target:selectWire});
   const handles=routeHandles();
-  assert.equal(handles.length,detour.points.length);
+  assert.equal(handles.length,path.length-2);
   assert.equal(canvas.innerHTML.split('Implicit bend · drag to pin').length-1,handles.length);
   const bend=handles[1],target=new Element();
   target.dataset=bend;
@@ -409,8 +410,19 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
   const edited=await window.FIRSTWiring.execute('wiring_get_project');
   const points=(edited.project||edited).wires.find(w=>w.id===detour.id).points;
   assert.equal(points.filter(p=>p.explicit).length,1);
-  assert.ok(points.every(p=>!!p.explicit!==!!p.implicit));
+  assert.equal(points.length,1);
   assert.equal(canvas.innerHTML.split('Explicit point · drag to move').length-1,1);
+  const pin=routeHandles().find(h=>h.handle==='0');
+  assert.ok(pin);
+  target.dataset=pin;
+  send('pointerdown',target,pin.x,pin.y);
+  send('pointermove',target,pin.x-10,pin.y-20);
+  send('pointerup',target,pin.x-10,pin.y-20);
+  const moved=(await liveProject()).wires.find(w=>w.id===detour.id);
+  assert.equal(moved.points.length,1);
+  assert.ok(moved.points[0].explicit);
+  assert.notDeepEqual(moved.points,points);
+  pressKey('z',{metaKey:true});
   for(const fn of get('document').listeners.keydown||[])fn({key:'z',metaKey:true,target:new Element(),preventDefault(){}});
  }
  // Clicking through a detour during initial placement creates guides only.
@@ -422,8 +434,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const drawn=await window.FIRSTWiring.execute('wiring_get_project');
  const manual=(drawn.project||drawn).wires.find(w=>w.from.part==='route-check-a'&&w.to.part==='route-check-b');
  assert.ok(manual, get('#toast').textContent);
- assert.equal(manual.points.length,2);
- assert.ok(manual.points.every(n=>n.implicit&&!n.explicit));
+ assert.deepEqual(manual.points,[]);
  assert.doesNotMatch(canvas.innerHTML,/Explicit point · drag to move/);
  assert.match(canvas.innerHTML,/Implicit bend · drag to pin/);
  const originalView=canvas.getAttribute('viewBox');
@@ -699,7 +710,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const bankStart=matingPose(atStart,'lower-start').xy;
  send('pointerdown',sourcePort,...bankStart);
  send('pointerup',sourcePort,...bankStart);
- assert.match(get('#status').textContent,/route trunk corners/);
+ assert.match(get('#status').textContent,/route the trunk/);
  const coveredPort=new Element();coveredPort.dataset={part:'upper-start',port:'trunk'};
  send('pointerdown',coveredPort,2570,705);
  send('pointerdown',coveredPort,2650,780);
@@ -708,7 +719,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  send('pointerdown',topTrunk,...mate);
  const afterReroute=(await window.FIRSTWiring.execute('wiring_get_project')).project;
  assert.match(get('#status').textContent,/Trunk route updated/);
- assert.ok(afterReroute.trunks.find(t=>t.id==='lower-trunk').points.some(p=>p.y===780));
+ assert.deepEqual(afterReroute.trunks.find(t=>t.id==='lower-trunk').points,[]);
  assert.deepEqual(afterReroute.trunks.find(t=>t.id==='upper-trunk'),beforeReroute.trunks.find(t=>t.id==='upper-trunk'));
  assert.match(get('#inspector').innerHTML,/data-route-trunk-from="lower-start"/);
  assert.match(get('#inspector').innerHTML,/data-route-trunk-from="lower-end"/);
@@ -744,7 +755,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
   canvas.innerHTML.lastIndexOf('data-trunk-label="lower-trunk"'));
  send('pointerdown',label,...coveredStart);
  send('pointerup',label,...coveredStart);
- assert.match(get('#status').textContent,/route trunk corners/);
+ assert.match(get('#status').textContent,/route the trunk/);
  assert.match(get('#inspector').innerHTML,/data-finish-trunk-at="lower-end"/);
  assert.match(canvas.innerHTML,/class="port valid-target [^"]*" data-port="trunk" data-part="lower-end"/);
  send('pointerdown',topTrunk,2590,750);
@@ -752,7 +763,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  for(const fn of get('document').listeners.click||[])await fn({target:finish});
  const coveredDone=(await window.FIRSTWiring.execute('wiring_get_project')).project;
  assert.match(get('#status').textContent,/Trunk route updated/);
- assert.notDeepEqual(coveredDone.trunks.find(t=>t.id===lower.id).points,movedTrunk.points);
+ assert.deepEqual(coveredDone.trunks.find(t=>t.id===lower.id).points,[]);
 
 
  // Layout Check resolves diagnostics against the current device and port
@@ -909,13 +920,14 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
   const [,midRun,midSegment,midpoint,x,y]=match,middle=new Element();
   middle.dataset={midRun,midSegment,midpoint,x,y};
   send('pointerdown',middle,+x,+y);
-  send('pointermove',middle,+x+20,+y-20);
-  send('pointerup',middle,+x+20,+y-20);
+  // Move into the clear corridor to the left of the Pigeon housing.
+  send('pointermove',middle,+x-20,+y-7);
+  send('pointerup',middle,+x-20,+y-7);
   const edited=(await read()).wires.find(w=>w.id===candidate.id);
   assert.notDeepEqual(edited.points,candidate.points,'midpoint drag commits a changed route');
-  assert.ok(edited.points.length>=2,'midpoint adds editable bends');
+  assert.equal(edited.points.length,candidate.points.length+1,'midpoint adds one explicit point');
   const after=[...canvas.innerHTML.matchAll(/data-mid-run="(\d+)" data-mid-segment="(\d+)" data-midpoint="(\d+)" data-x="([^"]+)" data-y="([^"]+)"/g)][0];
-  assert.ok(after);
+  assert.ok(after,JSON.stringify({edited,midpoint:[x,y],candidate}));
   const clickTarget=new Element();
   clickTarget.dataset={midRun:after[1],midSegment:after[2],midpoint:after[3],x:after[4],y:after[5]};
   send('pointerdown',clickTarget,+after[4],+after[5]);

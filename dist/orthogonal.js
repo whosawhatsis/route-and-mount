@@ -1,11 +1,11 @@
 import {batteryFeed} from './battery-feeds.js?v=3';
-import {eraseRouteLoops} from './route-loops.js?v=1';
-import {directConnectorCorner,directConnectorStraight,endpointEscape} from './corner-routing.js?v=61';
+import {eraseRouteLoops,routeIntersection} from './route-loops.js?v=1';
+import {buildCornerRoute,directConnectorCorner,directConnectorStraight,endpointEscape} from './corner-routing.js?v=62';
 import {rawDefinition} from './custom-parts.js?v=12';
 import {bankDefinition} from './harness.js?v=49';
-import {harnessWirePieces} from './harness-routing.js?v=62';
-import {bounds,contains,rectangle,transform} from './geometry.js?v=62';
-import {resolveNode,routePlan,roundedRoute,wireSpec} from './routing.js?v=62';
+import {harnessWirePieces} from './harness-routing.js?v=63';
+import {bounds,contains,rectangle,transform} from './geometry.js?v=63';
+import {resolveNode,routePlan,roundedRoute,wireSpec} from './routing.js?v=63';
 const EPS=1e-7;
 const equal=(a,b)=>Math.abs(a[0]-b[0])<EPS&&Math.abs(a[1]-b[1])<EPS;
 const norm=d=>{const l=Math.hypot(...(d||[0,0]));return l>EPS?d.map(n=>Math.abs(n/l)<EPS?0:n/l):[0,0];};
@@ -64,7 +64,7 @@ function routeLeg(start,end,obstacles,options={}){
  for(const o of obstacles){xs.push(o.minX,o.maxX);ys.push(o.minY,o.maxY);all.push([o.minX,o.minY],[o.maxX,o.maxY]);}
  for(const c of corridors){if(Array.isArray(c)&&c.length>=2){xs.push(c[0][0],c.at(-1)[0]);ys.push(c[0][1],c.at(-1)[1]);}}
  const outer=bounds(all);xs.push(outer.minX-margin,outer.maxX+margin);ys.push(outer.minY-margin,outer.maxY+margin);
- const unique=a=>[...new Set(a.flatMap(n=>options.grid?[Math.floor((n+EPS)/options.grid)*options.grid,Math.ceil((n-EPS)/options.grid)*options.grid]:[n]).map(n=>+n.toFixed(6)))].sort((a,b)=>a-b),X=unique(xs),Y=unique(ys),W=X.length;
+ const unique=a=>[...new Set(a.flatMap(n=>options.grid?[Math.floor((n+EPS)/options.grid)*options.grid,Math.ceil((n-EPS)/options.grid)*options.grid]:[n]).concat(start,end).map(n=>+n.toFixed(6)))].sort((a,b)=>a-b),X=unique(xs),Y=unique(ys),W=X.length;
  if(X.length*Y.length>50000)throw Error('Routing grid is too large. Route a smaller selection.');
  const sx=X.indexOf(+start[0].toFixed(6)),sy=Y.indexOf(+start[1].toFixed(6)),ex=X.indexOf(+end[0].toFixed(6)),ey=Y.indexOf(+end[1].toFixed(6)),startNode=sy*W+sx,endNode=ey*W+ex;
  const valid=new Map(),point=id=>[X[id%W],Y[Math.floor(id/W)]],isValid=id=>{if(valid.has(id))return valid.get(id);const p=point(id),v=!obstacles.some(o=>inside(p,o))&&(!options.allowedPoint||options.allowedPoint(p));valid.set(id,v);return v;};
@@ -142,7 +142,7 @@ function autorouteHarnesses(input,library,options){
  return{project,report};
 }
 function gridEscape(end,target,grid,radius,padding,signOverride,extra=0,relaxed=false){
- const out=endpointEscape(end.position,end.direction,grid,{lead:Math.max(Math.max(end.edgeDistance,0)+padding,radius+5)+extra,minRadius:radius}),points=out.points.map(p=>[...p]);
+ const out=endpointEscape(end.position,end.direction,grid,{lead:Math.max(Math.max(end.edgeDistance,0)+padding,radius+5,radius+(end.clearance||0))+extra,minRadius:radius}),points=out.points.map(p=>[...p]);
  if(points.length===2&&!points[1].every(n=>Math.abs(n/grid-Math.round(n/grid))<1e-6))points.push([...points[1]]);
  if(points.length>2){const escape=points[1],axis=Math.abs(escape[0]/grid-Math.round(escape[0]/grid))<1e-6?1:0,sign=signOverride||Math.sign(target.position[axis]-escape[axis])||1,join=[...escape],distance=relaxed?grid:Math.max(2*radius+.01,grid);join[axis]=sign>0?Math.ceil((escape[axis]+distance)/grid)*grid:Math.floor((escape[axis]-distance)/grid)*grid;points[2]=join;}
  const previous=points.at(-2),join=points.at(-1),direction=norm([join[0]-previous[0],join[1]-previous[1]]);return{points,join,direction,travel:Math.hypot(join[0]-previous[0],join[1]-previous[1]),warnings:out.warnings};
@@ -162,11 +162,13 @@ function routedGridCandidate(a,b,obstacles,settings){
   const core=routeLeg(from.join,to.join,expanded,{...settings,minRadius:relaxed?0:radius,startDirection:from.direction,endDirection:to.direction,fromTravel:from.travel,toTravel:to.travel});if(!core)continue;
   const points=compact([...from.points,...core.slice(1),...to.points.slice(0,-1).reverse()],[from.points[1],to.points[1]]);
   const rounded=roundedRoute(points,radius);if(rounded.violations.length){last='Insufficient room for minimum-radius connector/grid adapters.';continue;}
-  return{points,blocked:false,warnings:[...new Set([...from.warnings,...to.warnings])]};
+  const warnings=[...new Set([...from.warnings,...to.warnings])];
+  if(settings.accept&&!settings.accept(points,warnings))continue;
+  return{points,blocked:false,warnings};
  }
  return{points:[],blocked:true,warnings:[last+(blockers.size?' Blocking footprints: '+[...blockers].join(', ')+'.':'')]};
 }
-function routingObstacles(project,library,side){
+export function routingObstacles(project,library,side){
  const parts=project.parts.filter(p=>(p.side||'front')===side).map(p=>{
   const board=project.boards.find(v=>v.id===p.board),d=placedDefinition(p,library);
   const outline=d.outline.map(q=>transform(q,board.x+p.x,board.y+p.y,p.angle));
@@ -201,36 +203,169 @@ export function handRouteConflict(project,library,wire,grid){
 }
 
 // Try the clear routes with the fewest bends before building the routing graph.
-function simpleRoutes(a,b,obstacles,grid,radius,padding){
+function simpleRoutes(a,b,obstacles,grid,radius,padding,peers){
  const {position:from,direction:f}=a,{position:to,direction:t}=b;
  if(directConnectorStraight(from,to,f,t))return[[from,to]];
  const corner=directConnectorCorner(from,to,f,t,radius);
- if(corner)return[[from,corner,to]];
+ if(corner&&[a,b].every(e=>Math.hypot(e.position[0]-corner[0],e.position[1]-corner[1])>=radius+(e.clearance||0)-EPS))return[[from,corner,to]];
  const axis=Math.abs(f[1])<EPS?0:Math.abs(f[0])<EPS?1:-1;
  if(axis<0||Math.abs(t[axis])<1-EPS||Math.abs(from[1-axis]-to[1-axis])<EPS)return[];
  let low=-Infinity,high=Infinity;
  for(const endpoint of [a,b]){
   const sign=Math.sign(endpoint.direction[axis]);
-  const limit=endpoint.position[axis]+sign*Math.max(radius+5,endpoint.edgeDistance+padding);
+  const limit=endpoint.position[axis]+sign*Math.max(radius+5,endpoint.edgeDistance+padding,radius+(endpoint.clearance||0));
   if(sign>0)low=Math.max(low,limit);
   else high=Math.min(high,limit);
  }
- if(low>high+EPS)return[];
+ if(low>high+EPS){
+  const mid=(from[axis]+to[axis])/2;
+  if([a,b].some(e=>Math.abs(mid-e.position[axis])<radius+(e.clearance||0)-EPS))return[];
+  low=high=mid;
+ }
  const min=axis?'minY':'minX',max=axis?'maxY':'maxX';
  const midpoint=(from[axis]+to[axis])/2;
  const values=[low,high,midpoint,...obstacles.flatMap(o=>[o[min],o[max]])];
+ for(const segment of peers)for(const p of segment)values.push(p[axis]-grid,p[axis]+grid);
  const gridLines=new Set(values.filter(Number.isFinite).flatMap(n=>[Math.floor(n/grid+EPS)*grid,Math.ceil(n/grid-EPS)*grid]));
  const candidates=[...gridLines].filter(n=>n>=low-EPS&&n<=high+EPS);
+ if(!candidates.length&&Number.isFinite(low)&&Number.isFinite(high))candidates.push((low+high)/2);
  // Facing leads have equal total length anywhere between the ports.
  // Break that tie by choosing the grid line closest to their midpoint.
  const length=n=>Math.abs(n-from[axis])+Math.abs(n-to[axis]);
  candidates.sort((x,y)=>length(x)-length(y)||Math.abs(x-midpoint)-Math.abs(y-midpoint)||x-y);
  return candidates.map(n=>[from,from.map((v,i)=>i===axis?n:v),to.map((v,i)=>i===axis?n:v),to]);
 }
+// A manually placed run has priority over a free route. Solve its geometry
+// independently so draw order, pointer history and cache order cannot affect it.
+function pinnedRuns(project,library,w,side,grid,boxes){
+ const occupied=[];
+ for(const peer of project.wires){
+  if(peer.id===w.id||peer.harness||peer.bankBreakout||peer.breaks?.length||
+   !peer.points?.some(n=>n.explicit)||!peer.points.every(n=>n.explicit)||!peer.from.port||!peer.to.port)continue;
+  const a=endpoint(project,library,peer.from),b=endpoint(project,library,peer.to);
+  if((a.part.side||'front')!==side||(b.part.side||'front')!==side)continue;
+  const path=solveImplicit(peer,a,b,{project,library,grid,side,obstacles:boxes,ignorePeers:true});
+  if(!path)continue;
+  for(let i=1;i<path.points.length;i++)occupied.push([path.points[i-1],path.points[i]]);
+ }
+ return occupied;
+}
+
+// Only the endpoint poses and deliberate points constrain the result. The
+// same search is used for preview, reopening, and the Autoroute command.
+export function solveImplicit(w,start,end,{project,library,side='front',grid=12.7,clearance=2,trunk=false,obstacles,cornerRadii,ignorePeers=false}={}){
+ const spec=trunk?w.spec:wireSpec(w),radius=spec.centerRadius;
+ const halfWidth=trunk?spec.diameter/2:(spec.od*spec.count+spec.gap*(spec.count-1))/2;
+ const padding=clearance+halfWidth+radius*.3;
+ const boxes=obstacles??(project&&library?routingObstacles(project,library,side):[]);
+ const expanded=boxes.map(o=>box(o,padding)),physical=boxes.map(o=>box(o,clearance+halfWidth));
+ const sameBoard=!trunk&&start.board&&start.board.id===end.board?.id;
+ const onBoard=p=>contains([p[0]-start.board.x,p[1]-start.board.y],start.board.outline);
+ const allowed=sameBoard&&!(project&&batteryFeed(project,w))&&onBoard(start.position)&&onBoard(end.position)
+  ?p=>onBoard(p)&&!(start.board.holes||[]).some(h=>contains([p[0]-start.board.x,p[1]-start.board.y],h)):null;
+ const pins=(w.points||[]).filter(n=>n.explicit).map(n=>[n.x,n.y]);
+ const peers=project&&library&&!ignorePeers?pinnedRuns(project,library,w,side,grid,boxes):[];
+ const key=JSON.stringify([peers,side,!!allowed,start.position,end.position,start.direction,end.direction,start.part.id,end.part.id,
+  start.clearance,end.clearance,start.edgeDistance,end.edgeDistance,grid,clearance,radius,halfWidth,trunk,pins,w.posture,
+  boxes,sameBoard?start.board:null,cornerRadii&&[...cornerRadii]]);
+ if(implicitCache.has(key))return implicitCache.get(key);
+ if(pins.some(p=>physical.some(o=>inside(p,o))))return null;
+ const exits=(e,toward)=>e.port?endpointExits(e,toward):[e];
+ let best=null;
+ for(const from of exits(start,pins[0]||end.position))for(const to of exits(end,pins.at(-1)||start.position)){
+  const a={...start,...from},b={...end,...to};
+  const crossings=points=>{
+   let count=0;
+   for(let i=1;i<points.length;i++)for(const [p,q] of peers){
+    const u=points[i-1],v=points[i];
+    // Coincident parallel runs are intentional bundle candidates.
+    if(Math.abs((v[0]-u[0])*(q[1]-p[1])-(v[1]-u[1])*(q[0]-p[0]))<EPS)continue;
+    const hit=routeIntersection(u,v,p,q);
+    if(hit&&!equal(hit,a.position)&&!equal(hit,b.position))count++;
+   }
+   return count;
+  };
+  const accept=(points,warnings=[])=>{
+   const curve=roundedRoute(points,radius,{cornerRadii,side});
+   if(curve.violations.length||eraseRouteLoops(points.map(point=>({point}))).cuts)return false;
+   if(allowed&&curve.samples.some(p=>!allowed(p)))return false;
+   for(const o of physical){
+    let first=0,last=curve.samples.length-1;
+    if(o.id===a.part.id)while(first<last&&inside(curve.samples[first],o))first++;
+    if(o.id===b.part.id)while(last>first&&inside(curve.samples[last],o))last--;
+    const span=curve.samples.slice(first,last+1);
+    if(span.some(p=>inside(p,o))||span.slice(1).some((p,i)=>collides(span[i],p,[o])))return false;
+   }
+   const hits=crossings(points);
+   if(!best||curve.corners.length<best.bends||curve.corners.length===best.bends&&
+    (hits<best.hits||hits===best.hits&&curve.length<best.length-EPS))
+    best={points,warnings,bends:curve.corners.length,length:curve.length,hits};
+   return true;
+  };
+  const simple=pins.length?[]:simpleRoutes(a,b,expanded,grid,radius,padding,peers);
+  let clear=false;
+  for(const points of simple){
+   if(!points.slice(1).every((p,i)=>!collides(points[i],p,expanded,
+    [...(i===0?[a.part.id]:[]),...(i===points.length-2?[b.part.id]:[])])))continue;
+   if(accept(points)){clear=true;if(!best.hits)break;}
+  }
+  if(clear)continue;
+  const quality=points=>{
+   const curve=roundedRoute(points,radius,{cornerRadii,side});
+   const blocked=curve.samples.some(p=>physical.some(o=>o.id!==a.part.id&&o.id!==b.part.id&&inside(p,o)));
+   return (curve.violations.length||blocked?1e8:0)+curve.corners.length*1000+crossings(points)*100+curve.length;
+  };
+  const options={intent:true,grid,minRadius:radius,quality,fromDirection:a.direction,toDirection:b.direction,
+   fromClearance:a.clearance,toClearance:b.clearance,posture:w.posture};
+  if(pins.length){
+   for(const score of [quality,undefined]){
+    const route=buildCornerRoute(a.position,b.position,pins,{...options,quality:score});
+    if(pins.every(pin=>route.points.some(p=>equal(p,pin))))accept(route.points,route.warnings);
+   }
+   if(best)continue;
+  }
+  // A blocked span can take a detour without pinning the detour's bends.
+  for(const relaxed of [false,true]){
+   const settings={grid,clearance:padding,minRadius:radius,relaxed,bendPenalty:1000,allowedPoint:allowed};
+   if(pins.length){
+    const from=gridEscape(a,b,grid,radius,padding,0,0,relaxed),to=gridEscape(b,a,grid,radius,padding,0,0,relaxed);
+    const targets=[from.join,...pins,to.join],points=[...from.points];
+    for(let i=1;i<targets.length;i++){
+     const leg=routeLeg(targets[i-1],targets[i],expanded,{...settings,minRadius:relaxed?0:radius,
+      startDirection:i===1?from.direction:null,endDirection:i===targets.length-1?to.direction:null,
+      fromTravel:from.travel,toTravel:to.travel});
+     if(!leg)break;
+     points.push(...leg.slice(1));
+     if(i===targets.length-1&&accept(compact([...points,...to.points.slice(0,-1).reverse()],pins)))break;
+    }
+    if(best)break;
+   }else{
+    const result=routedGridCandidate(a,b,boxes,{...settings,accept});
+    if(!result.blocked)break;
+   }
+  }
+ }
+ if(implicitCache.size>=256)implicitCache.delete(implicitCache.keys().next().value);
+ implicitCache.set(key,best);
+ return best;
+}
+const implicitCache=new Map();
+
+export function solvedControls(result,nodes){
+ const {points,warnings}=result;
+ const controls=points.map((point,i)=>{
+  const endpoint=i===0?'from':i===points.length-1?'to':undefined;
+  const index=endpoint?-1:nodes.findIndex(n=>equal([n.x,n.y],point));
+  return {point,endpoint,kind:endpoint?'endpoint':index<0?'elbow':'corner',
+   sourceIndex:index<0?null:index,generated:index<0,locked:!!endpoint};
+ });
+ return{points,controls,controlPoints:points,sourceIndices:controls.map(c=>c.sourceIndex),warnings,invalidSegments:[]};
+}
+
 export function autorouteProject(input,library,options={}){
  if(!options._breakoutsExpanded&&input.wires.some(w=>w.harness))return autorouteHarnesses(input,library,options);
- const project=structuredClone(input),report={routed:[],failed:[],assigned:[],warnings:[]},wanted=options.wireIds?new Set(options.wireIds):null,clearance=options.clearance??5;
- const occupied=[];
+ const project=structuredClone(input),report={routed:[],failed:[],assigned:[],warnings:[]},wanted=options.wireIds?new Set(options.wireIds):null,clearance=options.clearance??2;
+
  for(const w of project.wires){
   if(wanted&&!wanted.has(w.id))continue;
   delete w.routeFailed;delete w.routeDiagnostic;const failRoute=reason=>{w.routeFailed=true;w.routeDiagnostic=reason;report.failed.push({id:w.id,reason});};
@@ -240,54 +375,12 @@ export function autorouteProject(input,library,options={}){
    if(w.points?.some(n=>n.type==='via')||w.breaks?.length){failRoute('Preserved existing pass-throughs or schematic length breaks; hand-route these layer transitions.');continue;}
    const start=endpoint(project,library,w.from),end=endpoint(project,library,w.to),side=start.part.side||'front';
    if(side!==(end.part.side||'front')){failRoute('Opposite-side connectors require an explicit pass-through.');continue;}
-   const spec=wireSpec(w),halfWidth=(spec.od*spec.count+spec.gap*(spec.count-1))/2,padding=clearance+halfWidth+spec.centerRadius*.3;
-   const obstacles=routingObstacles(project,library,side);
+   const result=solveImplicit(w,start,end,{...options,project,library,side,clearance,grid:options.grid??project.gridSpacing});
    const sameBoard=start.board.id===end.board.id;
-   const onBoard=p=>contains([p[0]-start.board.x,p[1]-start.board.y],start.board.outline);
-   const allowedPoint=sameBoard&&onBoard(start.position)&&onBoard(end.position)
-    ?p=>onBoard(p)&&!(start.board.holes||[]).some(h=>contains([p[0]-start.board.x,p[1]-start.board.y],h)):null;
-   const corridors=options.bundle===false?[]:occupied.slice(-24).flatMap(o=>{const spacing=o.halfWidth+halfWidth+1,p=o.a,q=o.b;return Math.abs(p[0]-q[0])<EPS?[[[p[0]-spacing,p[1]],[q[0]-spacing,q[1]]],[[p[0]+spacing,p[1]],[q[0]+spacing,q[1]]]]:[[[p[0],p[1]-spacing],[q[0],q[1]-spacing]],[[p[0],p[1]+spacing],[q[0],q[1]+spacing]]];});
-   let result=null,lastReason='No feasible route.';
-   const grid=options.grid??12.7,expanded=obstacles.map(o=>box(o,padding));
-   exits: for(const from of endpointExits(start,end.position))for(const to of endpointExits(end,start.position)){
-    const a={...start,...from},b={...end,...to};
-    const shortFacingOffset=dot(a.direction,b.direction)<-1+EPS&&Math.abs((b.position[0]-a.position[0])*a.direction[1]-(b.position[1]-a.position[1])*a.direction[0])<2*spec.centerRadius;
-    const simple=options.direct||shortFacingOffset?simpleRoutes(a,b,expanded,grid,spec.centerRadius,padding):[];
-    const direct=directConnectorCorner(a.position,b.position,a.direction,b.direction,spec.centerRadius);
-    if(!options.direct&&direct)simple.push([a.position,direct,b.position]);
-    const clear=points=>points.slice(1).every((p,i)=>!collides(points[i],p,expanded,
-     [...(i===0?[a.part.id]:[]),...(i===points.length-2?[b.part.id]:[])]));
-    const gridAttempts=[{corridors,occupied:options.bundle===false?[]:occupied,bendPenalty:18},{corridors:[],occupied:[],bendPenalty:55},{corridors:[],occupied:[],bendPenalty:150}];
-    const attempts=[...simple.filter(clear).map(points=>({points,warnings:[],blocked:false})),
-     ...gridAttempts,...gridAttempts.map(attempt=>({...attempt,relaxed:true}))];
-    if(allowedPoint&&batteryFeed(project,w))attempts.push(
-     ...gridAttempts.map(attempt=>({...attempt,outsideBoard:true})),
-     ...gridAttempts.map(attempt=>({...attempt,outsideBoard:true,relaxed:true})));
-    for(const attempt of attempts){
-     const withinBoard=attempt.outsideBoard?null:allowedPoint;
-     const candidate=attempt.points?attempt:routedGridCandidate(a,b,obstacles,{clearance:padding,grid,...attempt,halfWidth,allowedPoint:withinBoard,minRadius:spec.centerRadius});
-     if(candidate.blocked){lastReason=candidate.warnings.join(' ');continue;}
-     if(options.direct){
-      const entries=candidate.points.map(point=>({point}));
-      candidate.points=eraseRouteLoops(entries,{preserveStart:true,preserveEnd:true}).entries.map(e=>e.point);
-      if(eraseRouteLoops(candidate.points.map(point=>({point}))).cuts){lastReason='No clear route without a loop.';continue;}
-     }
-     const rounded=roundedRoute(candidate.points,spec.centerRadius);
-     if(rounded.violations.length){lastReason='Insufficient room for the selected minimum bend radius.';continue;}
-     if(withinBoard&&rounded.samples.some(p=>!withinBoard(p))){lastReason='Rounded route would leave the board outline or enter a cutout.';continue;}
-     const physical=obstacles.map(o=>box(o,clearance+halfWidth));let collision=false;
-     for(const o of physical){const hits=rounded.samples.map(p=>inside(p,o));let first=0,last=hits.length-1;if(o.id===a.part.id)while(first<hits.length&&hits[first])first++;if(o.id===b.part.id)while(last>=0&&hits[last])last--;if(hits.slice(first,last+1).some(Boolean)){collision=true;break;}}
-     if(collision){lastReason='Rounded wire bundle would intersect component or cutout clearance.';continue;}
-     result=candidate;break exits;
-    }
-   }
-   if(!result){failRoute(lastReason);continue;}
-   w.points=result.points.slice(1,-1).map(([x,y])=>({type:'waypoint',x,y,implicit:true}));w.breaks=[];w.routing='orthogonal';
+   if(!result){failRoute('No clear path with the required bend radius.');continue;}
+   w.points=(w.points||[]).filter(n=>n.explicit);w.breaks=[];w.routing='orthogonal';
    report.routed.push(w.id);report.warnings.push(...result.warnings.map(message=>({id:w.id,message})));
    if(!sameBoard)report.warnings.push({id:w.id,message:'Inter-board layout distance is a plan estimate; use a schematic length break if panels are not physically registered.'});
-   for(let i=1;i<result.points.length;i++){
-    const p=result.points[i-1],q=result.points[i];if(Math.abs(p[0]-q[0])<EPS||Math.abs(p[1]-q[1])<EPS)occupied.push({a:p,b:q,halfWidth,id:w.id});
-   }
   }catch(error){failRoute(error.message);}
  }
  return{project,report};

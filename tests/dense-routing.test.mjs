@@ -13,12 +13,12 @@ function pose(project,end){
  const part=project.parts.find(p=>p.id===end.part),board=project.boards.find(b=>b.id===part.board),d=library[part.type],port=d.ports.find(p=>p.id===end.port);
  return{point:transform([port.x,port.y],board.x+part.x,board.y+part.y,part.angle),direction:transform(nearestEdgeDirection(port,d),0,0,part.angle)};
 }
-test('dense autoroutes retain straight normal leads, explicit grid controls and valid physical radii',()=>{
+test('dense autoroutes retain straight normal leads, implicit grid controls and valid physical radii',()=>{
  const {project,report}=makeExample('dense'),routed=new Set(report.routed),routes=[];
  assert.deepEqual(report.failed,[]);assert.equal(routed.size,31);assert.equal(routed.size+report.failed.length,project.wires.length);
  for(const w of project.wires){
   if(!routed.has(w.id)){assert.equal(w.routeFailed,true);assert.ok(w.routeDiagnostic);continue;}
-  const a=pose(project,w.from),b=pose(project,w.to),plan=routePlan(w,a.point,b.point,project.boards,'front','front',{fromDirection:a.direction,toDirection:b.direction,grid:12.7});
+  const a=pose(project,w.from),b=pose(project,w.to),plan=routePlan(w,a.point,b.point,project.boards,'front','front',{project,library,fromDirection:a.direction,toDirection:b.direction,grid:12.7});
   assert.deepEqual(plan.violations,[],w.name);
   for(const run of plan.runs){
    assert.ok(!(run.routingWarnings||[]).some(m=>/diagonal|reverses/.test(m)),w.name);
@@ -35,8 +35,11 @@ test('dense autoroutes retain straight normal leads, explicit grid controls and 
   assert.ok(lane.slice(1).every((p,i)=>Math.abs(p[0]-lane[i][0])<1e-6||Math.abs(p[1]-lane[i][1])<1e-6),r.wireId);
  }
  const radii=bundleRadiusOverrides(routes,{grid:12.7});
- for(const w of project.wires.filter(w=>routed.has(w.id))){const a=pose(project,w.from),b=pose(project,w.to),base=routePlan(w,a.point,b.point,project.boards,'front','front',{fromDirection:a.direction,toDirection:b.direction}),bundled=routePlan(w,a.point,b.point,project.boards,'front','front',{fromDirection:a.direction,toDirection:b.direction,cornerRadii:radii.get(w.id)});
-  assert.deepEqual(bundled.runs[0].controlPoints,base.runs[0].controlPoints,'Bundling must preserve the explicit corners and exit controls');
+ for(const w of project.wires.filter(w=>routed.has(w.id))){const a=pose(project,w.from),b=pose(project,w.to),base=routePlan(w,a.point,b.point,project.boards,'front','front',{project,library,fromDirection:a.direction,toDirection:b.direction}),bundled=routePlan(w,a.point,b.point,project.boards,'front','front',{project,library,fromDirection:a.direction,toDirection:b.direction,cornerRadii:radii.get(w.id)});
+  assert.deepEqual(bundled.runs[0].controlPoints[0],base.runs[0].controlPoints[0]);
+  assert.deepEqual(bundled.runs[0].controlPoints.at(-1),base.runs[0].controlPoints.at(-1));
+  assert.deepEqual(w.points,[]);
+  assert.deepEqual(bundled.violations,[],w.name);
   for(const c of bundled.runs[0].corners)if(!radii.get(w.id)?.has('front:'+c.vertex.map(n=>Number(n.toFixed(6))).join(','))){
    if(c.compound)assert.ok(c.radius>=base.spec.centerRadius-1e-5,'Compound curves honor the larger adjacent radius');
    else assert.ok(Math.abs(c.radius-base.spec.centerRadius)<1e-5,'Unshared bends retain their own radius');

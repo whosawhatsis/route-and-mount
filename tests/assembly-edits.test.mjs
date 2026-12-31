@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {moveRouteWithParts} from '../dist/route-editing.js';
 import {applyBatteryFeed,batteryEndpointError} from '../dist/battery-feeds.js';
-import {autorouteProject} from '../dist/orthogonal.js';
+import {autorouteProject,endpoint,solveImplicit} from '../dist/orthogonal.js';
 import {terminationError} from '../dist/endpoint-editing.js';
 import {wireSpec} from '../dist/routing.js';
 import {library} from '../dist/library.js';
@@ -64,5 +64,7 @@ test('battery feeds can route around the edge of their board when clearance insi
  const {project:routed,report}=autorouteProject(project,library,{grid:12.7,clearance:2,direct:true,bundle:false});
  assert.deepEqual(report.failed,[]);
  assert.ok(routed.wires.every(w=>w.routing==='orthogonal'&&w.awg==='6'&&w.construction==='single'));
- assert.ok(routed.wires[1].points.some(p=>p.x>410));
+ const wire=routed.wires[1];
+ const path=solveImplicit(wire,endpoint(routed,library,wire.from),endpoint(routed,library,wire.to),{project:routed,library});
+ assert.ok(path.points.some(p=>p[0]>410));
 });

@@ -1,4 +1,4 @@
-import {intentControls} from './intent-routing.js?v=61';
+import {intentControls} from './intent-routing.js?v=62';
 import {eraseRouteLoops} from './route-loops.js?v=1';
 // Legacy routes retain their control polygons. New manual points use the
 // independent intent solver and derive the intervening bends at render time.
@@ -105,7 +105,7 @@ function collapseShortJogs(points,controls,indices,grid){
  }
 }
 
-export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirection,grid=12.7,lead,minRadius=0,fromClearance=0,toClearance=0,pruneLoops=false,preserveCorners=false,intent=false,posture}={}){
+export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirection,grid=12.7,lead,minRadius=0,fromClearance=0,toClearance=0,pruneLoops=false,preserveCorners=false,intent=false,posture,quality}={}){
  if(!Array.isArray(corners)||corners.length>1000)throw Error('Use at most 1,000 explicit routing corners.');
  const explicit=corners.map((p,i)=>({point:xy(p,`Corner ${i+1}`),index:i})),from=endpointEscape(fromXY,fromDirection,grid,{lead:fromClearance?Math.max(lead??0,minRadius+fromClearance):lead,minRadius}),to=endpointEscape(toXY,toDirection,grid,{lead:toClearance?Math.max(lead??0,minRadius+toClearance):lead,minRadius}),points=[],controls=[],sourceIndices=[];
  const add=(p,kind,index=null,endpoint=null)=>{if(points.length&&same(points.at(-1),p))return;points.push([...p]);sourceIndices.push(index);controls.push({point:[...p],kind,generated:index===null,locked:kind==='endpoint',sourceIndex:index,...(endpoint?{endpoint}:{})});};
@@ -123,7 +123,7 @@ export function buildCornerRoute(fromXY,toXY,corners=[],{fromDirection,toDirecti
  }
  if(intent){
   const anchors=explicit.filter(c=>!same(c.point,fromXY)&&!same(c.point,toXY));
-  const result=intentControls(from,to,anchors,{grid,minRadius,posture,fromClearance,toClearance});
+  const result=intentControls(from,to,anchors,{grid,minRadius,posture,fromClearance,toClearance,quality});
   if(result)return{points:result.map(c=>c.point),controlPoints:result.map(c=>[...c.point]),controls:result,
    sourceIndices:result.map(c=>c.sourceIndex),fromEscape:from,toEscape:to,invalidSegments:[],
    warnings:[...new Set([...from.warnings,...to.warnings])].filter(m=>!m.includes('unspecified'))};
