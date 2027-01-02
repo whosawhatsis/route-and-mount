@@ -280,6 +280,33 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const movedBankState=await window.FIRSTWiring.execute('wiring_get_project'),movedBankProject=movedBankState.project||movedBankState;
  assert.notEqual(movedBankProject.parts.find(p=>p.id===oldBank.id).y,oldBank.y);
  assert.ok(inline.wireIds.every(id=>movedBankProject.wires.some(w=>w.id===id&&w.harness?.trunk===inline.id)));
+ // A blocked breakout is selectable independently of the other half.
+ {
+  const member=movedBankProject.wires.find(w=>w.harness?.trunk===inline.id);
+  const part=movedBankProject.parts.find(p=>p.id===member.to.part);
+  const board=movedBankProject.boards.find(b=>b.id===part.board);
+  const x=board.x+part.x,y=board.y+part.y;
+  await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[
+   {op:'update_breakout',id:member.id,section:'to',points:[{type:'waypoint',explicit:true,x,y}]}
+  ]});
+  const canvas=get('#canvas'),target=new Element();
+  target.dataset={wire:member.id,blockedRoute:'to'};
+  const markup=canvas.innerHTML;
+  assert.ok(markup.includes('data-wire="'+member.id+'" class="wire-group unrouted-wire" data-blocked-route="to"'));
+  const click=(type,px,py)=>{for(const fn of canvas.listeners[type]||[])fn({...event,type,target,clientX:px,clientY:py});};
+  click('pointerdown',x-50,y-30);
+  click('pointerup',x-50,y-30);
+  assert.match(get('#inspector').innerHTML,/value="to" selected/);
+  assert.match(canvas.innerHTML,/data-mid-run="0"/);
+  click('pointerdown',x-50,y-30);
+  click('pointermove',x-60,y-80);
+  click('pointerup',x-60,y-80);
+  const changed=(await liveProject()).wires.find(w=>w.id===member.id);
+  assert.equal(changed.harness.toPoints.length,2);
+  assert.deepEqual(changed.harness.fromPoints,member.harness.fromPoints);
+  pressKey('z',{metaKey:true});
+  pressKey('z',{metaKey:true});
+ }
  const {trunkRoute}=await import('../dist/harness-ui.js');
  const beforeRoute=trunkRoute(joined.project||joined,inline.id),afterRoute=trunkRoute(movedBankProject,inline.id);
  assert.notEqual(afterRoute.points[0][1],beforeRoute.points[0][1]);
@@ -437,6 +464,25 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
   pressKey('z',{metaKey:true});
   for(const fn of get('document').listeners.keydown||[])fn({key:'z',metaKey:true,target:new Element(),preventDefault(){}});
  }
+ // An explicit point inside a component blocks the solver. Pulling it
+ // back to a clear bend must restore the solid route without a retry.
+ await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[
+  {op:'update_wire',id:detour.id,points:[{type:'waypoint',explicit:true,x:1120,y:300}]}
+ ]});
+ const blockedLine=new Element();blockedLine.dataset={wire:detour.id,blockedRoute:'from'};
+ send('pointerdown',blockedLine,1050,300);
+ send('pointerup',blockedLine,1050,300);
+ assert.match(canvas.innerHTML,/data-blocked-route="from"/);
+ const blockedPin=routeHandles().find(h=>h.handle==='0');
+ assert.ok(blockedPin);
+ const pinTarget=new Element();pinTarget.dataset=blockedPin;
+ send('pointerdown',pinTarget,blockedPin.x,blockedPin.y);
+ send('pointermove',pinTarget,path[1][0],path[1][1]);
+ send('pointerup',pinTarget,path[1][0],path[1][1]);
+ assert.ok(!canvas.innerHTML.includes('data-wire="'+detour.id+'" class="wire-group unrouted-wire"'));
+ assert.equal((await liveProject()).wires.find(w=>w.id===detour.id).points.length,1);
+ pressKey('z',{metaKey:true});
+ pressKey('z',{metaKey:true});
  // Clicking through a detour during initial placement creates guides only.
  await window.FIRSTWiring.execute('wiring_apply_actions',{actions:[{op:'remove_wire',id:detour.id}]});
  clickPort('route-check-a','eth3');
@@ -534,7 +580,23 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const failedLead=failedState.project.wires.find(w=>w.from.part===battery.id&&w.to.part==='retry-breaker');
  assert.equal(failedLead?.routeFailed,true);
  assert.deepEqual(failedLead.points,[]);
- const dotted=new Element();dotted.dataset.wire=failedLead.id;
+ const dotted=new Element();dotted.dataset={wire:failedLead.id,blockedRoute:'from'};
+ {
+  const dashed=canvas.innerHTML.split('data-wire="'+failedLead.id+'"').at(-1).match(/data-blocked-route="from">\s*<title>[^<]*<\/title>\s*<path class="route-hit" d="M([^"]+) L([^"]+)" pointer-events="stroke"/);
+  assert.ok(dashed);
+  const [start,end]=dashed.slice(1).map(point=>point.split(',').map(Number));
+  const center=start.map((v,i)=>(v+end[i])/2);
+  send('pointerdown',dotted,...center);
+  send('pointerup',dotted,...center);
+  assert.match(get('#inspector').innerHTML,/Drag the dashed span/);
+  assert.match(canvas.innerHTML,/data-mid-run="0" data-mid-segment="1"/);
+  assert.deepEqual((await liveProject()).wires.find(w=>w.id===failedLead.id).points,[]);
+  send('pointerdown',dotted,...center);
+  send('pointermove',dotted,center[0],center[1]-40);
+  send('pointerup',dotted,center[0],center[1]-40);
+  assert.equal((await liveProject()).wires.find(w=>w.id===failedLead.id).points[0].explicit,true);
+  pressKey('z',{metaKey:true});
+ }
  for(const fn of canvas.listeners.contextmenu||[])fn({...event,target:dotted});
  const deleteDotted=get('#canvas-menu').children.find(button=>button.textContent==='Remove unrouted connection');
  assert.ok(deleteDotted);
