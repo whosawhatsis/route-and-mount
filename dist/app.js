@@ -37,7 +37,7 @@ import {library,kinds,demo,definition} from './library.js?v=73';
 import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,parseDXF,validateProject as validateLayout} from './geometry.js?v=63';
 import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=63';
 import {nearestEdgeDirection,portExitDirections,autorouteProject,handRouteConflict} from './orthogonal.js?v=65';
-import {renderComponentArt,renderFixedJumper,distributionProtectionArt} from './component-art.js?v=70';
+import {renderComponentArt,renderFixedJumper,distributionProtectionArt} from './component-art.js?v=71';
 import {makeExample} from './examples.js?v=24';
 import {reassignClassOutputs,portsCompatible} from './connections.js?v=55';
 import {registerAgentTools} from './agent-control.js?v=67';
@@ -636,14 +636,13 @@ function renderCanvas(alignment=null,exporting=false){
  // remain editable without intercepting foreground components.
  let trunkPorts='';
  const partsInPaintOrder=layer==='both'?project.parts:[...project.parts].sort((a,b)=>Number((a.side||'front')===layer)-Number((b.side||'front')===layer));
- for(const [partIndex,p] of partsInPaintOrder.entries()){const def=definition(p),g=globalPart(p),sel=selected?.id===p.id||selected?.kind==='parts'&&selected.ids.includes(p.id),side=p.side||'front',otherFace=layer!=='both'&&layer!==side,art=p.type==='connector-bank'?renderBankArt(def,p):$('#appearance').value==='illustrated'?renderComponentArt(def,p.type,p.angle):'';
+ for(const [partIndex,p] of partsInPaintOrder.entries()){const def=definition(p),g=globalPart(p),sel=selected?.id===p.id||selected?.kind==='parts'&&selected.ids.includes(p.id),side=p.side||'front',otherFace=layer!=='both'&&layer!==side,art=p.type==='connector-bank'?renderBankArt(def,p):$('#appearance').value==='illustrated'?renderComponentArt(def,p.type):'';
  out+=`<g data-part="${esc(p.id)}" transform="translate(${g.x} ${g.y}) rotate(${p.angle})" style="opacity:${sideOpacity(side)}" class="component ${otherFace?'opposite-face':''} ${sideClass(side)} ${sel?'selected':''} ${invalid.has(p.id)?'invalid':''}"><title>${esc(p.name)} · ${esc(def.accuracy)}</title><path class="part-body" d="${svgPath([def.outline||rectangle(def.w,def.h)])}" stroke="${def.color}"/>${art}${def.bodyOutline?`<path class="body-outline" d="${svgPath([def.bodyOutline])}"/>`:''}${(def.holes||[]).map(h=>`<circle class="mount-hole" cx="${h.x}" cy="${h.y}" r="${h.d/2}"/>`).join('')}<rect opacity="${art||def.motorRear?0:.65}" x="4" y="4" width="${Math.max(0,def.w-8)}" height="3" fill="${def.color}" rx="1"/><g transform="rotate(${-p.angle} ${def.w/2} ${def.h/2})"><text visibility="${art?'hidden':'visible'}" class="part-name" x="${def.w/2}" y="${def.h/2-1}" textLength="${Math.min(def.w-8,(def.short||def.name).length*5)}" lengthAdjust="spacingAndGlyphs">${esc(p.inlineConnector?'INLINE':def.short||def.name)}</text><text visibility="${art?'hidden':'visible'}" class="part-meta" x="${def.w/2}" y="${def.h/2+11}">${esc(def.maker.toUpperCase())}${side==='back'?' · BACK':''}</text></g>`;
  const surfaceRuns=surfaces.parts.get(p.id);
  if(surfaceRuns?.length){
   const clipId='device-surface-'+partIndex;
   out+=`<clipPath id="${clipId}"><path d="${svgPath([def.outline||rectangle(def.w,def.h)])}"/></clipPath><g class="device-surface-wires" clip-path="url(#${clipId})" pointer-events="none" aria-hidden="true">${surfaceRuns.map(id=>`<use href="#${id}" transform="rotate(${-p.angle}) translate(${-g.x} ${-g.y})"/>`).join('')}</g>`;
  }
- if(art&&/VH.?109/i.test(def.name))out+=`<text class="part-name" transform="rotate(${-p.angle} ${def.w/2} ${def.h/2})" pointer-events="none" x="${def.w/2}" y="${def.h/2}" fill="#edf2f7">VH-109</text>`;
 
  out+=renderFixedJumper(def);
  const fuseLabels=portFuseLabels(p,def),portLabels=[];
@@ -1904,7 +1903,7 @@ $('#inspector').addEventListener('submit',event=>{
 function diagramArtwork(board,side,parts,drills){
  let components='',wires='';
  for(const p of parts.filter(p=>(p.side||'front')===side)){
-  const def=definition(p),art=p.type==='connector-bank'?renderBankArt(def,p):renderComponentArt(def,p.type,p.angle);
+  const def=definition(p),art=p.type==='connector-bank'?renderBankArt(def,p):renderComponentArt(def,p.type);
   const fuses=portFuseLabels(p,def),labels=[];
   const ports=def.ports.filter(port=>!port.unresolved&&!(port.id==='battery'&&def.ports.some(t=>t.id==='battery-positive')));
   const terminals=ports.map(port=>connectorGlyphSVG(port,{size:port.fixedExit?3:5})+(fuses.get(port.id)||'')+portMarking(p,def,port,fuses.has(port.id),labels)).join('');

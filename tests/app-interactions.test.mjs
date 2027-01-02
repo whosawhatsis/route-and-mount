@@ -637,6 +637,14 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  get('#can-id-form').listeners.submit[0]({preventDefault(){}});
  assert.equal((await window.FIRSTWiring.execute('wiring_get_project')).project.parts.find(p=>p.id===source.id).canId,14);
 
+ get('#appearance').value='illustrated';
+ for(const fn of get('#appearance').listeners.change||[])fn();
+ const illustrated=canvas.innerHTML.split(`data-part="${source.id}" transform=`)[1].split('<g data-part="')[0];
+ assert.match(illustrated,/rotate\(90\).*data-art-model="pdh"/);
+ assert.match(illustrated,/data-art-feature="voltage-display".*<text x="192.5"[^>]*>8\.8\.8<\/text>/);
+ assert.match(illustrated,/class="port-role"[^>]*transform="rotate\(-90 /);
+ get('#appearance').value='boxes';
+ for(const fn of get('#appearance').listeners.change||[])fn();
  const rotatedFuse=canvas.innerHTML.split(`data-port="ch10" data-part="${source.id}"`)[1];
  assert.match(rotatedFuse,/class="port-fuse" transform="rotate\(-90 /);
 

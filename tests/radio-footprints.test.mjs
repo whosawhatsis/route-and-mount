@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {radioFootprints} from '../dist/radio-footprints.js';
-import {renderComponentArt} from '../dist/component-art.js';
+import {renderComponentArt,distributionProtectionArt} from '../dist/component-art.js';
 test('VH109 variants have four independent RJ45 anchors and one paired DC input',()=>{
  for(const d of Object.values(radioFootprints)){
   assert.equal(d.ports.filter(p=>p.kind==='ethernet').length,4);
@@ -50,12 +50,18 @@ test('older PDP has separate CAN pairs and three auxiliary power pairs at actual
 
 test('hardware-specific art aligns protection and jacks with the footprint', async()=>{
  const {library}=await import('../dist/library.js');
- const pdh=renderComponentArt(library.pdh,'pdh',90);
+ const pdh=renderComponentArt(library.pdh,'pdh');
  assert.equal((pdh.match(/data-protection-slot="breaker"/g)||[]).length,20);
  assert.equal((pdh.match(/data-protection-slot="fuse"/g)||[]).length,4);
  assert.match(pdh,/data-art-port="ch10" transform="translate\(19\.375 112\.7252\) rotate\(180\)"/);
  assert.match(pdh,/data-art-port="ch9"[^>]*rotate\(0\)/);
- assert.match(pdh,/data-art-feature="voltage-display".*rotate\(-90 /);
+ assert.match(pdh,/data-art-feature="voltage-display".*<text x="192.5"[^>]*>8\.8\.8<\/text>/);
+ assert.doesNotMatch(pdh,/<text[^>]*transform="rotate/);
+ assert.match(pdh,/>BATTERY VOLTAGE<\/text>/);
+ assert.match(pdh,/>REV<\/text>/);
+ const port=library.pdh.ports.find(p=>p.id==='ch20');
+ const fuse=distributionProtectionArt(port,90,{label:'10 A',color:'#df4437'},10,'Branch');
+ assert.match(fuse,/transform="rotate\(-90\)"[\s\S]*>10A<\/text>/);
  for(const type of ['limelight4','limelight3','limelight3g','limelight3a','swyft-cannect-inject-v2','swyft-cannect-direct-v2']){
   const svg=renderComponentArt(library[type],type);
   assert.equal((svg.match(/data-art-port=/g)||[]).length,library[type].ports.length);
@@ -90,6 +96,7 @@ test('Kraken rear cap has Talon FX branding, a flat terminal extension and all r
  for(const model of ['44','60']){
   const id='catalog-kraken-x'+model,svg=renderComponentArt(library[id],id);
   assert.match(svg,/data-art-feature="kraken-terminal-flat"/);
+  assert.doesNotMatch(svg,/<text[^>]*transform="rotate/);
   assert.match(svg,/TALON<\/tspan><tspan[^>]*> FX/);
   assert.ok(svg.includes('KRAKEN X'+model));
   for(const port of library[id].ports)assert.ok(svg.includes(`data-art-port="${port.id}" transform="translate(${port.x} ${port.y})`));
