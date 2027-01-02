@@ -4,7 +4,7 @@ Interactive, browser-local FRC electronics layout prototype. No dependencies or 
 
 ## Getting started for teams
 
-Open the [Route & Mount editor](https://whosawhatsis.github.io/route-and-mount/). You can create and edit local designs without an account. Click the project name in the header to rename it. Use **Designs** to switch between local designs and **Save project** to download an editable SVG named after the project.
+Open the [Route & Mount editor](https://whosawhatsis.github.io/route-and-mount/). The first visit opens **Basic swerve**, a complete four-module layout with separate power and control boards. You can create and edit local designs without an account. Click the project name in the header to rename it. Use **Designs** to switch between local designs and **Save project** to download an editable SVG named after the project.
 
 ### Save layouts in a team GitHub repository
 

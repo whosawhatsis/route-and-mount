@@ -2,11 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {makeExample} from '../dist/examples.js';
 import {library} from '../dist/library.js';
-import {nearestEdgeDirection} from '../dist/orthogonal.js';
-import {transform} from '../dist/geometry.js';
+import {nearestEdgeDirection,endpoint} from '../dist/orthogonal.js';
+import {transform,validateProject} from '../dist/geometry.js';
 import {findWireBundles} from "../dist/wire-bundles.js";
 import {rectilinearLanes} from "../dist/rectilinear-lanes.js";
 import {routePlan} from '../dist/routing.js';
+import {harnessRoutePlan} from '../dist/harness-routing.js';
+import {trunkRoute} from '../dist/harness-ui.js';
+import {prepopulatePower} from '../dist/power-policies.js';
 import {bundleRadiusOverrides} from '../dist/bundle-radius.js';
 
 function pose(project,end){
@@ -45,4 +48,31 @@ test('dense autoroutes retain straight normal leads, implicit grid controls and 
    else assert.ok(Math.abs(c.radius-base.spec.centerRadius)<1e-5,'Unshared bends retain their own radius');
   }
  }
+});
+
+test('Basic swerve loads as a complete, independently editable four-module example',()=>{
+ const source=makeExample('basic-swerve').project;
+ const project=validateProject(structuredClone(source),library);
+ prepopulatePower(project,library);
+ assert.equal(project.name,'Basic swerve');
+ assert.equal(project.boards.length,6);
+ assert.equal(project.parts.length,31);
+ assert.equal(project.wires.length,36);
+ assert.equal(project.trunks.length,5);
+ assert.deepEqual(project,source);
+ for(const w of project.wires){
+  const a=endpoint(project,library,w.from),b=endpoint(project,library,w.to);
+  const plan=w.harness?harnessRoutePlan(project,w,library):routePlan(w,a.position,b.position,project.boards,'front','front',{
+   project,library,fromDirection:a.direction,toDirection:b.direction
+  });
+  assert.ok(plan.runs.length&&plan.runs.every(run=>!run.blocked),w.name);
+  assert.deepEqual(plan.violations,[],w.name);
+ }
+ for(const t of project.trunks){
+  const route=trunkRoute(project,t,{library});
+  assert.equal(route.blocked,false);
+  assert.deepEqual(route.violations,[]);
+ }
+ project.parts[0].name='Edited';
+ assert.deepEqual(makeExample('basic-swerve').project,source);
 });

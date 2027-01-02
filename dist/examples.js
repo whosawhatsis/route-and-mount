@@ -1,3 +1,4 @@
+import {basicSwerve} from './basic-swerve.js?v=1';
 import {policyRecipes} from './power-policies.js?v=12';
 import {library,demo} from './library.js?v=73';
 import {rectangle} from './geometry.js?v=63';
@@ -5,6 +6,7 @@ import {buildConnections,reassignClassOutputs} from './connections.js?v=55';
 import {autorouteProject} from './orthogonal.js?v=65';
 
 export function makeExample(kind='dense',route=true){
+ if(kind==='basic-swerve')return{project:basicSwerve(),report:{routed:[],failed:[]}};
  if(kind==='starter')return{project:demo(),report:{routed:[],failed:[]}};
  if(!['dense','split-dense'].includes(kind))throw Error('Unknown example.');
  const split=kind==='split-dense',main={id:'main',name:split?'Power & motor panel':'Dense electronics panel',shape:'rectangle',x:0,y:0,width:split?457.2:610,height:457.2,thickness:3.2,outline:rectangle(split?457.2:610,457.2),holes:[]};

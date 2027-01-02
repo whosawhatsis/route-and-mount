@@ -38,7 +38,7 @@ import {rectangle,bounds,contains,overlap,fits,transform,length,pointSegment,par
 import {routePlan,wireSpec,roundedRoute,offsetPolyline,resolveNode} from './routing.js?v=63';
 import {nearestEdgeDirection,portExitDirections,autorouteProject,handRouteConflict} from './orthogonal.js?v=65';
 import {renderComponentArt,renderFixedJumper,distributionProtectionArt} from './component-art.js?v=71';
-import {makeExample} from './examples.js?v=24';
+import {makeExample} from './examples.js?v=25';
 import {reassignClassOutputs,portsCompatible} from './connections.js?v=55';
 import {registerAgentTools} from './agent-control.js?v=67';
 import {parseSVG} from './import-svg.js?v=21';
@@ -50,7 +50,7 @@ function validateProject(data,parts){
  validated.pdhChannelNumbering=1;
  return syncCANSettings(validated,parts);
 }
-let project=validateProject(demo(),library),selected=null,tool='select',placing=null,draft=null,drag=null,view=[-65,-65,892,587],history=[],future=[],tab='parts',units=localStorage.getItem('fw-units')||'in',layer='both',viaMode=false,reconnecting=null,pickupRollback=null,saveTimer,wireSection='from',wireBundles=[],routingBundles=[],routingReferences=[],sharedBendRadii=new Map(),lastRoutePointTap=null,lastBundleTap=null,lastWireTap=null;
+let project=validateProject(makeExample('basic-swerve').project,library),selected=null,tool='select',placing=null,draft=null,drag=null,view=[-65,-65,892,587],history=[],future=[],tab='parts',units=localStorage.getItem('fw-units')||'in',layer='both',viaMode=false,reconnecting=null,pickupRollback=null,saveTimer,wireSection='from',wireBundles=[],routingBundles=[],routingReferences=[],sharedBendRadii=new Map(),lastRoutePointTap=null,lastBundleTap=null,lastWireTap=null;
 let projectId,projectDirty=false;
 try{
  const stored=readLocalProjects(localStorage);
@@ -2173,7 +2173,7 @@ $('#appearance').addEventListener('change',()=>{localStorage.setItem('fw-appeara
 document.addEventListener('click',async event=>{const b=event.target.closest('button');if(!b)return;
  if(b.id==='autoroute-all'||b.id==='autoroute-selected'){try{await runAutoroute(b.id==='autoroute-selected'?[selected.id]:undefined);}catch{}}
  if(b.id==='examples-open')$('#examples-dialog').showModal();
- if(b.dataset.example){try{const result=makeExample(b.dataset.example,false);snapshot();project=validateProject(result.project,library);selected=null;setTool('select');update();fitView();$('#examples-dialog').close();status('Example loaded. Connections remain unassigned until Autoroute.');}catch(error){toast(error.message);}}
+ if(b.dataset.example){try{const result=makeExample(b.dataset.example,false);snapshot();project=validateProject(result.project,library);selected=null;setTool('select');update();fitView();$('#examples-dialog').close();status(project.name+' loaded.');}catch(error){toast(error.message);}}
  if(b.id==='agent-open')$('#agent-dialog').showModal();
  if(b.id==='agent-run'){try{const result=await window.FIRSTWiring.execute('wiring_apply_actions',{actions:JSON.parse($('#agent-actions').value)});$('#agent-result').textContent=JSON.stringify(result,null,2);}catch(error){$('#agent-result').textContent=error.message;}}
  if(b.id==='agent-read-state')$('#agent-result').textContent=JSON.stringify(project,null,2);
