@@ -1,10 +1,10 @@
 import {rawDefinition} from './custom-parts.js?v=12';
-import {canCapabilities,validateCANSettings} from './can-devices.js?v=16';
+import {canCapabilities,validateCANSettings} from './can-devices.js?v=18';
 import {bankDefinition,circuitBreakouts,createTrunk} from './harness.js?v=31';
 import {connectionClasses,portsCompatible,breakerRatings,buildConnections} from './connections.js?v=55';
-import {autorouteProject,endpoint} from './orthogonal.js?v=65';
-import {overlap,rectangle,transform} from './geometry.js?v=63';
-import {harnessWirePieces} from './harness-routing.js?v=63';
+import {autorouteProject,endpoint} from './orthogonal.js?v=66';
+import {overlap,rectangle,transform} from './geometry.js?v=64';
+import {harnessWirePieces} from './harness-routing.js?v=64';
 const clone=x=>structuredClone(x),fail=m=>{throw Error(m);};
 const text=(v,label)=>{if(typeof v!=='string'||!v.trim()||v.length>120)fail(`${label} must contain 1–120 characters.`);return v;};
 const finite=(v,label)=>{if(!Number.isFinite(v)||Math.abs(v)>1e6)fail(`${label} must be a finite coordinate within ±1,000,000 mm.`);return v;};

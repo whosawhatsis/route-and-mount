@@ -1,8 +1,8 @@
-import {solveImplicit,solvedControls} from './orthogonal.js?v=65';
+import {solveImplicit,solvedControls} from './orthogonal.js?v=66';
 import {twistedPairGeometry} from './twisted-pair.js?v=13';
-import {conductorTrace} from './conductor-geometry.js?v=64';
+import {conductorTrace} from './conductor-geometry.js?v=65';
 import {powerpole,bankDefinition,createConnectorBank,createTrunk,detachTrunk,updateTrunkCircuits,validateHarnesses} from './harness.js?v=51';
-import {roundedRoute,wireSpec,resolveNode,offsetPolyline} from './routing.js?v=63';
+import {roundedRoute,wireSpec,resolveNode,offsetPolyline} from './routing.js?v=64';
 import {buildCornerRoute} from './corner-routing.js?v=62';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDefault=n=>`${Math.round(n)} mm`,by=(list,id)=>list.find(x=>x.id===id),trunkOf=(p,t)=>typeof t==='string'?by(p.trunks||[],t):t;

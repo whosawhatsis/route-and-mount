@@ -1,4 +1,4 @@
-import {bounds,transform} from './geometry.js?v=63';
+import {bounds,transform} from './geometry.js?v=64';
 export const validPath=path=>typeof path==='string'&&path.length<=500&&/\.(dxf|svg)$/i.test(path)&&!/[\\\x00-\x1f\x7f]/.test(path)&&!path.split('/').some(s=>!s||s==='.'||s==='..')&&!/^\.(git|github)\//i.test(path);
 
 // Keep the original drawing datum, even when a new revision extends the perimeter.

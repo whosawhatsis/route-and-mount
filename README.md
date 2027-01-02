@@ -69,6 +69,13 @@ DXF supports model-space LINE, ARC, CIRCLE and LWPOLYLINE (including bulges), jo
 
 8. Choose **Placement diagram** and the board face to print a 1:1 assembly guide or export a standalone SVG. Component illustrations, connector labels, CAN IDs and colored wire routes share the board datum. Crosshairs mark configured mounting and pass-through holes. Dashed circles show available catalog mounting locations when a pattern has not been configured. Unrouted wires are omitted and listed in the preview. Use actual size or 100% in the print dialog. For an oversized board, tile the SVG in your print software. Both faces use the top-view datum, so account for the flip when applying a back-side print.
 
+### Assembly and inspection
+
+- Select a board and choose **Assembly sheet**. Pick the face, then **Print assembly sheet** at actual size. The placement drawing uses the board datum. The checklist covers both faces and includes the remote device, protection, CAN IDs and trunk slot when available. Local lengths are routed centerlines per conductor. Allow for termination and service loops. A trunk needs its own measured length, and a direct run between boards has an unknown length.
+- Select a board or a component on it and press **I** or choose **Isolate board**. Follow its circuits to their other endpoints, including both banks of a trunk. Press **I** again or choose **Show all** to restore the full view. Isolation is temporary.
+- Choose **2026 published rules** or **2027 planning** under **Layout checks**. The planning profile uses 2026 ratings and provisional SystemCore feed targets pending the 2027 manual. Enter a **Declared load (A)** on each power branch for load estimates. Select a finding to locate it and use the link below it to review the source. Check actual CAN termination jumpers, shared splices and any exceptions during inspection.
+
+
 The offline polygon operations use [clipper-lib 6.4.2](https://www.npmjs.com/package/clipper-lib) under the Boost Software License. The local copy in dist/clipper-lib.js uses an ES module wrapper and retains upstream notices.
 
 

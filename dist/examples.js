@@ -1,9 +1,9 @@
 import {basicSwerve} from './basic-swerve.js?v=1';
-import {policyRecipes} from './power-policies.js?v=12';
+import {policyRecipes} from './power-policies.js?v=13';
 import {library,demo} from './library.js?v=73';
-import {rectangle} from './geometry.js?v=63';
+import {rectangle} from './geometry.js?v=64';
 import {buildConnections,reassignClassOutputs} from './connections.js?v=55';
-import {autorouteProject} from './orthogonal.js?v=65';
+import {autorouteProject} from './orthogonal.js?v=66';
 
 export function makeExample(kind='dense',route=true){
  if(kind==='basic-swerve')return{project:basicSwerve(),report:{routed:[],failed:[]}};

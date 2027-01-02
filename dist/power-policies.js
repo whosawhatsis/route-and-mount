@@ -27,7 +27,7 @@ export function prepopulatePower(project,library){
   const recipe=policyRecipes.find(r=>r.default&&r.season===season&&r.targetTypes.includes(target.type));
   if((project.externalConnections||[]).some(s=>s.kind==='power'&&s.local.part===target.id))continue;
   if(!recipe||!library[target.type].ports.some(p=>p.id===recipe.targetPort))continue;
-  if(project.wires.some(w=>w.kind==='power'&&w.to.part===target.id&&(w.to.port===recipe.targetPort||w.to.port==='power')))continue;
+  if(project.wires.some(w=>w.kind==='power'&&[w.from,w.to].some(e=>e.part===target.id&&(e.port===recipe.targetPort||e.port==='power'))))continue;
   let n=1;while(project.wires.some(w=>w.id===`required-power-${target.id}-${n}`))n++;
   project.wires.push({id:`required-power-${target.id}-${n}`,name:`${target.name} power`,kind:'power',awg:recipe.awg,breakerAmps:recipe.breakerAmps,slack:50,from:{part:distro.id},fromClass:{part:distro.id,class:'protected-unswitched'},to:{part:target.id,port:recipe.targetPort},points:[],breaks:[],policy:{id:recipe.id,status:recipe.status,season,source:recipe.source,note:recipe.note}});
  }

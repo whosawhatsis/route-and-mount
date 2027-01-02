@@ -63,7 +63,7 @@ export function canNetworks(project,library){
   const a=node(wire.from),b=node(wire.to);
   if(a&&b){nodes.get(a).neighbors.add(b);nodes.get(b).neighbors.add(a);}
  }
- const visited=new Set(),conflicts=[];
+ const visited=new Set(),conflicts=[],buses=[];
  for(const key of nodes.keys()){
   if(visited.has(key)||!nodes.get(key).neighbors.size)continue;
   const group=[],pending=[key];
@@ -76,6 +76,8 @@ export function canNetworks(project,library){
   const hosts=group.filter(id=>nodes.get(id).label);
   const label=hosts.length===1?nodes.get(hosts[0]).label:hosts.length?'Multiple CAN host ports':'Unassigned CAN bus';
   const network={key:hosts.length===1?hosts[0]:group.sort()[0],label};
+  buses.push({...network,hosts:hosts.map(id=>nodes.get(id).part),
+   members:group.map(id=>({part:nodes.get(id).part,degree:nodes.get(id).neighbors.size}))});
   for(const id of group){
    const part=nodes.get(id).part;
    if(canCapabilities(definition(part,library),part.type).addressable)networks.set(part.id,network);
@@ -84,7 +86,7 @@ export function canNetworks(project,library){
    partIds:[...new Set(hosts.map(id=>nodes.get(id).part.id))],
    message:`CAN host ports share a wired network: ${hosts.map(id=>nodes.get(id).label).join(', ')}.`});
  }
- return {networks,conflicts};
+ return {networks,conflicts,buses};
 }
 
 export function syncCANSettings(project,library){

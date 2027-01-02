@@ -82,6 +82,18 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
   return prevented;
  };
  const liveProject=async()=>{const state=await window.FIRSTWiring.execute('wiring_get_project');return state.project||state;};
+ assert.equal(pressKey('i'),true);
+ assert.equal(get('#isolate-board').textContent,'Show all');
+ assert.match(get('#canvas').innerHTML,/isolation-muted/);
+ assert.deepEqual(await liveProject(),project);
+ pressKey('Escape');
+ assert.doesNotMatch(get('#canvas').innerHTML,/isolation-muted/);
+ const ruleSeason=get('#rule-season');
+ ruleSeason.value='2026';
+ ruleSeason.listeners.change[0]({target:ruleSeason});
+ assert.equal((await liveProject()).season,2026);
+ pressKey('z',{metaKey:true});
+ assert.deepEqual(await liveProject(),project);
  assert.equal(pressKey('r',{metaKey:true}),false);
  assert.equal(pressKey('r',{ctrlKey:true}),false);
  assert.deepEqual(await liveProject(),project,'browser reload shortcuts leave the layout intact');

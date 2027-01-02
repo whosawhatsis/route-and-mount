@@ -1,4 +1,4 @@
-import {solveImplicit,solvedControls,endpoint} from './orthogonal.js?v=65';
+import {solveImplicit,solvedControls,endpoint} from './orthogonal.js?v=66';
 import {buildCornerRoute} from './corner-routing.js?v=62';
 const EPS=1e-8;
 const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);

@@ -102,3 +102,16 @@
 #fabrication-preview g[id=LAMINATE_OUTLINE]{color:#c9d9ea}
 
 .fabrication-layout [hidden]{display:none}
+
+#canvas .isolation-muted{opacity:.12!important}
+#canvas .isolation-muted,#canvas .isolation-muted *{pointer-events:none!important}
+#isolate-board[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+.rule-source{display:block;color:var(--accent);padding:0 6px 9px;font-size:12px}
+.fabrication-layout>section{min-width:0}
+#assembly-table{overflow:auto;margin-top:14px}
+.assembly-table{font-size:12px;line-height:1.45}
+.assembly-table h2{margin:8px 0}
+.assembly-table p,.assembly-table small{color:var(--muted)}
+.assembly-table table{border-collapse:collapse;width:100%;min-width:620px}
+.assembly-table th,.assembly-table td{padding:7px;text-align:left;vertical-align:top;border:1px solid var(--line);overflow-wrap:anywhere}
+.assembly-table th{background:#263443}
