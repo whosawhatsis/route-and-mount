@@ -912,6 +912,20 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  for(const fn of get('document').listeners.keydown||[])fn({key:'z',metaKey:true,target:new Element(),preventDefault(){}});
  assert.deepEqual((await window.FIRSTWiring.execute('wiring_get_project')).project.wires.find(w=>w.id===tight.id).points,tight.points);
 
+ const titleButton=new Element('project-name');titleButton.button=true;
+ for(const fn of get('document').listeners.click||[])await fn({target:titleButton});
+ assert.ok(get('#local-projects-dialog').open);
+ assert.equal(get('#local-project-name').value,'Legacy design');
+ assert.ok(get('#switch-local-project').hidden&&get('#create-local-project').hidden);
+ const renameProject=()=>get('#local-projects-dialog').listeners.submit[0]({target:{id:'rename-local-project'},preventDefault(){}});
+ get('#local-project-name').value='  ';
+ renameProject();
+ assert.ok(get('#local-projects-dialog').open);
+ assert.equal(get('#project-name').textContent,'Legacy design');
+ get('#local-project-name').value='  Swerve / 2027: Alpha  ';
+ renameProject();
+ assert.equal(get('#project-name').textContent,'Swerve / 2027: Alpha');
+ assert.equal(JSON.parse(prefs.get('fw-projects')).projects[0].project.name,get('#project-name').textContent);
  const beforeExport=canvas.getAttribute('viewBox');
  const saveProject=new Element('save-project');saveProject.button=true;
  let exportedDrawing,download;
@@ -921,7 +935,8 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  globalThis.fetch=async()=>({ok:true,text:async()=>'.board-shape{fill:#223344}'});
  globalThis.XMLSerializer=class{serializeToString(svg){exportedDrawing=svg;return '<svg/>';}};
  for(const fn of get('document').listeners.click||[])await fn({target:saveProject});
- assert.equal(download.download,'first-wiring-project.svg');
+ assert.equal(download.download,'Swerve - 2027- Alpha.svg');
+ assert.equal(exportedDrawing.children.find(node=>node.id==='title').textContent,get('#project-name').textContent);
  assert.match(exportedDrawing.children.find(node=>node.id==='style').textContent,/\.board-shape/);
  const metadata=exportedDrawing.children.find(node=>node.getAttribute('id')==='first-wiring-project');
  assert.deepEqual(JSON.parse(metadata.textContent),(await window.FIRSTWiring.execute('wiring_get_project')).project);
@@ -950,6 +965,8 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  const submit=targetId=>picker.listeners.submit[0]({target:{id:targetId},preventDefault(){}});
  await openPicker();
  assert.equal(picker.open,true);
+ assert.equal(get('#switch-local-project').hidden,false);
+ assert.equal(get('#create-local-project').hidden,false);
  get('#new-local-project-name').value='Practice robot';
  submit('create-local-project');
  const practiceDesign=(await window.FIRSTWiring.execute('wiring_get_project')).project;
@@ -966,7 +983,7 @@ test('app renders, highlights valid terminations, picks up occupied ports and se
  get('#local-project-choice').value='first-project';
  submit('switch-local-project');
  const restoredDesign=(await window.FIRSTWiring.execute('wiring_get_project')).project;
- assert.equal(restoredDesign.name,'Legacy design');
+ assert.equal(restoredDesign.name,'Swerve / 2027: Alpha');
  assert.ok(restoredDesign.wires.some(w=>w.id===tight.id));
  assert.equal(get('#undo').disabled,true);
  const storedDesigns=JSON.parse(prefs.get('fw-projects'));

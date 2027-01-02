@@ -1643,6 +1643,7 @@ document.addEventListener('click',event=>{
  const button=event.target.closest('button');if(!button)return;const d=button.dataset;
  if(d.layoutIssue!==undefined){focusIssue(Number(d.layoutIssue));return;}
  if(button.id==='save-project')return downloadProject();
+ if(button.id==='project-name')return openLocalProjects(true);
  if(button.id==='open-local-projects')return openLocalProjects();
  if(button.id==='export-board-drill'&&selected?.kind==='board')return openFabrication();
  if(button.id==='replace-cad'&&selected?.kind==='board')return openCad(true);
@@ -1766,9 +1767,12 @@ async function refreshDrawings(manual=false){
 function loadShapedExample(){addContours([{outline:[[0,0],[350,0],[350,100],[250,100],[250,300],[0,300]],holes:[[[40,150],[100,150],[100,220],[40,220]]]},{outline:rectangle(150,300).map(p=>[p[0]+400,p[1]]),holes:[]}],'Shaped panel');}
 const projectMetadataId='first-wiring-project';
 const projectFileLimit=10e6;
-function openLocalProjects(){
+function openLocalProjects(renameOnly=false){
  try{
   try{flushProjectSave();}catch{/* Keep the draft in memory until the next write. */}
+  $('#local-projects-title').textContent=renameOnly?'Rename project':'Local designs';
+  $('#switch-local-project').hidden=renameOnly;
+  $('#create-local-project').hidden=renameOnly;
   const stored=readLocalProjects(localStorage);
   $('#local-project-choice').innerHTML=stored.projects.map(item=>
    `<option value="${esc(item.id)}"${item.id===projectId?' selected':''}>${esc(item.project.name||'Untitled design')}</option>`
@@ -1777,6 +1781,10 @@ function openLocalProjects(){
   $('#new-local-project-name').value='';
   $('#local-project-error').textContent='';
   $('#local-projects-dialog').showModal();
+  if(renameOnly){
+   $('#local-project-name').focus();
+   $('#local-project-name').select?.();
+  }
  }catch(error){toast(error.message);}
 }
 function activateLocalProject(nextId,next){
@@ -2093,6 +2101,10 @@ function layoutExport(){
   ({selected,view,layer,draft,drag,placing,reconnecting,routingReferences,routingBundles,wireBundles,sharedBendRadii}=previous);
  }
 }
+function projectFilename(name){
+ const stem=(name||'').trim().replace(/\.svg$/i,'').replace(/[<>:"/\\|?*\x00-\x1f]+/g,'-').replace(/[. ]+$/,'');
+ return (stem||'Untitled assembly')+'.svg';
+}
 async function downloadProject(){
  if(pickupRollback){toast('Finish placing the picked-up endpoint, or press Esc, before saving.');return;}
  try{
@@ -2114,7 +2126,7 @@ async function downloadProject(){
   drawing.prepend(title,metadata,styles);
   const blob=new Blob([new XMLSerializer().serializeToString(drawing)],{type:'image/svg+xml'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download='first-wiring-project.svg';a.click();
+  a.href=url;a.download=projectFilename(name);a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
   status('Viewable and editable SVG project downloaded.');
  }catch(error){toast(error.message);}
